@@ -1,10 +1,33 @@
 // Signed-in features of the lab: who am I, tickets, projects kept on the server, program-error reports, AI assistant.
 import { now, rand, clean, fail, limited, audit, sendMail, mailReady } from './core.js';
+import { KB_DIRECT, kbMatch, kbText } from './kb.js';
 
 const BOARDS = ['B1', 'B2', 'B3', 'B4'];
 const STATUS = ['new', 'review', 'work', 'info', 'solved', 'closed'];
 const num = v => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 const staff = u => ['owner', 'admin', 'supervisor'].includes(u.role);
+const BOT = 'الرد الآلي — Automatic reply';
+async function staffMail(env, subject, text) {            // active staff with a confirmed e-mail
+  const { results } = await env.DB.prepare('SELECT email FROM users WHERE role IN (\'owner\', \'admin\', \'supervisor\') AND status=\'active\' AND email IS NOT NULL AND verified_at IS NOT NULL').all();
+  return sendMail(env, results.map(r => r.email), subject, text);
+}
+// The first answer to a ticket: the maintenance knowledge (kb.js), then the AI model with that knowledge when a key is
+// set. Suggestions and complaints, problems only the admins can fix, and anything not covered go to the people.
+async function autoReply(env, t) {                         // → { text, src, admin } or null
+  if (KB_DIRECT.includes(t.type)) return null;
+  const ar = /[\u0600-\u06FF]/.test(t.title + t.descr), m = kbMatch(`${t.title} ${t.descr}`);
+  if (m) return { text: m.e[ar ? 'ar' : 'en'], src: 'kb:' + m.e.id, admin: !!m.e.admin };
+  if (!env.ANTHROPIC_API_KEY) return null;
+  const sys = 'You are the maintenance desk of a virtual electronics lab. Answer the trainee\'s ticket ONLY from the maintenance knowledge below, '
+    + `in ${ar ? 'Arabic' : 'English'}, in at most 8 short lines with concrete steps. If the knowledge does not cover the problem, if the fix needs the admins `
+    + '(accounts, passwords without e-mail, suspensions, suspected program bugs), or if you are not sure, reply with exactly: ESCALATE\n\nMAINTENANCE KNOWLEDGE:\n' + kbText(ar ? 'ar' : 'en');
+  try {
+    const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', signal: AbortSignal.timeout(20000), headers: { 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+      body: JSON.stringify({ model: env.AI_MODEL || 'claude-sonnet-5-5', max_tokens: 700, system: sys, messages: [{ role: 'user', content: `Type: ${t.type}\nSection: ${t.section}\nTitle: ${t.title}\n\n${t.descr}` }] }) });
+    const text = r.ok ? ((await r.json()).content || []).map(c => c.text || '').join('').trim() : '';
+    return !text || /ESCALATE/.test(text) ? null : { text: text.slice(0, 2000), src: 'ai', admin: false };
+  } catch (e) { return null; }
+}
 const pub = t => ({ no: t.no, type: t.type, section: t.section, title: t.title, board: t.board, t: t.t, status: t.status, replies: JSON.parse(t.replies) });
 
 export async function appRoutes(req, env, ctx, p, b) {
@@ -20,13 +43,35 @@ export async function appRoutes(req, env, ctx, p, b) {
     const t = { name: clean(b.name, 80) || u.name, type: clean(b.type, 60), section: clean(b.section, 60), title: clean(b.title, 120), descr: clean(b.desc, 3000), board: BOARDS.includes(b.board) ? b.board : '' };
     if (!t.title || !t.descr) fail(400, 'العنوان والوصف مطلوبان — Title and description are required', 'invalid');
     if (await limited(env, `tk:${u.id}`, 5, 3600e3)) fail(429, 'تذاكر كثيرة، حاول لاحقًا — Too many tickets', 'rate_limited');
-    const d = new Date(), no = `VL-${d.toISOString().slice(0, 10).replace(/-/g, '')}-${rand(3).toUpperCase()}`;
-    await env.DB.prepare('INSERT INTO tickets (no, user_id, name, username, email, type, section, title, descr, board, t) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-      .bind(no, u.id, t.name, u.username, u.email || null, t.type, t.section, t.title, t.descr, t.board, d.getTime()).run();
-    const { results } = await env.DB.prepare('SELECT email FROM users WHERE role IN (\'owner\', \'admin\', \'supervisor\') AND status=\'active\' AND email IS NOT NULL AND verified_at IS NOT NULL').all();
-    const mailed = await sendMail(env, results.map(r => r.email), `[${no}] ${t.type}: ${t.title}`, `Ticket: ${no}\nName: ${t.name}\nUser: ${u.username}${u.email ? ' <' + u.email + '>' : ''}\nType: ${t.type}\nSection: ${t.section}\nBoard: ${t.board}\n\n${t.descr}`);
+    const d = new Date(), no = `VL-${d.toISOString().slice(0, 10).replace(/-/g, '')}-${rand(3).toUpperCase()}`, auto = await autoReply(env, t);
+    const solvable = auto && !auto.admin, ar = /[\u0600-\u06FF]/.test(t.title + t.descr);
+    const note = !auto ? '' : solvable ? (ar ? '\n\n— رد آلي من دليل الصيانة. إن لم يحل مشكلتك فاضغط «لم تُحل — حوّلها للإدارة» في «تذاكري». إن لم تردّ خلال 7 أيام تُعد محلولة.' : '\n\n— Automatic reply from the maintenance guide. If it does not solve your problem, press “Not solved — send to the admins” in My tickets. Without an answer in 7 days it counts as solved.')
+      : (ar ? '\n\n— حُوّلت تذكرتك إلى الإدارة.' : '\n\n— Your ticket was sent to the admins.');
+    const replies = auto ? [{ text: auto.text + note, t: now(), by: BOT, auto: true }] : [];
+    await env.DB.prepare('INSERT INTO tickets (no, user_id, name, username, email, type, section, title, descr, board, t, status, replies) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .bind(no, u.id, t.name, u.username, u.email || null, t.type, t.section, t.title, t.descr, t.board, d.getTime(), solvable ? 'auto' : 'new', JSON.stringify(replies)).run();
+    if (auto) await audit(env, ctx, 'ticket_auto', no, solvable ? 'ok' : 'escalated', auto.src);
+    if (solvable) { await audit(env, ctx, 'ticket_create', no, 'ok'); return [201, { no, status: 'auto', auto: replies[0].text, mailed: false }]; }
+    const mailed = await staffMail(env, `[${no}] ${t.type}: ${t.title}`, `Ticket: ${no}\nName: ${t.name}\nUser: ${u.username}${u.email ? ' <' + u.email + '>' : ''}\nType: ${t.type}\nSection: ${t.section}\nBoard: ${t.board}\n\n${t.descr}`);
     await audit(env, ctx, 'ticket_create', no, 'ok');
-    return [201, { no, mailed }];
+    return [201, { no, status: 'new', auto: auto ? replies[0].text : '', mailed }];
+  }
+  if (m === 'POST' && p === '/api/tickets/confirm') {      // the trainee answers the automatic reply: solved, or to the admins
+    const t = await env.DB.prepare('SELECT * FROM tickets WHERE no=? AND user_id=?').bind(clean(b.no, 40), u.id).first();
+    if (!t) fail(404, 'التذكرة غير موجودة — Ticket not found');
+    if (t.status !== 'auto') fail(409, 'التذكرة ليست بانتظار تأكيدك — Ticket is not awaiting your answer', 'state');
+    const replies = JSON.parse(t.replies);
+    if (b.solved === true) {
+      await env.DB.prepare('UPDATE tickets SET status=\'solved\' WHERE no=?').bind(t.no).run();
+      await audit(env, ctx, 'ticket_auto_solved', t.no, 'ok');
+      return [200, { status: 'solved' }];
+    }
+    const why = clean(b.note, 1000);
+    replies.push({ text: 'لم يحل الرد الآلي المشكلة؛ حُوّلت التذكرة إلى الإدارة — The automatic reply did not solve it; sent to the admins.' + (why ? `\n${why}` : ''), t: now(), by: u.name });
+    await env.DB.prepare('UPDATE tickets SET status=\'new\', replies=? WHERE no=?').bind(JSON.stringify(replies), t.no).run();
+    await audit(env, ctx, 'ticket_escalate', t.no, 'ok');
+    const mailed = await staffMail(env, `[${t.no}] ${t.type}: ${t.title} (لم يحلها الرد الآلي)`, `Ticket: ${t.no}\nUser: ${t.username}\nThe automatic reply did not solve it.\n${why}\n\n${t.descr}`);
+    return [200, { status: 'new', mailed }];
   }
   if (m === 'GET' && p === '/api/tickets/mine') {
     const { results } = await env.DB.prepare('SELECT * FROM tickets WHERE user_id=? ORDER BY t').bind(u.id).all();
@@ -55,7 +100,7 @@ export async function appRoutes(req, env, ctx, p, b) {
     if (m === 'POST' && p === '/api/staff/tickets/update') {
       const t = await env.DB.prepare('SELECT * FROM tickets WHERE no=?').bind(clean(b.no, 40)).first();
       if (!t) fail(404, 'التذكرة غير موجودة — Ticket not found');
-      if (!STATUS.includes(b.status)) fail(400, 'حالة غير صالحة — Invalid status');
+      if (!STATUS.includes(b.status) && !(b.status === 'auto' && t.status === 'auto')) fail(400, 'حالة غير صالحة — Invalid status');   // staff never set 'auto' themselves
       const reply = clean(b.reply, 2000), replies = JSON.parse(t.replies);
       if (reply) replies.push({ text: reply, t: now(), by: u.name });
       await env.DB.prepare('UPDATE tickets SET status=?, replies=? WHERE no=?').bind(b.status, JSON.stringify(replies), t.no).run();

@@ -76,15 +76,15 @@ function expLayout(E) {
 const T2 = (ar, en) => ({ ar, en });
 const EXP_LIB = [
   { id: 'ohm', cat: 'dc', lvl: 1, t: T2('قانون أوم', "Ohm's law"), goal: T2('التحقق من العلاقة V = I·R بقياس الجهد والتيار معًا.', 'Verify V = I·R by measuring voltage and current together.'),
-    ps: [10, 0.5], parts: [['R1', 'R', { R: 1000 }, ['A', 'GND']]], meters: { M1: ['VDC', 'V', 'A', 'GND'], M2: ['ADC', 'A', 'VCC', 'A'] },
-    steps: T2(['ثبّت مقاومة 1kΩ بين عمودين على الشبكة، وصِل طرفها الثاني بخط الأرضي.', 'صِل الملتيميتر M2 على التوالي بين خط +V وطرف المقاومة الأول (منفذ A، القرص على A⎓).', 'صِل M1 على التوازي مع المقاومة (منفذ V، القرص على V⎓).', 'شغّل مصدر المنضدة على 10V ثم المحاكاة، وسجّل V وI.', 'غيّر جهد المصدر (5، 15 V) وكرر، ثم ارسم V مقابل I.'],
-      ['Place a 1 kΩ resistor between two columns; return its far end to the ground rail.', 'Insert meter M2 in series between the +V rail and the resistor (A jack, A⎓).', 'Put M1 across the resistor (V jack, V⎓).', 'Set the bench supply to 10 V, run, record V and I.', 'Repeat at 5 and 15 V and plot V against I.']),
-    measure: T2('M1 يقرأ الجهد على المقاومة وM2 التيار المار فيها. الميل V/I يساوي R.', 'M1 reads the resistor voltage, M2 its current; the slope V/I equals R.'), laws: ['V = I · R', 'I = V / R', 'P = V · I'],
+    ps: [10, 0.5], parts: [['R1', 'R', { R: 1000 }, ['A', 'GND']]], meters: { M1: ['VDC', 'V', 'A', 'GND'], M3: ['MA', 'mA', 'VCC', 'A'] },
+    steps: T2(['ثبّت مقاومة 1kΩ بين عمودين على الشبكة، وصِل طرفها الثاني بخط الأرضي.', 'صِل الملتيميتر M3 (UT139A) على التوالي بين خط +V وطرف المقاومة الأول (منفذ mAµA، القرص على mA، تيار مستمر).', 'صِل M1 على التوازي مع المقاومة (منفذ V، القرص على V⎓).', 'شغّل مصدر المنضدة على 10V ثم المحاكاة، وسجّل V وI.', 'غيّر جهد المصدر (5، 15 V) وكرر، ثم ارسم V مقابل I.'],
+      ['Place a 1 kΩ resistor between two columns; return its far end to the ground rail.', 'Insert meter M3 (UT139A) in series between the +V rail and the resistor (mAµA jack, dial on mA, DC).', 'Put M1 across the resistor (V jack, V⎓).', 'Set the bench supply to 10 V, run, record V and I.', 'Repeat at 5 and 15 V and plot V against I.']),
+    measure: T2('M1 يقرأ الجهد على المقاومة وM3 التيار المار فيها بدقة 0.01 mA. الميل V/I يساوي R.', 'M1 reads the resistor voltage, M3 its current to 0.01 mA; the slope V/I equals R.'), laws: ['V = I · R', 'I = V / R', 'P = V · I'],
     expect: [{ l: T2('التيار في R1', 'Current in R1'), u: 'A', el: 'R1', f: 'Imean', v: (p, c) => c.V / p.R1.R, tol: 0.02 }, { l: T2('الجهد على R1', 'Voltage across R1'), u: 'V', el: 'R1', f: 'Vmean', v: (p, c) => c.V, tol: 0.02 }],
-    mistakes: T2(['توصيل جهاز قياس التيار على التوازي فيُحدث قصرًا ويحرق فيوزه.', 'نسيان نقل المجس الأحمر إلى منفذ A قبل قياس التيار.'], ['Connecting the ammeter in parallel: a short circuit that blows its fuse.', 'Forgetting to move the red lead to the A jack before measuring current.']),
+    mistakes: T2(['توصيل جهاز قياس التيار على التوازي فيُحدث قصرًا ويحرق فيوزه.', 'نسيان نقل المجس الأحمر إلى منفذ التيار (mAµA) قبل قياس التيار.'], ['Connecting the ammeter in parallel: a short circuit that blows its fuse.', 'Forgetting to move the red lead to the current jack (mAµA) before measuring current.']),
     qs: [{ q: T2('إذا ضاعفنا الجهد على مقاومة ثابتة، ماذا يحدث للتيار؟', 'If the voltage across a fixed resistor doubles, what happens to the current?'), a: T2('يتضاعف التيار لأن I = V/R والمقاومة ثابتة.', 'It doubles, since I = V/R with R constant.') },
       { q: T2('ما القدرة المستهلكة في 1kΩ عند 10V؟', 'Power in 1 kΩ at 10 V?'), a: T2('P = V²/R = 100/1000 = 0.1 W.', 'P = V²/R = 100/1000 = 0.1 W.') }],
-    sch: () => ring({ t: 'BAT', l: '10 V' }, [{ t: 'A', l: 'M2' }], { t: 'R', l: 'R1 1kΩ' }) },
+    sch: () => ring({ t: 'BAT', l: '10 V' }, [{ t: 'A', l: 'M3' }], { t: 'R', l: 'R1 1kΩ' }) },
 
   { id: 'series', cat: 'dc', lvl: 1, t: T2('دائرة التوالي', 'Series circuit'), goal: T2('التحقق من أن التيار واحد في كل العناصر وأن مجموع الجهود يساوي جهد المصدر.', 'Show that the current is common and the voltages add up to the source (KVL).'),
     ps: [12, 0.5], parts: [['R1', 'R', { R: 1000 }, ['VCC', 'A']], ['R2', 'R', { R: 2200 }, ['A', 'B']], ['R3', 'R', { R: 3300 }, ['B', 'GND']]], meters: { M1: ['VDC', 'V', 'A', 'B'] },

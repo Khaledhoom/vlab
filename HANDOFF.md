@@ -110,3 +110,11 @@ engine.js (محرك MNA + نيوتن + تكامل شبه منحرف + noncon) ·
 - realism.js: REAL_SPEC من بيانات Fluke 117 وUNI-T UT139؛ realReading في updateMeters والتقرير؛ realScope في scAcquire. مطفأ افتراضيًا.
 - index.js: strictCSP() لصفحات login/owner/terms (سكربتات بالبصمة فقط). المعمل نفسه ما زال يحتاج unsafe-inline (معالجات onclick).
 - docs/SECURITY_REVIEW.md. ما بقي فعلًا: النشر، الفيديوهات، بقية الوثيقة بعد 9.4، فحص اختراق مستقل.
+
+## 2026-12-05 (مساءً متأخر) — إصلاح عيوب التصحيح + الرد الآلي
+- tests.js: testMeasTol() = 3% + خطوة الجهاز الذي يعرض الكمية (+ مواصفته إن كانت الواقعية مفعّلة)؛ testNum، testAns ينقّي المدخل. تجربة ohm تقيس التيار بـ M3 (UT139A، mA).
+- realism.js: realSpec() مشتركة.
+- worker/src/kb.js: KB (36 حالة)، KB_DIRECT، kbMatch (كلمات عربية بالاحتواء، اللاتينية بالكلمة كاملة؛ ≥ 2 نقاط)، kbText. build.py يضمّه للمعمل (بحذف export في بداية السطر).
+- app_api.js: autoReply() (الدليل ثم Anthropic مع ESCALATE)، حالة 'auto'، POST /api/tickets/confirm، staffMail()؛ cron يغلق 'auto' بعد 7 أيام.
+- الواجهة: tkAsk/tkConfirm/kbHint في services.js؛ owner.html يعرض الحالة.
+- الاختبارات 319/319. ما زال: الدرجة تُحسب في المتصفح (العيب 3 موثّق، لم يُعالج).

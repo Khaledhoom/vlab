@@ -3,6 +3,22 @@
 Every defect found by tests or review is recorded here with how it was found and how it was fixed.
 New bugs are tracked in GitHub Issues; once fixed they are summarised here.
 
+## 2026-12-05 (9) — test-grading fixes; automatic support replies
+
+### Fixed (found by the defect review, confirmed with real runs)
+- Practical tests marked an honest reading wrong when the meter's resolution exceeded 3 % (Ohm's law at 1.2 k and
+  1.5 k: Fluke A range shows 0.008 / 0.007 A). Readings are now graded ±(3 % + the last digit of the meter showing the
+  quantity), plus its published accuracy when realism is on; Ohm's law measures current on the UT139A mA range
+  (0.01 mA). New test: copying the display passes in every variant of every metered experiment (384 readings).
+- Test answers keep only characters that survive saving (a "×" or "^" used to vanish on reload); "−" accepted.
+- About: a stale "report: PDF via print" row removed.
+
+### Added
+- Automatic support replies: maintenance guide (worker/src/kb.js, shared by the server and the lab), then the AI model
+  with the same guide when a key is set; the trainee confirms or sends it to the admins with a note; suggestions,
+  complaints and admin-only problems go to people directly; staff are e-mailed only for tickets that need them;
+  undisputed replies count as solved after 7 days. The lab's AI assistant receives the whole guide.
+
 ## 2026-12-05 (8) — practical tests, PDF report, measurement realism, security review
 
 ### Added

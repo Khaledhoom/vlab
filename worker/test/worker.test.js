@@ -250,7 +250,7 @@ test('tickets and projects: each user sees only their own; staff answer; owners 
   assert.deepEqual(await e.DB.prepare('SELECT username, email FROM tickets WHERE no=?').bind(no).first(), { username: 'student1', email: null });
   assert.equal((await b.req('/api/tickets/mine')).j.items.length, 0); assert.equal((await b.req('/api/staff/tickets')).s, 403);
   assert.equal((await o.post('/api/staff/tickets/update', { no, status: 'solved', reply: 'Turn the dial' })).s, 200);
-  assert.equal((await a.req('/api/tickets/mine')).j.items[0].replies[0].text, 'Turn the dial');
+  assert.equal((await a.req('/api/tickets/mine')).j.items[0].replies.at(-1).text, 'Turn the dial');
   assert.equal((await a.req('/api/projects', { method: 'PUT', body: { board: 'B4', name: 'LED', data: { v: 2, comps: [] } } })).s, 200);
   assert.equal((await a.req('/api/projects', { method: 'PUT', body: { board: 'B9', name: 'x', data: {} } })).s, 400);
   assert.equal((await b.req('/api/projects')).j.items.length, 0); assert.equal((await a.req('/api/projects')).j.items[0].name, 'LED');
@@ -271,6 +271,46 @@ test('practical tests: results kept per account with every answer; staff see all
   const id = (await e.DB.prepare("SELECT id FROM users WHERE username='student1'").first()).id;
   assert.equal((await o.post('/api/owner/users/delete', { id })).s, 200);
   assert.equal((await o.req('/api/staff/tests')).j.items[0].username, `deleted-${id}`);
+});
+test('automatic support reply: maintenance guide answers, trainee confirms or escalates; admin-only and suggestions go to people', async () => {
+  const e = env(), o = await ownerClient(e), a = await trainee(e, o, 'student1');
+  await addUser(e, o, 'sup1', 'supervisor', { email: 'sup@lab.test' });            // staff with a confirmed e-mail get the notices
+  const mails = () => outbox.filter(x => x.to.includes('sup@lab.test')).length, m0 = mails();
+  let r = (await a.post('/api/tickets', { name: 'A', type: 'مشكلة في جهاز القياس', title: 'الملتيميتر لا يقرأ', desc: 'الجهاز يعطي صفر دائمًا', board: 'B4' })).j;
+  assert.equal(r.status, 'auto'); assert.match(r.auto, /أدر القرص/); assert.equal(mails(), m0, 'no staff mail for an answered ticket');
+  assert.equal((await a.req('/api/tickets/mine')).j.items[0].status, 'auto');
+  assert.equal((await a.post('/api/tickets/confirm', { no: r.no, solved: true })).j.status, 'solved');
+  assert.equal((await a.post('/api/tickets/confirm', { no: r.no, solved: false })).s, 409);
+  r = (await a.post('/api/tickets', { name: 'A', type: 'مشكلة في البورد', title: 'LED does not light', desc: 'my LED stays dark', board: 'B4' })).j;
+  assert.equal(r.status, 'auto'); assert.match(r.auto, /reversed/);
+  const b = await trainee(e, o, 'student2'); assert.equal((await b.post('/api/tickets/confirm', { no: r.no, solved: false })).s, 404, 'only the owner of the ticket answers it');
+  assert.equal((await a.post('/api/tickets/confirm', { no: r.no, solved: false, note: 'flipped it, still dark' })).j.status, 'new');
+  assert.equal(mails(), m0 + 1, 'escalation e-mails the admins');
+  const esc = (await o.req('/api/staff/tickets')).j.items.find(x => x.no === r.no); assert.equal(esc.status, 'new'); assert.match(esc.replies[1].text, /flipped it/);
+  r = (await a.post('/api/tickets', { name: 'A', type: 'مشكلة تقنية', title: 'نسيت كلمة المرور', desc: 'ما عندي ايميل', board: 'B4' })).j;
+  assert.equal(r.status, 'new'); assert.match(r.auto, /الإدارة/); assert.equal(mails(), m0 + 2, 'admin-only problems go to the admins with the explanation');
+  r = (await a.post('/api/tickets', { name: 'A', type: 'اقتراح تطوير', title: 'الملتيميتر لا يقرأ', desc: 'اقتراح: لون أوضح', board: 'B4' })).j;
+  assert.equal(r.status, 'new'); assert.equal(r.auto, ''); assert.equal(mails(), m0 + 3, 'suggestions always go to people');
+  r = (await a.post('/api/tickets', { name: 'A', type: 'مشكلة تقنية', title: 'سؤال عن شيء نادر', desc: 'وصف لا يطابق أي شيء', board: 'B4' })).j;
+  assert.equal(r.status, 'new'); assert.equal(r.auto, ''); assert.equal(mails(), m0 + 4, 'not covered: to the admins');
+  const t0 = (await b.post('/api/tickets', { name: 'B', type: 'مشكلة تقنية', title: 'انصهر الفيوز', desc: 'فيوز منفذ A', board: 'B4' })).j.no;
+  await e.DB.prepare('UPDATE tickets SET t=? WHERE no=?').bind(Date.now() - 8 * 864e5, t0).run(); await worker.scheduled({}, e);
+  assert.equal((await e.DB.prepare('SELECT status FROM tickets WHERE no=?').bind(t0).first()).status, 'solved', 'undisputed automatic replies close after 7 days');
+  assert.equal((await o.post('/api/staff/tickets/update', { no: t0, status: 'auto', reply: 'x' })).s, 400, 'staff cannot set the automatic status');
+});
+test('automatic support reply with the AI model: answers from the guide, escalates when it says so or fails', async () => {
+  const sent = [], real = globalThis.fetch, e = env({ ANTHROPIC_API_KEY: 'k' });
+  let answer = 'جرّب إعادة تحميل الصفحة.';
+  globalThis.fetch = async (url, init) => { if (String(url).includes('anthropic')) { sent.push(JSON.parse(init.body)); return new Response(JSON.stringify({ content: [{ type: 'text', text: answer }] })); } return real(url, init); };
+  try {
+    const o = await ownerClient(e), a = await trainee(e, o, 'student1');
+    let r = (await a.post('/api/tickets', { name: 'A', type: 'مشكلة تقنية', title: 'شيء غريب', desc: 'وصف عام بلا كلمات معروفة', board: 'B4' })).j;
+    assert.equal(r.status, 'auto'); assert.match(r.auto, /إعادة تحميل/); assert.match(sent[0].system, /MAINTENANCE KNOWLEDGE/); assert.match(sent[0].system, /meter-fuse/);
+    answer = 'ESCALATE';
+    r = (await a.post('/api/tickets', { name: 'A', type: 'مشكلة تقنية', title: 'شيء آخر', desc: 'وصف عام', board: 'B4' })).j; assert.equal(r.status, 'new');
+    answer = null; globalThis.fetch = async () => { throw new Error('down'); };
+    r = (await a.post('/api/tickets', { name: 'A', type: 'مشكلة تقنية', title: 'شيء ثالث', desc: 'وصف عام', board: 'B4' })).j; assert.equal(r.status, 'new');
+  } finally { globalThis.fetch = real; }
 });
 test('dashboard data: overview, exports (CSV-injection safe), backup without secrets, error reports', async () => {
   const e = env(), o = await ownerClient(e);

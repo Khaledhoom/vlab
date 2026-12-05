@@ -121,5 +121,6 @@ export default {
     await env.DB.prepare('DELETE FROM rl WHERE reset_at<?').bind(t).run();
     await env.DB.prepare('DELETE FROM login_log WHERE t<?').bind(t - 180 * 864e5).run();
     await env.DB.prepare('DELETE FROM errors WHERE t<?').bind(t - 180 * 864e5).run();
+    await env.DB.prepare('UPDATE tickets SET status=\'solved\' WHERE status=\'auto\' AND t<?').bind(t - 7 * 864e5).run();   // automatic replies nobody disputed
   }
 };

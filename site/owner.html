@@ -83,7 +83,7 @@ const R = {
     ${j.items.map(a => `<tr><td>${a.id}</td><td>${dt(a.t)}</td><td dir="ltr">${esc(a.actor)}</td><td><code>${esc(a.action)}</code></td><td dir="ltr">${esc(a.target)}</td><td><span class="pill ${a.result === 'ok' ? 'ok' : a.result === 'denied' ? 'bad' : ''}">${esc(a.result)}</span></td><td>${esc(a.detail)}</td><td dir="ltr">${esc(a.ip)}</td><td dir="ltr">${esc(a.session)}</td></tr>`).join('')}</table></div>`;
   },
   async tickets() {
-    const j = await api('/api/staff/tickets'), S = { new: 'جديدة', review: 'قيد المراجعة', work: 'قيد المعالجة', info: 'بانتظار معلومات', solved: 'تم الحل', closed: 'مغلقة' };
+    const j = await api('/api/staff/tickets'), S = { new: 'جديدة', review: 'قيد المراجعة', work: 'قيد المعالجة', auto: 'رد آلي — بانتظار المتدرب', info: 'بانتظار معلومات', solved: 'تم الحل', closed: 'مغلقة' };
     return `<div class="tw"><table><tr><th>الرقم</th><th>المرسل</th><th>النوع/القسم</th><th>العنوان والوصف</th><th>الحالة والرد</th></tr>
     ${j.items.map(t => `<tr><td dir="ltr">${esc(t.no)}<br><small>${dt(t.t)}</small></td><td>${esc(t.name)}<br><small dir="ltr">${esc(t.username)}${t.email ? ' · ' + esc(t.email) : ''}</small></td><td>${esc(t.type)}<br><small>${esc(t.section)} ${esc(t.board)}</small></td>
       <td><b>${esc(t.title)}</b><br><small style="white-space:pre-wrap">${esc(t.desc)}</small>${(t.replies || []).map(r => `<div class="msg info">${esc(r.text)} <small>— ${esc(r.by || '')} ${dt(r.t)}</small></div>`).join('')}</td>

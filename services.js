@@ -62,7 +62,8 @@ PARTS:\n${parts}
 INSTRUMENTS:\n${meters}
 Oscilloscope: Tektronix TDS 2002B style, 2 channels. Compact card in the instruments panel plus a full front panel (button "Full instrument"): soft menus with 5 bezel buttons — CH1/CH2 (coupling DC/AC/GND, probe 1X/10X which also sets input loading 1 MΩ/10 MΩ, invert, on/off), MATH (CH1+CH2, CH1−CH2, FFT with Hanning window in dBV, zoom), MEASURE (5 slots: Freq, Period, Mean, Pk-Pk, Cyc RMS, Min, Max, Rise, Fall, Pos/Neg Width), CURSOR (amplitude or time, moved by the POSITION knobs or by dragging on screen), ACQUIRE (Sample/Average 4–128), DISPLAY (vectors/dots, persistence, YT/XY), TRIG MENU (edge, source, slope, Auto/Normal). Knobs: VOLTS/DIV, POSITION, SEC/DIV, horizontal POSITION, trigger LEVEL. Buttons: SET TO 50%, FORCE TRIG, SINGLE SEQ, RUN/STOP, AUTOSET, DEFAULT SETUP, save image/CSV. Status Trig'd/Auto/Ready/Stop; phase CH1→CH2 shown under the screen.
 EXPERIMENTS (library; each builds itself on Board 4 and compares theory with simulation): ${EXP_LIB.map(e => `${e.id} = ${e.t.en} [${e.cat}, level ${e.lvl}]`).join('; ')}.
-TUTORIALS CENTRE: site usage, the four boards, every component page, and the experiments. BOARD BUTTONS: "Clear Entire Board" removes parts, wires and probe leads but keeps settings; "Reset Board" also resets every setting; both confirm first, save a version and allow one-step undo.`;
+TUTORIALS CENTRE: site usage, the four boards, every component page, and the experiments. BOARD BUTTONS: "Clear Entire Board" removes parts, wires and probe leads but keeps settings; "Reset Board" also resets every setting; both confirm first, save a version and allow one-step undo.
+MAINTENANCE GUIDE (the program's own troubleshooting; use it for problems with the program, and say when something needs the admins):\n${kbText('en')}`;
 }
 function circuitContext() {
   const P = S.P, n = S.netInfo || buildNet(), keyOf = id => S.sockMap[id] && S.sockMap[id].key, node = sid => { const k = keyOf(sid); return k ? 'N' + n.nodeOf(k) : '?'; };
@@ -185,7 +186,7 @@ function aiDrag(ev) {
 }
 
 // ---------- tickets: each trainee sees only their own; supervisors read and answer all ----------
-const TK_STATUS = { new: { ar: 'جديدة', en: 'New' }, review: { ar: 'قيد المراجعة', en: 'Under review' }, work: { ar: 'قيد المعالجة', en: 'In progress' }, info: { ar: 'بانتظار معلومات إضافية', en: 'Awaiting information' }, solved: { ar: 'تم الحل', en: 'Resolved' }, closed: { ar: 'مغلقة', en: 'Closed' } };
+const TK_STATUS = { new: { ar: 'جديدة', en: 'New' }, review: { ar: 'قيد المراجعة', en: 'Under review' }, work: { ar: 'قيد المعالجة', en: 'In progress' }, auto: { ar: 'رد آلي — بانتظار تأكيدك', en: 'Automatic reply — please confirm' }, info: { ar: 'بانتظار معلومات إضافية', en: 'Awaiting information' }, solved: { ar: 'تم الحل', en: 'Resolved' }, closed: { ar: 'مغلقة', en: 'Closed' } };
 let myTickets = [];
 function watchMyTickets() {
   CAP.db.doc('tickets/' + CAP.uid).onSnapshot(snap => {
@@ -205,7 +206,7 @@ function ticketNo() { const d = new Date(); return `VL-${d.getFullYear()}${Strin
 function support() {
   const ar = S.lang === 'ar', live = (CAP.db && CAP.uid) || CAP.api;
   const sections = ar ? ['البورد', 'المحاكاة', 'أجهزة القياس', 'العناصر', 'التغذية', 'الأوسيلسكوب', 'المتدرب الآلي', 'الحفظ والمشاريع', 'أخرى'] : ['Board', 'Simulation', 'Instruments', 'Components', 'Power', 'Oscilloscope', 'AI Engineering Assistant', 'Projects', 'Other'];
-  const mine = myTickets.slice().reverse().map(x => `<div class="tk"><div class="tkh"><b>${esc(x.no)}</b><span class="st-${esc(x.status)}">${esc(L(TK_STATUS[x.status]))}</span></div><div>${esc(x.title)}</div>${(x.replies || []).map(r => `<div class="tkr">${esc(r.text)}<small>${new Date(r.t).toLocaleString()}</small></div>`).join('')}</div>`).join('');
+  const mine = myTickets.slice().reverse().map(x => `<div class="tk"><div class="tkh"><b>${esc(x.no)}</b><span class="st-${esc(x.status)}">${esc(L(TK_STATUS[x.status]))}</span></div><div>${esc(x.title)}</div>${(x.replies || []).map(r => `<div class="tkr">${esc(r.text)}<small>${esc(r.by || '')} · ${new Date(r.t).toLocaleString()}</small></div>`).join('')}${x.status === 'auto' && CAP.api ? tkAsk(x.no) : ''}</div>`).join('');
   modal(t('support'), `<form id="tkF" onsubmit="return submitTicket(event)"><div class="g2"><label>${ar ? 'الاسم' : 'Name'}<input name="name" required maxlength="80"></label>${CAP.api && CAP.me ? `<label>${ar ? 'الحساب' : 'Account'}<input name="email" readonly dir="ltr" value="${esc(CAP.me.username + (CAP.email ? ' · ' + CAP.email : ''))}"></label>` : `<label>${ar ? 'البريد الإلكتروني' : 'E-mail'}<input name="email" type="email" required maxlength="120"></label>`}</div>
     <div class="g2"><label>${ar ? 'نوع الطلب' : 'Type'}<select name="type">${TICKET_TYPES[S.lang].map(x => `<option>${x}</option>`).join('')}</select></label><label>${ar ? 'القسم المتعلق' : 'Section'}<select name="section">${sections.map(x => `<option>${x}</option>`).join('')}</select></label></div>
     <label>${ar ? 'العنوان' : 'Title'}<input name="title" required maxlength="120"></label><label>${ar ? 'وصف المشكلة' : 'Description'}<textarea name="desc" required maxlength="3000" rows="4"></textarea></label>
@@ -215,6 +216,24 @@ function support() {
     ${mine ? `<h4>${ar ? 'تذاكري' : 'My tickets'}</h4>${mine}` : ''}${CAP.admin ? `<button onclick="adminPanel()">${ic('grid')}${ar ? 'لوحة المشرف' : 'Supervisor panel'}</button>` : ''}${CAP.api ? `<p class="hint">${ar ? 'مسجّل الدخول باسم' : 'Signed in as'} <b dir="ltr">${esc(CAP.me.username)}</b> · <a href="#" onclick="account();return false">${ar ? 'حسابي' : 'My account'}</a></p>` : ''}`);
 }
 let lastTicketAt = 0;
+function tkAsk(no) {                                  // the trainee's answer to an automatic reply
+  const ar = S.lang === 'ar';
+  return `<div class="row tkask" data-no="${esc(no)}"><button class="on" onclick="tkConfirm('${esc(no)}',true)">✓ ${ar ? 'حُلّت المشكلة' : 'Solved'}</button><button onclick="this.parentNode.nextElementSibling.hidden=false;this.hidden=true">${ar ? 'لم تُحل — حوّلها للإدارة' : 'Not solved — send to the admins'}</button></div>
+    <div class="tkask" data-no="${esc(no)}" hidden><textarea rows="2" maxlength="1000" placeholder="${ar ? 'ما الذي جرّبته ولم ينجح؟ (اختياري، يصل للإدارة)' : 'What did you try that did not work? (optional, goes to the admins)'}"></textarea><button onclick="tkConfirm('${esc(no)}',false,this.previousElementSibling.value)">${ar ? 'إرسال للإدارة' : 'Send to the admins'}</button></div>`;
+}
+async function tkConfirm(no, solved, note = '') {
+  const ar = S.lang === 'ar';
+  try {
+    const r = await api('/api/tickets/confirm', { method: 'POST', body: JSON.stringify({ no, solved, note }) });
+    $$(`.tkask[data-no="${no}"]`).forEach((e, i) => { if (i) { e.remove(); return; } e.outerHTML = `<p class="okmsg">${solved ? (ar ? '✓ أُغلقت التذكرة كمحلولة. شكرًا.' : '✓ Closed as solved. Thank you.') : (ar ? 'حُوّلت التذكرة إلى الإدارة، وستصلك حالتها هنا.' : 'Sent to the admins; its status will appear here.')}${r.mailed ? (ar ? ' (وصلهم إشعار بالبريد)' : ' (they were e-mailed)') : ''}</p>`; });
+    pollMyTickets();
+  } catch (e) { toast(e.text || 'error'); }
+}
+function kbHint(it) {                                 // lab without the website backend: the maintenance guide's answer, shown at once
+  const m = KB_DIRECT.includes(it.type) ? null : kbMatch(`${it.title} ${it.desc}`); if (!m) return '';
+  const ar = S.lang === 'ar';
+  return `<div class="tkr auto">${esc(m.e[ar ? 'ar' : 'en'])}<small>${ar ? 'حل مقترح من دليل الصيانة؛ التذكرة وصلت للمشرف أيضًا' : 'Suggested fix from the maintenance guide; the supervisor has the ticket too'}</small></div>`;
+}
 async function submitTicket(ev) {
   ev.preventDefault(); const ar = S.lang === 'ar', o = Object.fromEntries(new FormData(ev.target).entries());
   if (o.website) return false;                                          // honeypot against automated spam
@@ -225,7 +244,8 @@ async function submitTicket(ev) {
     try {
       const r = await api('/api/tickets', { method: 'POST', body: JSON.stringify({ ...it, website: o.website || '' }) });
       lastTicketAt = Date.now(); ev.target.reset(); pollMyTickets();
-      out.innerHTML = `<p class="okmsg">${ar ? 'تم إرسال التذكرة' : 'Ticket submitted'}: <b>${esc(r.no)}</b> — ${ar ? 'الحالة: جديدة' : 'status: New'}${r.mailed ? (ar ? ' · وصل إشعار بالبريد' : ' · e-mail notice sent') : ''}</p>`; return false;
+      out.innerHTML = `<p class="okmsg">${ar ? 'تم إرسال التذكرة' : 'Ticket submitted'}: <b>${esc(r.no)}</b> — ${ar ? 'الحالة' : 'status'}: ${esc(L(TK_STATUS[r.status]))}${r.mailed ? (ar ? ' · وصل إشعار للإدارة بالبريد' : ' · the admins were e-mailed') : ''}</p>`
+        + (r.auto ? `<div class="tkr auto">${esc(r.auto)}<small>${ar ? 'الرد الآلي' : 'Automatic reply'}</small></div>${r.status === 'auto' ? tkAsk(r.no) : ''}` : ''); return false;
     } catch (e) { out.innerHTML = `<p class="note">${esc(e.text || (ar ? 'تعذّر الإرسال' : 'Could not submit'))}</p>`; if (e.code !== 'unavailable') return false; }
   }
   if (CAP.db && CAP.uid) {
@@ -233,7 +253,7 @@ async function submitTicket(ev) {
       const ref = CAP.db.doc('tickets/' + CAP.uid), snap = await ref.get(), items = snap.exists ? (snap.data().items || []).slice() : [];
       items.push(it); await ref.set({ items: items.slice(-50), uid: CAP.uid, updated: Date.now() });
       lastTicketAt = Date.now(); ev.target.reset();
-      out.innerHTML = `<p class="okmsg">${ar ? 'تم حفظ التذكرة' : 'Ticket saved'}: <b>${esc(it.no)}</b> — ${ar ? 'الحالة: جديدة' : 'status: New'}</p>`; return false;
+      out.innerHTML = `<p class="okmsg">${ar ? 'تم حفظ التذكرة' : 'Ticket saved'}: <b>${esc(it.no)}</b> — ${ar ? 'الحالة: جديدة' : 'status: New'}</p>` + kbHint(it); return false;
     } catch (e) { /* falls through to e-mail */ }
   }
   const body = `Ticket: ${it.no}\nName: ${it.name}\nE-mail: ${it.email}\nType: ${it.type}\nSection: ${it.section}\nTitle: ${it.title}\nDate: ${new Date(it.t).toLocaleString()}\nBoard: ${it.board}\n\n${it.desc}`;

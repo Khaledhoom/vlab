@@ -3,7 +3,7 @@
 // the calculation against the theory for the test's values and the reading against the running simulation.
 // While a test is open, "Compare results" and the AI assistant are closed for that project.
 const E12 = [1, 1.2, 1.5, 1.8, 2.2, 2.7, 3.3, 3.9, 4.7, 5.6, 6.8, 8.2];
-const TEST_TOL = { calc: 0.02, meas: 0.03 };            // ±2 % on a calculation, ±3 % on a reading
+const TEST_TOL = { calc: 0.02, meas: 0.03 };            // ±2 % on a calculation, ±3 % on a reading (+ the meter's resolution)
 // experiments whose working point would leave the region their theory describes if part values changed: same values as
 // on the experiment page, so the test grades the measurements only (decided by e2e/experiments.py, which checks every variant)
 const TEST_FIXED = new Set(['logicAnd']);          // gate output: a lower LED resistor meets the gate's current limit
@@ -49,12 +49,27 @@ function testSheet() {
   }).join('');
   modal((ar ? 'اختبار عملي: ' : 'Practical test: ') + L(E.t), `
     ${done ? `<p class="score">${ar ? 'الدرجة' : 'Score'}: <b>${T.score} / 100</b> · ${ar ? 'المدة' : 'Time'}: ${Math.max(1, Math.round((T.t1 - T.t0) / 60000))} ${ar ? 'دقيقة' : 'min'}${T.saved ? ` · ${ar ? 'حُفظت في حسابك' : 'saved to your account'}` : ''}</p>${T.note ? `<p class="note">${esc(T.note)}</p>` : ''}`
-      : `<p class="hint">${ar ? `رُكّبت الدائرة على Board 4 بقيم خاصة بهذا الاختبار. لكل كمية: اكتب قيمتها المحسوبة من القوانين، ثم شغّل المحاكاة واكتب ما تقرؤه أجهزة القياس. تُقبل البادئات مثل 4.7m أو 2.2k. الحساب صحيح ضمن ±${TEST_TOL.calc * 100}%، والقراءة ضمن ±${TEST_TOL.meas * 100}% من قيمة الدائرة. «قارن النتائج» والمتدرب الآلي مغلقان حتى التسليم.` : `The circuit is on Board 4 with values of its own for this test. For each quantity: write the value you calculate, then run the simulation and write what the instruments read. Prefixes like 4.7m or 2.2k are accepted. A calculation counts within ±${TEST_TOL.calc * 100} %, a reading within ±${TEST_TOL.meas * 100} % of the circuit's value. “Compare results” and the AI assistant stay closed until you submit.`}</p>`}
+      : `<p class="hint">${ar ? `رُكّبت الدائرة على Board 4 بقيم خاصة بهذا الاختبار. لكل كمية: اكتب قيمتها المحسوبة من القوانين، ثم شغّل المحاكاة واكتب ما تقرؤه أجهزة القياس. تُقبل البادئات مثل 4.7m أو 2.2k. الحساب صحيح ضمن ±${TEST_TOL.calc * 100}%، والقراءة ضمن ±${TEST_TOL.meas * 100}% من قيمة الدائرة مع خانة العرض الأخيرة للجهاز (وخطأ الجهاز المنشور إذا كانت واقعية القياس مفعّلة). «قارن النتائج» والمتدرب الآلي مغلقان حتى التسليم.` : `The circuit is on Board 4 with values of its own for this test. For each quantity: write the value you calculate, then run the simulation and write what the instruments read. Prefixes like 4.7m or 2.2k are accepted. A calculation counts within ±${TEST_TOL.calc * 100} %, a reading within ±${TEST_TOL.meas * 100} % of the circuit's value plus the meter's last displayed digit (and its published accuracy when realism is on). “Compare results” and the AI assistant stay closed until you submit.`}</p>`}
     <h4>${ar ? 'قيم العناصر في هذا الاختبار' : 'Part values in this test'}</h4><table class="st">${vals}</table>
     <h4>${ar ? 'المطلوب' : 'Tasks'}</h4><table class="st"><tr><th>${ar ? 'الكمية' : 'Quantity'}</th><th>${ar ? 'المحسوب' : 'Calculated'}</th><th>${ar ? 'المقاس' : 'Measured'}</th></tr>${rows}</table>
     <div class="row">${done ? `<button class="on" onclick="testStart('${T.exp}')">${ic('plus')}${ar ? 'محاولة جديدة بقيم أخرى' : 'New attempt, other values'}</button>` : `<button class="on" onclick="testSubmit()">${ic('check')}${ar ? 'تسليم' : 'Submit'}</button><button onclick="closeModal()">${ar ? 'العودة إلى البورد' : 'Back to the board'}</button>`}<button onclick="testHistory()">${ar ? 'نتائجي السابقة' : 'My results'}</button></div>`);
 }
-function testAns(el) { S.P.test.ans[el.dataset.k] = el.value.slice(0, 30); scheduleSave(); }
+function testAns(el) {                                // numbers, prefixes and units only, so the answer survives saving
+  const v = el.value.replace(/[^0-9A-Za-z .,+\-−µΩ]/g, '').slice(0, 30);
+  if (v !== el.value) { el.value = v; toast(S.lang === 'ar' ? 'اكتب رقمًا مع بادئة أو وحدة فقط، مثل 6.67m أو 4.7k أو 2.2e-3' : 'Type a number with a prefix or unit only, e.g. 6.67m, 4.7k or 2.2e-3'); }
+  S.P.test.ans[el.dataset.k] = v; scheduleSave();
+}
+const testNum = s => parseSI(String(s).replace(/−/g, '-').replace(/\s+/g, ''));
+function testMeasTol(sim, u) {                         // ±3 % plus the last-digit step of the meter showing this quantity,
+  let tol = TEST_TOL.meas * Math.abs(sim), best = null;  // plus its published accuracy when realism is on
+  for (const M of ['M1', 'M2', 'M3']) {
+    const r = meterReading(M); if (!u || !(r.u || '').endsWith(u) || !/^-?\d+(\.\d+)?$/.test(r.v)) continue;
+    const pre = parseSI('1' + r.u.slice(0, -u.length)), v = parseFloat(r.v) * pre, step = pre * Math.pow(10, -((r.v.split('.')[1] || '').length));
+    if (Math.abs(v - sim) <= 0.1 * Math.abs(sim) + step && (!best || Math.abs(v - sim) < Math.abs(best.v - sim))) best = { M, r, v, step };
+  }
+  if (best) { tol += best.step; const sp = REAL.on && realSpec(best.M, best.r); if (sp) tol += sp[0] / 100 * Math.abs(sim) + sp[1] * best.step; }
+  return tol;
+}
 function testChanged(T) {                              // the circuit must still be the test's circuit when it is measured
   return Object.entries(T.vals).some(([id, p]) => { const c = S.P.comps.find(x => x.id === id); return !c || Object.keys(p).some(k => c.p[k] !== p[k]); });
 }
@@ -63,12 +78,12 @@ async function testSubmit() {
   if (!S.running || !S.last) { toast(ar ? 'شغّل المحاكاة أولًا: القراءات تُقارن بالدائرة وهي تعمل.' : 'Run the simulation first: readings are compared with the running circuit.'); return; }
   const missing = E.expect.some((_, i) => !(T.ans['c' + i] || '').trim() || !(T.ans['m' + i] || '').trim());
   if (missing && !confirm(ar ? 'بعض الخانات فارغة وستُحسب خاطئة. تسليم الآن؟' : 'Some boxes are empty and count as wrong. Submit now?')) return;
-  const { P, c } = testCtx(T), changed = testChanged(T), el = S.last.el, near = (a, b, tol) => Number.isFinite(a) && Number.isFinite(b) && Math.abs(a - b) <= tol * Math.max(Math.abs(b), 1e-12);
+  const { P, c } = testCtx(T), changed = testChanged(T), el = S.last.el, ok = (a, b, d) => Number.isFinite(a) && Number.isFinite(b) && Math.abs(a - b) <= d;
   T.res = E.expect.map((x, i) => {
     let th = null, sim = null; try { th = x.v(P, c); } catch (e) { th = null; }
     const s = el && el[x.el]; if (s && !changed) sim = typeof x.f === 'function' ? x.f(s, c) : s[x.f];
-    const calc = parseSI(T.ans['c' + i] || ''), meas = parseSI(T.ans['m' + i] || '');
-    return { th, sim, okC: near(calc, th, TEST_TOL.calc), okM: !changed && near(meas, sim, TEST_TOL.meas) };
+    const calc = testNum(T.ans['c' + i] || ''), meas = testNum(T.ans['m' + i] || '');
+    return { th, sim, okC: ok(calc, th, TEST_TOL.calc * Math.max(Math.abs(th), 1e-12)), okM: !changed && Number.isFinite(sim) && ok(meas, sim, testMeasTol(sim, x.u)) };
   });
   T.t1 = Date.now(); T.score = Math.round(100 * T.res.reduce((a, r) => a + r.okC + r.okM, 0) / (2 * T.res.length));
   T.note = changed ? (ar ? 'تغيّرت قيم العناصر أو حُذف عنصر بعد بدء الاختبار، فلم تُحتسب القراءات.' : 'Part values changed or a part was removed after the test began, so the readings were not counted.') : '';

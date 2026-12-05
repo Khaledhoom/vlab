@@ -50,6 +50,8 @@ async def main():
         await pg.evaluate("expLoad('ohm');aiAction('clear')"); conf = await pg.inner_text('#modalB')
         check('clear command asks for confirmation before deleting', 'هل أنت متأكد من رغبتك في تفريغ البورد بالكامل' in conf and await pg.evaluate("S.P.comps.length") == 1)
         await pg.evaluate("closeModal()")
+        kb = await pg.evaluate("({hint:kbHint({type:'مشكلة في البورد',title:'الليد لا يضيء',desc:'وصلته ولا ينور'}),direct:kbHint({type:'اقتراح تطوير',title:'الليد لا يضيء',desc:''}),ai:knowledgeBase().includes('MAINTENANCE GUIDE')&&knowledgeBase().includes('meter-fuse')})")
+        check('maintenance guide: offline tickets get the matching fix, suggestions do not; the AI assistant knows the whole guide', 'مقلوب' in kb['hint'] and kb['direct'] == '' and kb['ai'], str(kb)[:120])
         ctx = await pg.evaluate("circuitContext()"); check('assistant sees section, loaded experiment with theory vs simulation, and doctor findings', 'Loaded experiment: ohm' in ctx and 'Circuit doctor findings' in ctx and 'Open section' in ctx)
         # practical tests: every experiment with variable parts, at both extremes of the variation, still matches its theory
         for i in await pg.evaluate("EXP_LIB.filter(e=>Object.keys(testVariant(e,1)).length).map(e=>e.id)"):
@@ -61,6 +63,30 @@ async def main():
                 bad += await pg.evaluate("""([id,f])=>{const E=expById(id),{P,c}=testCtx(S.P.test),el=S.last.el;return E.expect.filter(x=>{const th=x.v(P,c),s=el[x.el],sim=s?(typeof x.f==='function'?x.f(s,c):s[x.f]):NaN;return !(Math.abs(sim-th)<=x.tol*Math.max(Math.abs(th),1e-9))}).map(x=>f+' '+x.l.en)}""", [i, fac])
                 await pg.evaluate("setRun(false)")
             check(f'{i}: test variants (all parts ×0.68 and ×1.5, E12) still match theory', not bad, '; '.join(bad))
+        # an honest trainee who copies what the meters display must pass, at every variation and with realism on or off
+        wrong = []
+        for i in await pg.evaluate("EXP_LIB.filter(e=>e.meters).map(e=>e.id)"):
+            for fac in [0.68, 0.82, 1.2, 1.5]:
+                await pg.evaluate("""([id,f])=>{const E=expById(id),v={};for(const [pid,t,p] of E.parts){const k=t==='R'?'R':t==='CC'?'C':null;if(!k||TEST_FIXED.has(id))continue;const base=p[k]!=null?p[k]:PARTS[t].p[k];v[pid]={[k]:+e12(base*f).toPrecision(3)}}
+                  expLoad(id,v,true);S.P.test={exp:id,seed:1,t0:Date.now(),vals:Object.fromEntries(S.P.comps.map(c=>[c.id,{...c.p}])),ans:{},score:null};closeModal();setRun(true)}""", [i, fac])
+                await pg.wait_for_timeout(2300)
+                for real in [False, True]:
+                    wrong += await pg.evaluate("""([id,f,real])=>{REAL.on=real;REAL.flick={};const E=expById(id),{c}=testCtx(S.P.test),el=S.last.el,out=[];
+                      E.expect.forEach(x=>{const sim=typeof x.f==='function'?x.f(el[x.el],c):el[x.el][x.f];
+                        for(const M of ['M1','M2','M3']){const t=meterReading(M);if(!(t.u||'').endsWith(x.u)||!/^-?\d/.test(t.v))continue;const pre=parseSI('1'+t.u.slice(0,-x.u.length)),v=parseFloat(t.v)*pre;
+                          if(Math.abs(v-sim)>0.1*Math.abs(sim)+pre*1e-3)continue;
+                          for(let k=0;k<6;k++){window.__hn=(window.__hn||0)+1;REAL.flick={};const shown=realReading(M,t);const ans=parseFloat(shown.v)*pre;if(!(Math.abs(ans-sim)<=testMeasTol(sim,x.u)))out.push(`${id} ×${f}${real?' realism':''}: ${x.l.en} true ${sim.toPrecision(4)} shown ${shown.v} ${t.u}`)}}});
+                      REAL.on=false;return out.slice(0,2)}""", [i, fac, real])
+                await pg.evaluate("setRun(false)")
+        hn = await pg.evaluate('window.__hn')
+        check('an honest reading copied from the meter is accepted in every test variant, realism off and on', hn > 200 and not wrong, f'{hn} readings checked; ' + '; '.join(wrong[:4]))
+        await pg.evaluate("expLoad('ohm');setRun(true)"); await pg.wait_for_timeout(2300)
+        r = await pg.evaluate("[meterReading('M3').v, meterReading('M3').u]"); await pg.evaluate("setRun(false)")
+        check('Ohm\'s law: the current is read on the UT139A mA range to 0.01 mA', r[1] == 'mA' and len(r[0].split('.')[1]) == 2 and abs(float(r[0]) - 10) < 0.05, str(r))
+        await pg.evaluate("testStart('ohm')"); await pg.evaluate("closeModal();testSheet()")
+        await pg.fill('#modalB input[data-k=c0]', '2.2×10^-3'); v = await pg.input_value('#modalB input[data-k=c0]')
+        check('a test answer keeps only characters that survive saving', v == '2.210-3' and await pg.evaluate("S.P.test.ans.c0") == v, v)
+        await pg.evaluate("closeModal()")
         await pg.evaluate("delete S.P.test;saveNow()")
         # practical test flow: own values, grading of calculation and reading, locks while open
         await pg.evaluate("testStart('vdiv')"); await pg.wait_for_timeout(300)

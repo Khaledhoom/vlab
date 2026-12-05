@@ -15,10 +15,14 @@ function realUnit(key) {                               // a fixed number in [−
   h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16;
   return ((h >>> 0) / 4294967295) * 2 - 1;
 }
+function realSpec(M, r) {                             // [% of reading, counts] for what meter M shows now, or null
+  const m = S.P.inst[M], cur = ['UA', 'MA', 'AA'].includes(m.dial), sp = REAL_SPEC[m.model][cur && /^AC/.test(r.mode || '') ? 'ACA' : m.dial];
+  return !sp || (m.model === 'F117' && /Hz/.test(r.mode || '')) ? null : sp;
+}
 function realReading(M, r) {
   if (!REAL.on || !/^-?\d+(\.\d+)?$/.test(r.v)) return r;
-  const m = S.P.inst[M], cur = ['UA', 'MA', 'AA'].includes(m.dial), sp = REAL_SPEC[m.model][cur && /^AC/.test(r.mode || '') ? 'ACA' : m.dial];
-  if (!sp || (m.model === 'F117' && /Hz/.test(r.mode || ''))) return r;
+  const m = S.P.inst[M], sp = realSpec(M, r);
+  if (!sp) return r;
   const dec = (r.v.split('.')[1] || '').length, step = Math.pow(10, -dec), key = M + m.model + m.dial + (r.mode || '');
   const gain = realUnit(key + 'g') * 0.6 * sp[0] / 100, off = Math.trunc(realUnit(key + 'o') * (sp[1] - 1));
   const f = REAL.flick[M] && REAL.flick[M].key === key && Date.now() - REAL.flick[M].t < 500 ? REAL.flick[M]

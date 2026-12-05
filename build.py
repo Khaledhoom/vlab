@@ -12,6 +12,7 @@ if api and api != 'self':
 t = open('template.html').read()
 eng = open('engine.js').read().replace("if (typeof module !== 'undefined') module.exports = { Sim, waveVal, sigStats, sigFreq, VT };", "")
 app = '\n'.join(open(f).read() for f in ['boards.js', 'bench.js', 'parts.js', 'info.js', 'meters.js', 'draw.js', 'instr.js', 'analysis.js', 'schem.js', 'spice.js', 'scope.js', 'guide.js', 'experiments.js', 'tests.js', 'tutorials.js', 'doctor.js', 'pdf.js', 'app.js', 'realism.js', 'services.js'])
+app += '\n' + re.sub(r'^export ', '', open('worker/src/kb.js').read(), flags=re.M)        # the maintenance guide, shared with the server
 t = t.replace('/*ENGINE*/', eng).replace('/*WORKER*/', open('worker.js').read()).replace('/*APP*/', app).replace('__LOGO__', logo)
 t = t.replace('<head>', '<head>\n<meta name="vlab-build" content="%s %s">' % (sha, day), 1)   # shown in About and in error reports
 if api:
