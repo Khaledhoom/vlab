@@ -73,7 +73,8 @@ function emptyProject(b) { return { v: 2, board: b, mains: false, comps: [], wir
 // Every project that enters the lab (local storage or an imported file) is rebuilt from known structure:
 // ids and colours must match strict patterns, part types/wire types must exist, and every nested string is
 // limited to a safe character set, so no markup can reach innerHTML/SVG through a crafted project file.
-const SAFE_ID = /^[\w-]{1,40}$/, SAFE_COLOR = /^#[0-9a-f]{3,8}$/i, SAFE_STR = /^[\w .,:#%+\-−°µΩ/()\u0600-\u06FF]{0,60}$/;
+const SAFE_ID = { test: s => typeof s === 'string' && /^[\w-]{1,40}$/.test(s) },   // strings only: RegExp.test would accept undefined as "undefined"
+  SAFE_COLOR = /^#[0-9a-f]{3,8}$/i, SAFE_STR = /^[\w .,:#%+\-−°µΩ/()\u0600-\u06FF]{0,60}$/;
 function cleanVal(v, depth = 0) {
   if (typeof v === 'number') return Number.isFinite(v) ? v : undefined;
   if (typeof v === 'boolean' || v === null) return v;
@@ -82,16 +83,52 @@ function cleanVal(v, depth = 0) {
   if (Array.isArray(v)) return v.slice(0, 5000).map(x => cleanVal(x, depth + 1)).filter(x => x !== undefined);
   const o = {}; for (const [k, x] of Object.entries(v)) { if (!SAFE_ID.test(k) || k === '__proto__' || k === 'constructor' || k === 'prototype') continue; const c = cleanVal(x, depth + 1); if (c !== undefined) o[k] = c; } return o;
 }
+// Engineering limits for every number a project can carry (import, saved projects and the inspector use the same table).
+const PARAM_LIM = {
+  R: [1e-3, 1e10, 'Ω'], C: [1e-15, 10, 'F'], L: [1e-12, 1e3, 'H'], L1: [1e-12, 1e3, 'H'], L2: [1e-12, 1e3, 'H'], k: [0, 0.9999, ''], P: [1e-4, 1e5, 'W'], Pmax: [1e-4, 1e5, 'W'], Prated: [1e-4, 1e5, 'W'],
+  Vmax: [0, 1e5, 'V'], IS: [1e-30, 1e-2, 'A'], N: [0.3, 10, ''], RS: [0, 1e4, 'Ω'], BV: [0.1, 1e5, 'V'], IBV: [1e-15, 10, 'A'], Imax: [1e-7, 1e4, 'A'], Icmax: [1e-7, 1e4, 'A'],
+  BF: [0.1, 1e5, ''], BR: [0.01, 1e5, ''], Vth: [-100, 100, 'V'], K: [1e-9, 1e4, 'A/V²'], lam: [0, 1, '1/V'], Rth: [0, 1e4, '°C/W'], Vp: [-100, 100, 'V'], Idss: [1e-9, 1e3, 'A'],
+  In: [1e-4, 1e4, 'A'], pos: [0, 1, ''], T: [-55, 300, '°C'], lux: [0, 2e5, 'lx'], Rc: [1e-3, 1e8, 'Ω'], Rh: [1e-3, 1e8, 'Ω'], tau: [1e-6, 1e3, 's'], Rdc: [0, 1e8, 'Ω'], f: [1e-3, 1e9, 'Hz']
+};
+function paramOK(k, v, def) {              // true when v is a finite number inside the engineering range of parameter k
+  if (typeof v !== 'number' || !Number.isFinite(v)) return false;
+  const L = PARAM_LIM[k]; if (L) return v >= L[0] && v <= L[1];
+  const m = Math.max(1, Math.abs(def || 0)) * 1e6; return Math.abs(v) <= m;      // unknown model constants: within 10⁶ × their default
+}
+const SOCK_CACHE = {};
+function boardSockets(b) { return SOCK_CACHE[b] || (SOCK_CACHE[b] = new Set([...BOARDS[b].build(), ...benchSockets(BOARDS[b])].map(s => s.id))); }
+const inRange = (v, lo, hi, d) => typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi ? v : d;
 function sanitizeProject(raw, b) {
   if (!raw || typeof raw !== 'object' || raw.board !== b || !Array.isArray(raw.comps) || !Array.isArray(raw.wires)) return null;
   const d = emptyProject(b), P = cleanVal(raw) || {};
   P.board = b; P.mains = !!P.mains; P.seq = Number.isInteger(P.seq) && P.seq > 0 ? P.seq : 1;
-  const okPin = p => typeof p === 'string' && SAFE_ID.test(p.replace(/[+]/g, '_'));
-  P.comps = (P.comps || []).filter(c => c && SAFE_ID.test(c.id) && PARTS[c.type] && Array.isArray(c.pins) && c.pins.every(okPin))
-    .map(c => ({ ...c, p: { ...JSON.parse(JSON.stringify(PARTS[c.type].p)), ...(c.p && typeof c.p === 'object' ? c.p : {}) } }));
-  P.wires = (P.wires || []).filter(w => w && SAFE_ID.test(w.id) && okPin(w.a) && okPin(w.b) && SAFE_COLOR.test(w.color || '') && (!w.type || WIRE_TYPES[w.type]));
-  const fill = (def, v) => Array.isArray(def) && def.length && Array.isArray(v) ? def.map((x, i) => fill(x, v[i])) : def && typeof def === 'object' && !Array.isArray(def) ? Object.fromEntries([...new Set([...Object.keys(def), ...Object.keys(v && typeof v === 'object' && !Array.isArray(v) ? v : {})])].map(k => [k, fill(def[k], v && v[k])])) : v === undefined || (def !== undefined && typeof v !== typeof def) ? def : v;
+  const socks = boardSockets(b), okPin = p => typeof p === 'string' && socks.has(p), ids = new Set();
+  const uniq = id => !ids.has(id) && ids.add(id);
+  P.comps = (P.comps || []).slice(0, 2000).filter(c => c && SAFE_ID.test(c.id) && PARTS[c.type] && Array.isArray(c.pins) && c.pins.length === PARTS[c.type].pins.length
+      && c.pins.every(okPin) && new Set(c.pins).size === c.pins.length && uniq(c.id))
+    .map(c => { const def = PARTS[c.type].p, p = JSON.parse(JSON.stringify(def));        // only the part's own parameters, each type-checked and range-checked
+      for (const [k, v] of Object.entries(c.p && typeof c.p === 'object' ? c.p : {})) if (k in def && typeof v === typeof def[k] && (typeof v !== 'number' || paramOK(k, v, def[k]))) p[k] = v;
+      return { id: c.id, type: c.type, pins: c.pins.slice(), p }; });
+  P.wires = (P.wires || []).slice(0, 5000).filter(w => w && SAFE_ID.test(w.id) && okPin(w.a) && okPin(w.b) && w.a !== w.b && SAFE_COLOR.test(w.color || '') && (!w.type || WIRE_TYPES[w.type]) && (!w.len || WIRE_LEN[w.len]) && uniq(w.id))
+    .map(w => ({ id: w.id, a: w.a, b: w.b, color: w.color, ...(w.type ? { type: w.type } : {}), ...(w.len ? { len: w.len } : {}), ...(w.bend ? { bend: inRange(w.bend, -120, 120, 0) } : {}) }));
+  const fill = (def, v) => Array.isArray(def) && def.length && Array.isArray(v) ? def.map((x, i) => fill(x, v[i])) : def && typeof def === 'object' && !Array.isArray(def) ? Object.fromEntries([...new Set([...Object.keys(def), ...Object.keys(v && typeof v === 'object' && !Array.isArray(v) ? v : {})])].map(k => [k, fill(def[k], v && v[k])])) : v === undefined || (def !== undefined && def !== null && typeof v !== typeof def) || (def === null && v !== null && typeof v === 'object') ? def : v;   // null defaults (unset leads) accept a primitive; it is validated below
   P.inst = fill(d.inst, P.inst); P.src = fill(d.src, P.src); P.bench = fill(d.bench, P.bench);
+  // instrument leads must sit on real sockets; instrument settings must be values the instrument has
+  for (const M of ['M1', 'M2', 'M3']) { const m = P.inst[M], D = METERS[m.model];
+    if (!D) { P.inst[M] = d.inst[M]; continue; }
+    if (!okPin(m.red)) m.red = null; if (!okPin(m.black)) m.black = null;
+    if (!D.dial.some(x => x.k === m.dial)) m.dial = 'OFF'; if (!D.jacks.some(j => j.k === m.jack)) m.jack = 'V'; }
+  const sc = P.inst.SC, dsc = scDefault();
+  sc.ch.forEach((c, i) => { if (!okPin(c.tip)) c.tip = null; if (!okPin(c.clip)) c.clip = null; if (![1, 10].includes(c.probe)) c.probe = 10;
+    if (!scVdivs(c).includes(c.vdiv)) c.vdiv = dsc.ch[i].vdiv * (c.probe === 10 ? 1 : 0.1); if (!['DC', 'AC', 'GND'].includes(c.cpl)) c.cpl = 'DC'; c.pos = inRange(c.pos, -5, 5, 0); });
+  if (!TDIVS.includes(sc.tdiv)) sc.tdiv = dsc.tdiv; sc.hpos = inRange(sc.hpos, -5 * sc.tdiv, 5 * sc.tdiv, 0); sc.trig.level = inRange(sc.trig.level, -1e4, 1e4, 0);
+  P.inst.X = (P.inst.X || []).filter(x => x && INSTR[x.kind]).slice(0, 20);
+  const bn = P.bench;
+  // bench settings are limited to the instruments' own control ranges
+  bn.ps.forEach(c => { c.v = inRange(c.v, 0, 30, 5); c.i = inRange(c.i, 0.001, 3, 0.5); c.ovp = inRange(c.ovp, 1, 32, 31); c.trip = c.trip === 'OVP' || c.trip === 'OCP' ? c.trip : ''; });
+  Object.assign(bn.fg, { f: inRange(bn.fg.f, 0.1, 1e6, 1000), vpp: inRange(bn.fg.vpp, 0, 20, 2), offs: inRange(bn.fg.offs, -10, 10, 0), duty: inRange(bn.fg.duty, 0.01, 0.99, 0.5), phase: inRange(bn.fg.phase, 0, 360, 0) });
+  if (!['sine', 'square', 'tri', 'saw', 'pulse'].includes(bn.fg.kind)) bn.fg.kind = 'sine';
+  Object.assign(bn.ac, { v: inRange(bn.ac.v, 0, 30, 12), f: [50, 60].includes(bn.ac.f) ? bn.ac.f : 60 });
   return P;
 }
 function loadProject(b, name) { return sanitizeProject(store.get(`${b}:p:${name}`, null), b) || emptyProject(b); }
@@ -534,6 +571,8 @@ function focusMainValue() {               // a freshly placed part opens its val
 function setParam(id, k, val) {
   const signed = ['T', 'Vp', 'offs'].includes(k), zeroOK = ['lux', 'Rdc', 'lam', 'RS', 'BR', 'Vmax'].includes(k) || PARTS[S.P.comps.find(c => c.id === id).type].p[k] === 0;
   const v = k === 'pos' ? Math.min(Math.max(parseFloat(val), 0), 1) : (k === 'T' || k === 'lux') ? parseFloat(val) : parseSI(val);
+  const Lm = PARAM_LIM[k];
+  if (isFinite(v) && Lm && (v < Lm[0] || v > Lm[1])) { toast(S.lang === 'ar' ? `القيمة خارج المدى الهندسي المسموح: ${fmtSI(Lm[0], Lm[2])} … ${fmtSI(Lm[1], Lm[2])}` : `Out of the engineering range: ${fmtSI(Lm[0], Lm[2])} … ${fmtSI(Lm[1], Lm[2])}`); renderInspector(); return; }
   if (!isFinite(v) || (!signed && k !== 'pos' && (zeroOK ? v < 0 : v <= 0))) { toast(S.lang === 'ar' ? 'قيمة غير صالحة' : 'Invalid value'); renderInspector(); return; }
   mutate(P => { P.comps.find(c => c.id === id).p[k] = v; });
 }
@@ -607,7 +646,7 @@ function meterReading(M) {
   if (isCur) {
     const need = ut ? (m.dial === 'AA' ? 'A' : 'mA') : 'A';
     if (m.jack !== need) return { v: '0.000', u: 'A', mode: ar ? `ضع المجس الأحمر في منفذ ${need}` : `put red lead in ${need} jack` };
-    if (!I) return { v: 'OL', u: '', mode: ar ? 'الفيوز منصهر' : 'fuse blown' };
+    if (!I) return m.fuseOK && m.fuseOK[m.jack] === false ? { v: 'OL', u: '', mode: ar ? 'الفيوز منصهر' : 'fuse blown' } : { v: '----', u: 'A', mode: ar ? 'بانتظار أول قراءة' : 'waiting for a sample' };
     const ac = m.dial === 'AAC' || acSel, x = ac ? (ut ? I.acrms : I.rms) : I.mean;
     if (!ut && m.dial === 'AAC' && m.sel) return { ...fmtHz(I.freq), mode: 'Hz' };
     const rg = ut ? (m.dial === 'UA' ? R.UA : m.dial === 'MA' ? R.MA : R.A) : R.A, f = fmtCounts(x, rg, cn, 'A');
@@ -618,8 +657,9 @@ function meterReading(M) {
   if (!V) return { v: '----', u: '' };
   if (m.dial === 'OHM' || m.dial === 'CONT' || m.dial === 'DIODE') {
     const diode = m.dial === 'DIODE' || (ut && m.sel === 2), cont = m.dial === 'CONT' || (ut && m.sel === 1);
-    if (diode) { const v = V.mean; return v > D.diodeOL ? { v: 'OL', u: 'V', mode: '→|' } : { v: fmtCounts(v, [D.diodeOL * 1.001], cn, 'V').t, u: 'V', mode: '→|' }; }
-    const Iq = O ? O.mean : 0, r = Iq > 1e-12 ? V.mean / Iq : Infinity;
+    if (diode) { const v = V.mean; return v > D.diodeOL ? { v: 'OL', u: 'V', mode: '→|' } : { v: v.toFixed(3), u: 'V', mode: '→|' }; }
+    if (!O) return { v: '----', u: 'Ω', mode: ar ? 'بانتظار أول قراءة' : 'waiting for a sample' };
+    const Iq = O.mean, r = Iq > 1e-12 ? V.mean / Iq : Infinity;
     if (cont) { const f = fmtCounts(r, R.CONT, cn, 'Ω'); return { v: f.t, u: f.u, mode: '•)))', beep: r < D.contOn }; }
     const f = fmtCounts(r < 0 ? NaN : r, R.OHM, cn, 'Ω'); return { v: f.t, u: f.u, mode: 'Ω' };
   }
@@ -685,8 +725,9 @@ function importProject(file) { const r = new FileReader(); r.onload = () => impo
 function importText(txt) {
     try { const P = JSON.parse(txt); if (P.board !== S.board) { toast(S.lang === 'ar' ? `هذا الملف يخص ${BOARDS[P.board] ? BOARDS[P.board].short : '?'} — بدّل البورد أولًا` : `This file belongs to ${P.board} — switch board first`); return; }
       const C = sanitizeProject(P, S.board); if (!C) throw 0;
-      C.comps = C.comps.filter(c => c.pins.every(p => S.sockMap[p])); C.wires = C.wires.filter(w => S.sockMap[w.a] && S.sockMap[w.b]);
+      const dropped = (P.comps.length - C.comps.length) + (P.wires.length - C.wires.length);
       mutate(x => Object.assign(x, C)); renderAll();
+      if (dropped) toast(S.lang === 'ar' ? `استُورد المشروع، وأُهمل ${dropped} عنصر/سلك غير صالح (طرف خارج اللوحة أو بيانات تالفة)` : `Imported; ${dropped} invalid part(s)/wire(s) skipped (off-board pin or bad data)`);
     } catch (e) { toast('Invalid file'); }
 }
 function showHistory() {
@@ -703,13 +744,13 @@ function about() {
   const rows = ar ? [
     ['✔', 'محرك محاكاة MNA (نيوتن-رافسون + تكامل شبه منحرف) في Web Worker: 58 اختبارًا علميًا ناجحًا مقابل الحلول النظرية، و18 مقارنة مطابقة مع محاكي ngspice-42 المستقل (أكبر فرق 0.01%)، وتصدير Netlist SPICE للتحقق الخارجي'], ['✔', 'أربعة بوردات مستقلة (ثلاث لوحات تدريب + محطة التجارب الحرة)، تبدأ فارغة، مشروع مستقل لكل بورد، حفظ تلقائي وسجل إصدارات وتراجع/إعادة'],
     ['✔', 'ثمانية ألوان أسلاك، مكتبة عناصر (مقاومات، مكثفات، ملفات، دايودات، ترانزستورات، مفتاح، جسر توصيل)'], ['✔', 'ملتيميتران Fluke 117 وملتيميتر UNI-T UT139A مستقلة، وأوسيلسكوب TDS 2002B بلوحة أمامية كاملة: قوائم جانبية، 11 نوع قياس آلي، مؤشرات، MATH (جمع/طرح/FFT)، متوسط، استمرارية عرض، XY، التقاط مفرد'],
-    ['✔', 'قياس السعة في Fluke 117 (حقن تيار متردد ثم حساب C)'], ['◐', 'التقرير: نسخة قابلة للطباعة (PDF عبر الطباعة)'],
+    ['✔', 'قياس السعة في Fluke 117 (حقن تيار متردد ثم حساب C)'], ['◐', 'المعايرة: الأجهزة محاكاة تعليمية لا معايرة مخبرية. المُمثَّل من مواصفات المصنع المنشورة: عدد العدّات (6000 لـ Fluke 117 و1999 لـ UT139A)، النطاقات، مقاومة الدخل، حد الاستمرارية، حد اختبار الدايود، فيوزات المنافذ، ونطاقات VOLTS/DIV وSEC/DIV للأوسيلسكوب. غير المُمثَّل: الدقة ±% والعدّات، الضجيج، الاستجابة الترددية للجهاز، عرض النطاق 60 MHz، ومعدل العينات 1 GS/s.'], ['◐', 'التقرير: نسخة قابلة للطباعة (PDF عبر الطباعة)'],
     ['✔', 'المساعد الهندسي الذكي داخل البرنامج: يعرف أقسام البرنامج ويقرأ الدائرة الحالية وقياساتها عند موافقة المتدرب، مع وضع تعليمي خطوة بخطوة'], ['✔', 'التذاكر: تُحفظ في قاعدة بيانات البرنامج، ولا يرى المتدرب إلا تذاكره، ولوحة مشرف لتغيير الحالة والرد والتصدير مع سجل لعمليات الإدارة'],
     ['⏳', 'إرسال إشعار بريدي آلي إلى البريد الجامعي — يحتاج خادم SMTP (حاليًا تظهر التذاكر في لوحة المشرف، وزر البريد متاح عند تعذر قاعدة البيانات)'],
     ['◐', 'الدخول والصلاحيات: عبر حسابات Claude وصلاحيات المشاركة (المالك/المحرر = مشرف، Contributor = متدرب)؛ نظام دخول مستقل للكلية يحتاج خادمًا'], ['⏳', 'الفيديوهات التعليمية — تُضاف من مصادر مرخّصة'], ['⏳', 'شعار المؤسسة الرسمي — أرسل ملف الشعار الرسمي (SVG/PNG) لإضافته']] : [
     ['✔', 'MNA engine (Newton-Raphson + trapezoidal) in a Web Worker: 58 scientific tests passed against theory, 18 matched comparisons with the independent ngspice-42 simulator (max Δ 0.01%), SPICE netlist export for external verification'], ['✔', 'Four independent boards (three trainers + free prototyping station), empty at start, separate projects, autosave, version history, undo/redo'],
     ['✔', '8 wire colours; parts library (R, C, L, diodes, BJTs, switch, jumper)'], ['✔', 'Two Fluke 117, one UNI-T UT139A, TDS 2002B-style 2-channel scope with full front panel: soft menus, MEASURE (11 types), cursors, MATH ±/FFT, average, persistence, XY, single sequence'],
-    ['✔', 'Fluke 117 capacitance (AC excitation, C computed from impedance)'], ['◐', 'Report: printable version (PDF via print)'],
+    ['✔', 'Fluke 117 capacitance (AC excitation, C computed from impedance)'], ['◐', 'Calibration: the instruments are educational simulations, not laboratory-calibrated. Modelled from published specifications: display counts (6000 Fluke 117, 1999 UT139A), ranges, input impedance, continuity threshold, diode-test limit, jack fuses, scope VOLTS/DIV and SEC/DIV ranges. Not modelled: ±% accuracy and counts, noise, instrument frequency response, 60 MHz bandwidth, 1 GS/s sampling.'], ['◐', 'Report: printable version (PDF via print)'],
     ['✔', 'Built-in AI engineering assistant: knows the program, reads the current circuit and readings with the trainee\'s consent, step-by-step teaching mode'], ['✔', 'Tickets stored in the program database; trainees see only their own; supervisor panel with status, replies, CSV export and an admin log'],
     ['⏳', 'Automatic e-mail notification to the college address — needs an SMTP server (tickets appear in the supervisor panel meanwhile)'],
     ['◐', 'Sign-in and roles through Claude accounts and sharing levels (Owner/Editor = supervisor, Contributor = trainee); a separate college login needs a server'], ['⏳', 'Training videos — to be added from licensed sources'], ['⏳', 'Official TVTC logo — send the official logo file to add it']];

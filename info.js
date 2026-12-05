@@ -88,7 +88,7 @@ function placeWith(type) {               // read the edited values on the part p
     const k = el.dataset.k;
     if (el.type === 'checkbox') { p[k] = el.checked; continue; }
     const v = parseSI(el.value), signed = ['T', 'Vp', 'offs'].includes(k), zeroOK = ['lux', 'Rdc', 'lam', 'RS', 'BR', 'Vmax'].includes(k) || D.p[k] === 0;
-    if (!isFinite(v) || (!signed && (zeroOK ? v < 0 : v <= 0))) { el.focus(); toast(ar ? `قيمة غير صالحة: ${PNAME[k] || k}` : `Invalid value: ${PNAME[k] || k}`); return; }
+    if (!isFinite(v) || (!signed && (zeroOK ? v < 0 : v <= 0)) || (PARAM_LIM[k] && (v < PARAM_LIM[k][0] || v > PARAM_LIM[k][1]))) { el.focus(); toast(ar ? `قيمة غير صالحة: ${PNAME[k] || k}` : `Invalid value: ${PNAME[k] || k}`); return; }
     p[k] = v;
   }
   PRESET[type] = p; closeModal(); startPlace(type);

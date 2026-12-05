@@ -25,7 +25,7 @@ jobs:
       - name: Install ngspice (independent reference simulator)
         run: sudo apt-get update -q && sudo apt-get install -y -q ngspice
       - name: Engine tests (theory)
-        run: node test_engine.js && node test_dev.js
+        run: node test_engine.js && node test_dev.js && node test_instruments.js
       - name: Cross-validation against ngspice
         run: node test_ngspice_xval.js --md
       - name: Backend tests
@@ -38,7 +38,7 @@ jobs:
           node e2e/local_api.mjs 8787 &
           sleep 2
           python3 e2e/smoke.py http://127.0.0.1:8787/ api
-          python3 build.py && python3 e2e/faults.py "file://$PWD/dist/index.html"
+          python3 build.py && python3 e2e/faults.py "file://$PWD/dist/index.html" && python3 e2e/import_guard.py "file://$PWD/dist/index.html"
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: test-report, path: xval_report.md }
