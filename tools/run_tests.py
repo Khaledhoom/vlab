@@ -16,11 +16,11 @@ SUITES = [  # name, command, needs, what it proves
     ('Devices vs theory', ['node', 'test_dev.js'], None, 'op-amps, logic, 555, regulators, relay, motor, lamp, sensors'),
     ('Instrument read-outs', ['node', 'test_instruments.js'], None, 'multimeter display logic and oscilloscope automatic measurements'),
     ('Cross-validation with ngspice', ['node', 'test_ngspice_xval.js', '--md'], 'ngspice', 'same circuits solved by the independent ngspice simulator'),
-    ('Website backend', ['node', '--test', *sorted('worker/test/' + f for f in os.listdir('worker/test') if f.endswith('.test.js'))], None, 'accounts on the real D1 schema: sign-up policy, verification, sign-in, lockout, sessions, recovery, 2-step, CSRF, owners only, protected owners, audit chain, tickets, projects, backup, content'),
+    ('Website backend', ['node', '--test', *sorted('worker/test/' + f for f in os.listdir('worker/test') if f.endswith('.test.js'))], None, 'accounts on the real D1 schema: user names, generated passwords, optional e-mail, sign-in, lockout, sessions, recovery, 2-step, CSRF, owners only, protected owners, audit chain, tickets, projects, practical-test results, backup, content'),
     ('Load: 60 simultaneous users', ['node', 'e2e/load60.mjs'], None, '60 sign-ins at once with production password hashing, 60 users working together, a 70-person rush never exceeds 60, owners still enter'),
     ('Browser: lab', ['python3', 'e2e/smoke.py', PAGE], 'playwright', 'circuit on Board 4, Fluke 117 reading, no page errors'),
     ('Browser: circuit doctor', ['python3', 'e2e/faults.py', PAGE], 'playwright', '20 deliberate wiring/measurement faults + one correct circuit'),
-    ('Browser: experiments & tutorials', ['python3', 'e2e/experiments.py', PAGE], 'playwright', 'all 26 library experiments built on Board 4 and matched to theory by simulation; tutorials centre, experiment pages, assistant commands'),
+    ('Browser: experiments & tutorials', ['python3', 'e2e/experiments.py', PAGE], 'playwright', 'all 26 library experiments built on Board 4 and matched to theory by simulation, also at both extremes of the test variants; practical-test grading; measurement realism within published accuracy; PDF report; tutorials centre, experiment pages, assistant commands'),
     ('Browser: import validation', ['python3', 'e2e/import_guard.py', PAGE], 'playwright', 'hostile/broken project files, engineering limits, round-trip'),
     ('Browser: private site', 'API', 'playwright', 'login page → sign-up → activation link → lab → ticket → server project → owner recovery link → dashboard → suspend/re-activate → reply → owner content (video, hidden part, announcement) → sign-out'),
 ]

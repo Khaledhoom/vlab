@@ -3,6 +3,7 @@ import { now, rand, clean, fail, limited, audit, sendMail, mailReady } from './c
 
 const BOARDS = ['B1', 'B2', 'B3', 'B4'];
 const STATUS = ['new', 'review', 'work', 'info', 'solved', 'closed'];
+const num = v => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 const staff = u => ['owner', 'admin', 'supervisor'].includes(u.role);
 const pub = t => ({ no: t.no, type: t.type, section: t.section, title: t.title, board: t.board, t: t.t, status: t.status, replies: JSON.parse(t.replies) });
 
@@ -31,6 +32,20 @@ export async function appRoutes(req, env, ctx, p, b) {
     const { results } = await env.DB.prepare('SELECT * FROM tickets WHERE user_id=? ORDER BY t').bind(u.id).all();
     return [200, { items: results.map(pub) }];
   }
+  if (m === 'POST' && p === '/api/tests') {                  // a submitted practical test
+    const exp = clean(b.exp, 40), score = b.score, items = Array.isArray(b.items) ? b.items.slice(0, 12) : null;
+    if (!/^[A-Za-z0-9]+$/.test(exp) || !Number.isInteger(score) || score < 0 || score > 100 || !items || !items.length) fail(400, 'نتيجة غير صالحة — Invalid result', 'invalid');
+    const row = items.map(x => ({ l: clean(x.l, 120), u: clean(x.u, 8), th: num(x.th), sim: num(x.sim), calc: clean(x.calc, 30), meas: clean(x.meas, 30), okC: !!x.okC, okM: !!x.okM }));
+    const started = Number.isFinite(b.started) && b.started < now() && b.started > now() - 864e5 ? Math.floor(b.started) : now();
+    if (await limited(env, `ts:${u.id}`, 30, 3600e3)) fail(429, 'محاولات كثيرة، حاول لاحقًا — Too many attempts', 'rate_limited');
+    const r = await env.DB.prepare('INSERT INTO tests (user_id, username, exp, score, items, started_at, t) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(u.id, u.username, exp, score, JSON.stringify(row), started, now()).run();
+    await audit(env, ctx, 'test_submit', exp, 'ok', `${score}/100`);
+    return [201, { id: r.meta.last_row_id }];
+  }
+  if (m === 'GET' && p === '/api/tests/mine') {
+    const { results } = await env.DB.prepare('SELECT id, exp, score, items, started_at, t FROM tests WHERE user_id=? ORDER BY t DESC LIMIT 100').bind(u.id).all();
+    return [200, { items: results.map(x => ({ ...x, items: JSON.parse(x.items) })) }];
+  }
   if (p.startsWith('/api/staff/')) {
     if (!staff(u)) { await audit(env, ctx, 'forbidden', p, 'denied'); fail(403, 'للمشرفين والمالكين فقط — Staff only', 'forbidden'); }
     if (m === 'GET' && p === '/api/staff/tickets') {
@@ -47,6 +62,10 @@ export async function appRoutes(req, env, ctx, p, b) {
       await audit(env, ctx, 'ticket_update', t.no, 'ok', `${t.status} → ${b.status}${reply ? ' + reply' : ''}`);
       if (t.email && (reply || t.status !== b.status)) await sendMail(env, [t.email], `[${t.no}] ${t.title}`, `Status: ${b.status}\n\n${reply}\n\nCopyright © RAKAN 2026 — All Rights Reserved.`);
       return [200, { ok: true }];
+    }
+    if (m === 'GET' && p === '/api/staff/tests') {
+      const { results } = await env.DB.prepare('SELECT t.id, t.username, u.name, t.exp, t.score, t.items, t.started_at, t.t FROM tests t LEFT JOIN users u ON u.id = t.user_id ORDER BY t.t DESC LIMIT 2000').all();
+      return [200, { items: results.map(x => ({ ...x, items: JSON.parse(x.items) })) }];
     }
     if (m === 'GET' && p === '/api/staff/log') {
       const { results } = await env.DB.prepare('SELECT t, actor, target, detail FROM audit WHERE action=\'ticket_update\' ORDER BY id DESC LIMIT 300').all();

@@ -157,6 +157,7 @@ function aiRenderMsgs() {
 }
 async function aiAsk(q) {
   q = (q || '').trim(); if (!q || AI.busy) return;
+  if (testBlocked()) return;
   const local = aiLocal(q);
   if (local) { AI.hist.push({ role: 'user', content: q }, { role: 'assistant', content: local }); $('#aiIn').value = ''; aiRenderMsgs(); return; }
   if (!CAP.sample) return;
@@ -261,7 +262,7 @@ async function adminLog() {
 function renderAdmin() {
   const ar = S.lang === 'ar', q = ADM.q.toLowerCase();
   const rows = ADM.docs.flatMap(d => d.items.map((it, i) => ({ ...it, uid: d.uid, i }))).filter(x => (ADM.st === 'all' || x.status === ADM.st) && (!q || (x.no + x.name + x.title + (x.username || '') + (x.email || '')).toLowerCase().includes(q))).sort((a, b) => b.t - a.t);
-  modal(ar ? 'لوحة المشرف — التذاكر' : 'Supervisor — tickets', `<div class="row"><input placeholder="${ar ? 'بحث برقم التذكرة أو الاسم' : 'Search number or name'}" value="${esc(ADM.q)}" onchange="ADM.q=this.value;renderAdmin()" style="flex:1"><select onchange="ADM.st=this.value;renderAdmin()"><option value="all">${ar ? 'كل الحالات' : 'All'}</option>${Object.entries(TK_STATUS).map(([k, v]) => `<option value="${k}" ${ADM.st === k ? 'selected' : ''}>${L(v)}</option>`).join('')}</select><button onclick="adminCSV()">${ic('down')}CSV</button>${CAP.api ? `<button onclick="adminLog()">${ic('clock')}${ar ? 'السجل' : 'Log'}</button>${CAP.owner ? `<a class="btnlink" href="/owner">${ar ? 'لوحة المالكين' : 'Owners\' dashboard'}</a>` : ''}` : ''}</div>
+  modal(ar ? 'لوحة المشرف — التذاكر' : 'Supervisor — tickets', `<div class="row"><input placeholder="${ar ? 'بحث برقم التذكرة أو الاسم' : 'Search number or name'}" value="${esc(ADM.q)}" onchange="ADM.q=this.value;renderAdmin()" style="flex:1"><select onchange="ADM.st=this.value;renderAdmin()"><option value="all">${ar ? 'كل الحالات' : 'All'}</option>${Object.entries(TK_STATUS).map(([k, v]) => `<option value="${k}" ${ADM.st === k ? 'selected' : ''}>${L(v)}</option>`).join('')}</select><button onclick="adminCSV()">${ic('down')}CSV</button>${CAP.api ? `<button onclick="adminLog()">${ic('clock')}${ar ? 'السجل' : 'Log'}</button><button onclick="testResults()">${ic('check')}${ar ? 'نتائج الاختبارات' : 'Test results'}</button>${CAP.owner ? `<a class="btnlink" href="/owner">${ar ? 'لوحة المالكين' : 'Owners\' dashboard'}</a>` : ''}` : ''}</div>
     <p class="hint">${rows.length} ${ar ? 'تذكرة' : 'tickets'}</p>` + rows.map(x => `<div class="tk"><div class="tkh"><b>${esc(x.no)}</b><span class="st-${esc(x.status)}">${esc(L(TK_STATUS[x.status]))}</span></div>
     <div><b>${esc(x.title)}</b> · ${esc(x.type)} · ${esc(x.section || '')} · ${esc(x.board)}</div><div class="hint">${esc(x.name)} — <span dir="ltr">${esc([x.username, x.email].filter(Boolean).join(' · '))}</span> — ${new Date(x.t).toLocaleString()}</div><p>${esc(x.desc)}</p>
     ${(x.replies || []).map(r => `<div class="tkr">${esc(r.text)}<small>${new Date(r.t).toLocaleString()}</small></div>`).join('')}
@@ -279,7 +280,7 @@ async function adminSave(uid, i) {
   toast('✓ ' + it.no); adminPanel();
 }
 function adminCSV() {
-  const q = v => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
+  const q = v => `"${String(v == null ? '' : v).replace(/^[=+\-@\t\r]/, "'$&").replace(/"/g, '""')}"`;   // no spreadsheet formulas
   const rows = ADM.docs.flatMap(d => d.items).map(x => [x.no, new Date(x.t).toISOString(), x.name, x.username || '', x.email || '', x.type, x.section, x.board, x.status, x.title, x.desc].map(q).join(','));
   saveFile('tickets.csv', '﻿no,date,name,username,email,type,section,board,status,title,description\n' + rows.join('\n'), 'CSV');
 }

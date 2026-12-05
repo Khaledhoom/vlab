@@ -102,3 +102,11 @@ engine.js (محرك MNA + نيوتن + تكامل شبه منحرف + noncon) ·
 - owner.js: users/add يعيد {username,password} مرة واحدة؛ users/password (كلمة مؤقتة)؛ index.js: بوابة must_change (403) وتحويل إلى /login?change=1؛ ADMIN_SEED بصيغة [{username,name?,password}].
 - الواجهة: login.html (أوضاع login/forgot/reset/change/mfa)، owner.html (عمود اسم المستخدم والبريد، زر كلمة مؤقتة، عرض الكلمة المولّدة مرة)، services.js (حسابي: اسم المستخدم وإضافة البريد؛ التذاكر تعرض الحساب).
 - الاختبارات: worker.test.js 24، smoke.py (رحلة: المالك ينشئ حسابًا → دخول أول وتغيير إجباري → تذكرة/مشروع → إضافة بريد وتأكيده → إيقاف/تفعيل → كلمة مؤقتة → محتوى → استعادة بالبريد)، load60.mjs بأسماء المستخدمين.
+
+## 2026-12-05 (ليلًا) — «اضف كل شيء تستطيع عمله»
+- tests.js: الاختبارات العملية (testStart/testSheet/testSubmit/testHistory/testResults/testCSV). TEST_FIXED={'logicAnd'}. القيم في S.P.test (يتحقق منها sanitizeProject). expLoad(id, vary, test). testBlocked() يغلق expCompare وaiAsk. زر #testFab.
+- الخادم: 0003_tests.sql، POST /api/tests (تحقق + حد 30/ساعة)، GET /api/tests/mine، GET /api/staff/tests، تصدير tests، نسخة احتياطية، إخفاء الهوية عند الحذف.
+- pdf.js: reportPDF() يرسم التقرير على صفحات A4 ثم يكتب PDF بصور JPEG (النص غير قابل للتحديد؛ HTML يبقى نصًا).
+- realism.js: REAL_SPEC من بيانات Fluke 117 وUNI-T UT139؛ realReading في updateMeters والتقرير؛ realScope في scAcquire. مطفأ افتراضيًا.
+- index.js: strictCSP() لصفحات login/owner/terms (سكربتات بالبصمة فقط). المعمل نفسه ما زال يحتاج unsafe-inline (معالجات onclick).
+- docs/SECURITY_REVIEW.md. ما بقي فعلًا: النشر، الفيديوهات، بقية الوثيقة بعد 9.4، فحص اختراق مستقل.

@@ -3,6 +3,28 @@
 Every defect found by tests or review is recorded here with how it was found and how it was fixed.
 New bugs are tracked in GitHub Issues; once fixed they are summarised here.
 
+## 2026-12-05 (8) — practical tests, PDF report, measurement realism, security review
+
+### Added
+- Graded practical tests (tests.js): own E12 resistor/capacitor values per attempt; the trainee enters calculated and
+  measured values; graded ±2 % / ±3 %; "Compare results" and the AI assistant closed while open; part changes after the
+  start void the readings. Results with every answer kept in the account (migration 0003_tests.sql, /api/tests,
+  /api/tests/mine, /api/staff/tests), shown to supervisors with CSV, in the owners' export and backup, kept anonymised
+  when an account is deleted.
+- Report as a real PDF file (pdf.js): the report's own content laid out on A4 pages, Arabic shaped by the browser.
+- Optional measurement realism (realism.js): errors within the Fluke 117 and UT139A published accuracy, last-digit
+  flicker, scope ±3 % gain, 8-bit steps and noise. Off by default.
+- docs/SECURITY_REVIEW.md: internal review with the remaining risks.
+
+### Security
+- Login, dashboard and terms pages: scripts allowed only by SHA-256 hash (no 'unsafe-inline').
+- The lab's ticket CSV now neutralises spreadsheet formulas, like the server exports.
+
+### Found and fixed while testing
+- Every experiment was run at both extremes of the test variation: "logicAnd" leaves its theory at the low end (the
+  gate output current limit), so its tests keep the page values and grade the readings and calculations at them.
+- PDF: values and units printed right-to-left ("kΩ 1") in Arabic reports: Latin-only text is now drawn left to right.
+
 ## 2026-12-05 (7) — user names; admin-generated passwords; e-mail optional
 
 ### Changed

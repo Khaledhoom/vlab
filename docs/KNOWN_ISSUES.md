@@ -2,16 +2,15 @@
 
 | Area | Limitation | Status |
 |---|---|---|
-| Instruments | Accuracy tolerances, noise, last-digit flicker, bandwidth (60 MHz) and sampling rate (1 GS/s) are not modelled | Planned (optional realism) |
+| Instruments | Optional realism models published accuracy, last-digit flicker, scope gain, 8-bit resolution and noise; not modelled: the instruments' own frequency response, 60 MHz bandwidth, 1 GS/s sampling | By design |
 | Behavioural parts | Op-amps, logic, 555, regulators are behavioural models; not exported to SPICE (listed in the netlist header) | By design |
 | FETs | The lab smooths the threshold corner; SPICE export maps to level-1 | By design, documented |
-| Assessment | Practical tests with grading not yet implemented (not in RAT 2026 as received) | Planned |
-| Reports | Printable report; direct PDF file export not yet implemented | Planned |
+| Practical tests | Graded in the trainee's browser (it holds the simulator), so a determined trainee could alter a score sent to the server; every answer is stored for review. Formal exams: run under supervision | By design, documented |
+| Reports | The PDF holds the pages as images (Arabic shaped by the browser): text in it cannot be selected or searched; the HTML download keeps real text | By design |
 | Hosting | Built and tested; going live needs the owners' domain, Cloudflare (Workers Paid + D1), Resend, optionally Anthropic | Waiting for owners' accounts |
 | Domain | A private domain must be bought and registered in the owners' names (RAT 2026 §2.1) | Waiting for owners |
-| Tutorials | Engineering Video Tutorials centre (RAT 2026 §6): no videos yet; original or licensed material only | Planned |
 | Content management | Done in place inside the lab (videos, hidden parts/experiments, announcement, own tutorials). Not editable: built-in experiment texts and circuits, part models, board layouts, instrument models (code changes) | By design |
-| Security review | No independent penetration test yet; CSP allows inline scripts (single-page lab) | Recommended before wide use |
+| Security review | Internal review done (docs/SECURITY_REVIEW.md); no independent penetration test yet. The lab page still needs inline scripts (its controls use inline handlers); login, dashboard and terms pages run only their own scripts by hash | Independent test recommended before wide use |
 | Requirements | RAT 2026 document received cut off in §9.4 | Waiting for the rest |
 | Videos | No videos exist yet; the owners must record original ones or attach licensed ones | Waiting for owners |
 | Capacity | Load measured on the application code locally (60 users); not yet measured on Cloudflare's network | Measure after deployment |

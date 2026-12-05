@@ -115,12 +115,13 @@ export async function ownerRoutes(req, env, ctx, p, b, url) {
     await audit(env, ctx, 'user_update', u.username, 'ok', changes.join('; '));
     return [200, { ok: true }];
   }
-  if (m === 'POST' && p === '/api/owner/users/delete') {     // retention policy: identity removed, tickets and audit kept, projects deleted
+  if (m === 'POST' && p === '/api/owner/users/delete') {     // retention policy: identity removed, tickets, test results and audit kept, projects deleted
     const u = await target(env, b.id, ctx.user);
     await revokeUser(env, u.id);
     await env.DB.prepare('DELETE FROM projects WHERE user_id=?').bind(u.id).run();
+    await env.DB.prepare('UPDATE tests SET username=? WHERE user_id=?').bind(`deleted-${u.id}`, u.id).run();
     await env.DB.prepare('UPDATE users SET status=\'deleted\', username=?, email=NULL, email_pending=NULL, name=\'(محذوف)\', pw_hash=NULL, totp_secret=NULL, totp_on=0 WHERE id=?').bind(`deleted-${u.id}`, u.id).run();
-    await audit(env, ctx, 'user_delete', u.username, 'ok', 'identity removed; tickets and audit kept');
+    await audit(env, ctx, 'user_delete', u.username, 'ok', 'identity removed; tickets, test results and audit kept');
     return [200, { ok: true }];
   }
   if (m === 'POST' && p === '/api/owner/users/logout') {
@@ -177,7 +178,8 @@ export async function ownerRoutes(req, env, ctx, p, b, url) {
       users: 'SELECT id, username, name, email, role, status, must_change, created_at, created_by, last_login FROM users WHERE status<>\'deleted\'',
       logins: 'SELECT t, ident, ok, reason, ip FROM login_log ORDER BY id DESC LIMIT 20000',
       audit: 'SELECT id, t, actor, action, target, result, detail, ip, session, hash FROM audit ORDER BY id',
-      tickets: 'SELECT no, t, username, email, name, type, section, title, status FROM tickets ORDER BY t' }[what];
+      tickets: 'SELECT no, t, username, email, name, type, section, title, status FROM tickets ORDER BY t',
+      tests: 'SELECT id, t, started_at, username, exp, score, items FROM tests ORDER BY t' }[what];
     if (!q) fail(400, 'نوع تصدير غير معروف');
     await audit(env, ctx, 'export', what, 'ok');
     return [200, { csv: csv(await all(q)), name: `vlab_${what}_${new Date().toISOString().slice(0, 10)}.csv` }];
@@ -193,7 +195,7 @@ export async function ownerRoutes(req, env, ctx, p, b, url) {
   if (m === 'GET' && p === '/api/owner/backup') {               // password hashes, 2-step secrets, sessions and tokens are never exported
     const data = { created: new Date().toISOString(), settings: await settings(env),
       users: await all('SELECT id, username, name, email, role, status, must_change, created_at, created_by, last_login FROM users'),
-      tickets: await all('SELECT * FROM tickets'), content: await all('SELECT * FROM content'), projects: await all('SELECT user_id, board, name, data, updated_at FROM projects'),
+      tickets: await all('SELECT * FROM tickets'), content: await all('SELECT * FROM content'), projects: await all('SELECT user_id, board, name, data, updated_at FROM projects'), tests: await all('SELECT * FROM tests'),
       audit: await all('SELECT * FROM audit ORDER BY id') };
     await audit(env, ctx, 'backup_download', 'all', 'ok');
     return [200, data];

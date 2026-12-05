@@ -16,7 +16,7 @@ const TX = {
     red: 'المجس الأحمر', black: 'المجس الأسود', detach: 'فصل',
     emptyHint: 'البورد فارغ — ابدأ بتركيب دائرتك', tagC: 'مؤكد من الصورة', tagI: 'مستنتج هندسيًا', tagU: 'غير متحقق — يحتاج تأكيدًا', notes: 'تفاصيل تحتاج تأكيدًا ميدانيًا',
     tip: 'الطرف', clip: 'مشبك الأرضي', autoset: 'ضبط تلقائي', save: 'حفظ صورة', csv: 'CSV', closed: 'مغلق', open: 'مفتوح', toggle: 'تبديل',
-    projName: 'اسم المشروع:', askAI: 'اسأل المتدرب الآلي', aiTitle: 'المتدرب الآلي', aiShare: 'مشاركة حالة الدائرة', aiTeach: 'وضع تعليمي خطوة بخطوة', aiPh: 'اكتب سؤالك الهندسي…', file: 'ملف', saveNow: 'حفظ الآن', more: 'المزيد', lang: 'English', saved: 'محفوظ تلقائيًا', close: 'إغلاق', print: 'طباعة / حفظ PDF' },
+    projName: 'اسم المشروع:', askAI: 'اسأل المتدرب الآلي', testSheet: 'ورقة الاختبار', aiTitle: 'المتدرب الآلي', aiShare: 'مشاركة حالة الدائرة', aiTeach: 'وضع تعليمي خطوة بخطوة', aiPh: 'اكتب سؤالك الهندسي…', file: 'ملف', saveNow: 'حفظ الآن', more: 'المزيد', lang: 'English', saved: 'محفوظ تلقائيًا', close: 'إغلاق', print: 'طباعة' },
   en: { lib: 'Library', parts: 'Components', wires: 'Wires', power: 'Power', exps: 'Experiments', inst: 'Instruments', run: 'Run', stop: 'Stop',
     newP: 'New project', openP: 'Open', guide: 'User guide', analysis: 'Analysis centre', exportP: 'Export', spice: 'Export SPICE netlist', importP: 'Import', clear: 'Clear Entire Board', reset: 'Reset Board', hist: 'Versions', report: 'Report', check: 'Check circuit', about: 'About', support: 'Support', acct: 'My account', tut: 'Tutorials',
     focus: 'Focus mode', mains: 'MAINS switch', on: 'On', off: 'Off', search: 'Search component…',
@@ -25,7 +25,7 @@ const TX = {
     red: 'Red probe', black: 'Black probe', detach: 'Detach',
     emptyHint: 'Board is empty — start building your circuit', tagC: 'confirmed from photo', tagI: 'engineering inference', tagU: 'unverified — needs confirmation', notes: 'Details needing a field check',
     tip: 'Tip', clip: 'Ground clip', autoset: 'Autoset', save: 'Save image', csv: 'CSV', closed: 'closed', open: 'open', toggle: 'Toggle',
-    projName: 'Project name:', askAI: 'Ask the AI Engineering Assistant', aiTitle: 'AI Engineering Assistant', aiShare: 'Share circuit state', aiTeach: 'Step-by-step teaching mode', aiPh: 'Type your engineering question…', file: 'File', saveNow: 'Save now', more: 'More', lang: 'العربية', saved: 'auto-saved', close: 'Close', print: 'Print / save PDF' }
+    projName: 'Project name:', askAI: 'Ask the AI Engineering Assistant', testSheet: 'Test sheet', aiTitle: 'AI Engineering Assistant', aiShare: 'Share circuit state', aiTeach: 'Step-by-step teaching mode', aiPh: 'Type your engineering question…', file: 'File', saveNow: 'Save now', more: 'More', lang: 'العربية', saved: 'auto-saved', close: 'Close', print: 'Print' }
 };
 const ICONS = {
   undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>', redo: '<path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/>',
@@ -131,6 +131,8 @@ function sanitizeProject(raw, b) {
   if (!['sine', 'square', 'tri', 'saw', 'pulse'].includes(bn.fg.kind)) bn.fg.kind = 'sine';
   Object.assign(bn.ac, { v: inRange(bn.ac.v, 0, 30, 12), f: [50, 60].includes(bn.ac.f) ? bn.ac.f : 60 });
   if (!(typeof P.exp === 'string' && /^\w{1,30}$/.test(P.exp))) delete P.exp;          // the library experiment this project was built from
+  const T = P.test;                                                                         // a practical test in progress or finished
+  if (!(T && typeof T === 'object' && T.exp === P.exp && expById(T.exp) && T.vals && typeof T.vals === 'object' && T.ans && typeof T.ans === 'object' && Number.isFinite(T.t0))) delete P.test;
   return P;
 }
 function loadProject(b, name) { return sanitizeProject(store.get(`${b}:p:${name}`, null), b) || emptyProject(b); }
@@ -588,6 +590,7 @@ function renderStatus() {
   const d = S.last;
   $('#stSim').innerHTML = `<span class="dot"></span>${S.running ? t('simOn') : t('simOff')}`;
   $('#stSim').className = S.running ? 'ok' : '';
+  $('#testFab').style.display = testOpen() ? '' : 'none';
   $('#stTime').textContent = d ? `${t('t')}: ${fmtSI(d.t, 's', 4)} · Δt ${fmtSI(d.dt, 's')}` : '';
   if (Date.now() - (renderStatus._d || 0) > 700) { renderStatus._d = Date.now(); doctorRun(!S.running); }   // circuit doctor: live issues with fixes
 }
@@ -658,14 +661,14 @@ function fmtHz(f) { if (!f) return { v: '0.00', u: 'Hz' }; return f >= 1000 ? { 
 function updateMeters() {
   for (const M of ['M1', 'M2', 'M3']) {
     const m = S.P.inst[M], el = $(`#${M}val`); if (!el) continue;
-    let r = meterReading(M);
+    let r = realReading(M, meterReading(M));
     if (m.hold) { const [v, u] = m.hold.split('|'); r = { v, u, mode: 'HOLD' }; }
     el.textContent = r.v; $(`#${M}unit`).textContent = r.u || ''; $(`#${M}mode`).textContent = (r.mode || '') + (r.beep ? ' ♪ BEEP' : '');
   }
 }
 function renderInst() {
   const el = $('#instBody'); if (!el) return;
-  el.innerHTML = ['M1', 'M2', 'M3'].map(meterCard).join('') + scopeCard() + (S.P.inst.X || []).map(instrCard).join('') + `<button class="addx" onclick="addInstrumentDlg()">${ic('plus')}${S.lang === 'ar' ? 'إضافة جهاز قياس آخر' : 'Add another instrument'}</button>`;
+  el.innerHTML = realSwitch() + ['M1', 'M2', 'M3'].map(meterCard).join('') + scopeCard() + (S.P.inst.X || []).map(instrCard).join('') + `<button class="addx" onclick="addInstrumentDlg()">${ic('plus')}${S.lang === 'ar' ? 'إضافة جهاز قياس آخر' : 'Add another instrument'}</button>`;
   updateMeters(); scSync(); drawScope(true); updateInstruments();
 }
 
@@ -752,18 +755,18 @@ function about() {
   const rows = ar ? [
     ['✔', 'محرك محاكاة MNA (نيوتن-رافسون + تكامل شبه منحرف) في Web Worker: 58 اختبارًا علميًا ناجحًا مقابل الحلول النظرية، و18 مقارنة مطابقة مع محاكي ngspice-42 المستقل (أكبر فرق 0.01%)، وتصدير Netlist SPICE للتحقق الخارجي'], ['✔', 'أربعة بوردات مستقلة (ثلاث لوحات تدريب + محطة التجارب الحرة)، تبدأ فارغة، مشروع مستقل لكل بورد، حفظ تلقائي وسجل إصدارات وتراجع/إعادة'],
     ['✔', 'ثمانية ألوان أسلاك، مكتبة عناصر (مقاومات، مكثفات، ملفات، دايودات، ترانزستورات، مفتاح، جسر توصيل)'], ['✔', 'ملتيميتران Fluke 117 وملتيميتر UNI-T UT139A مستقلة، وأوسيلسكوب TDS 2002B بلوحة أمامية كاملة: قوائم جانبية، 11 نوع قياس آلي، مؤشرات، MATH (جمع/طرح/FFT)، متوسط، استمرارية عرض، XY، التقاط مفرد'],
-    ['✔', 'قياس السعة في Fluke 117 (حقن تيار متردد ثم حساب C)'], ['◐', 'المعايرة: الأجهزة محاكاة تعليمية لا معايرة مخبرية. المُمثَّل من مواصفات المصنع المنشورة: عدد العدّات (6000 لـ Fluke 117 و1999 لـ UT139A)، النطاقات، مقاومة الدخل، حد الاستمرارية، حد اختبار الدايود، فيوزات المنافذ، ونطاقات VOLTS/DIV وSEC/DIV للأوسيلسكوب. غير المُمثَّل: الدقة ±% والعدّات، الضجيج، الاستجابة الترددية للجهاز، عرض النطاق 60 MHz، ومعدل العينات 1 GS/s.'], ['◐', 'التقرير: نسخة قابلة للطباعة (PDF عبر الطباعة)'],
+    ['✔', 'قياس السعة في Fluke 117 (حقن تيار متردد ثم حساب C)'], ['◐', 'المعايرة: الأجهزة محاكاة تعليمية لا معايرة مخبرية. المُمثَّل من مواصفات المصنع المنشورة: عدد العدّات (6000 لـ Fluke 117 و1999 لـ UT139A)، النطاقات، مقاومة الدخل، حد الاستمرارية، حد اختبار الدايود، فيوزات المنافذ، ونطاقات VOLTS/DIV وSEC/DIV للأوسيلسكوب. واقعية القياس اختيارية: خطأ ضمن دقة الصانع المنشورة (Fluke 117 وUT139A)، ورجفة الرقم الأخير، وللأوسيلسكوب ربح ±3% ودقة 8 بت وضجيج. غير المُمثَّل: الاستجابة الترددية للجهاز، عرض النطاق 60 MHz، ومعدل العينات 1 GS/s'], ['◐', 'التقرير: نسخة قابلة للطباعة (PDF عبر الطباعة)'],
     ['✔', 'المتدرب الآلي داخل البرنامج: يعرف أقسام البرنامج ويقرأ الدائرة الحالية وقياساتها عند موافقة المتدرب، مع وضع تعليمي خطوة بخطوة'], ['✔', 'التذاكر: تُحفظ في قاعدة بيانات البرنامج، ولا يرى المتدرب إلا تذاكره، ولوحة مشرف لتغيير الحالة والرد والتصدير مع سجل لعمليات الإدارة'],
     ['⏳', 'إرسال إشعار بريدي آلي إلى البريد الجامعي — يحتاج خادم SMTP (حاليًا تظهر التذاكر في لوحة المشرف، وزر البريد متاح عند تعذر قاعدة البيانات)'],
     ['✔', 'مكتبة 26 تجربة تُركّب نفسها على Board 4، ونتائج كل منها مطابقة للحساب النظري في الاختبارات الآلية'], ['✔', 'مركز الشروحات الهندسية: استخدام الموقع، والبوردات، و98 عنصرًا، والتجارب؛ الفيديو يُضاف من المالكين (أصلي أو مرخّص)'],
-    ['✔', 'المتدرب الآلي: أوامر مباشرة بأزرار وتأكيد قبل الحذف، ويقرأ نتائج فحص الدائرة والتجربة المحمّلة'], ['◐', 'نظام الحسابات ولوحة المالكين وإدارة المحتوى: مكتملة ومختبرة؛ التشغيل على الإنترنت ينتظر نطاق المالكين واستضافتهم']] : [
+    ['✔', 'المتدرب الآلي: أوامر مباشرة بأزرار وتأكيد قبل الحذف، ويقرأ نتائج فحص الدائرة والتجربة المحمّلة'], ['✔', 'اختبارات عملية بدرجة: قيم عناصر خاصة بكل محاولة، تصحيح الحساب والقراءة، ونتائج يراها المشرفون'], ['✔', 'تقرير التجربة ملف PDF مباشر، بالإضافة إلى HTML والطباعة'], ['◐', 'نظام الحسابات ولوحة المالكين وإدارة المحتوى: مكتملة ومختبرة؛ التشغيل على الإنترنت ينتظر نطاق المالكين واستضافتهم']] : [
     ['✔', 'MNA engine (Newton-Raphson + trapezoidal) in a Web Worker: 58 scientific tests passed against theory, 18 matched comparisons with the independent ngspice-42 simulator (max Δ 0.01%), SPICE netlist export for external verification'], ['✔', 'Four independent boards (three trainers + free prototyping station), empty at start, separate projects, autosave, version history, undo/redo'],
     ['✔', '8 wire colours; parts library (R, C, L, diodes, BJTs, switch, jumper)'], ['✔', 'Two Fluke 117, one UNI-T UT139A, TDS 2002B-style 2-channel scope with full front panel: soft menus, MEASURE (11 types), cursors, MATH ±/FFT, average, persistence, XY, single sequence'],
-    ['✔', 'Fluke 117 capacitance (AC excitation, C computed from impedance)'], ['◐', 'Calibration: the instruments are educational simulations, not laboratory-calibrated. Modelled from published specifications: display counts (6000 Fluke 117, 1999 UT139A), ranges, input impedance, continuity threshold, diode-test limit, jack fuses, scope VOLTS/DIV and SEC/DIV ranges. Not modelled: ±% accuracy and counts, noise, instrument frequency response, 60 MHz bandwidth, 1 GS/s sampling.'], ['◐', 'Report: printable version (PDF via print)'],
+    ['✔', 'Fluke 117 capacitance (AC excitation, C computed from impedance)'], ['◐', 'Calibration: the instruments are educational simulations, not laboratory-calibrated. Modelled from published specifications: display counts (6000 Fluke 117, 1999 UT139A), ranges, input impedance, continuity threshold, diode-test limit, jack fuses, scope VOLTS/DIV and SEC/DIV ranges. Optional measurement realism: errors within the published accuracy (Fluke 117, UT139A), last-digit flicker, scope ±3 % gain, 8-bit resolution and noise. Not modelled: instrument frequency response, 60 MHz bandwidth, 1 GS/s sampling'], ['◐', 'Report: printable version (PDF via print)'],
     ['✔', 'Built-in AI engineering assistant: knows the program, reads the current circuit and readings with the trainee\'s consent, step-by-step teaching mode'], ['✔', 'Tickets stored in the program database; trainees see only their own; supervisor panel with status, replies, CSV export and an admin log'],
     ['⏳', 'Automatic e-mail notification to the college address — needs an SMTP server (tickets appear in the supervisor panel meanwhile)'],
     ['✔', 'Library of 26 experiments that build themselves on Board 4; each matches theory in the automated tests'], ['✔', 'Engineering tutorials centre: site usage, boards, 98 parts, experiments; videos added by the owners (original or licensed)'],
-    ['✔', 'AI Engineering Assistant: direct commands as buttons, confirmation before deleting; reads circuit-doctor findings and the loaded experiment'], ['◐', 'Accounts, owners\' dashboard and content management: complete and tested; going live waits for the owners\' domain and hosting']];
+    ['✔', 'AI Engineering Assistant: direct commands as buttons, confirmation before deleting; reads circuit-doctor findings and the loaded experiment'], ['✔', 'Graded practical tests: own part values per attempt, calculation and reading graded, results visible to supervisors'], ['✔', 'Lab report as a direct PDF file, besides HTML and printing'], ['◐', 'Accounts, owners\' dashboard and content management: complete and tested; going live waits for the owners\' domain and hosting']];
   modal(t('about'), `<div class="logoSlot"><img src="__LOGO__" alt="TVTC"></div><h3>${I[S.lang].app}</h3><p>${I[S.lang].org}<br>${I[S.lang].college}</p>
     <p><b>${ar ? 'إعداد المتدربين' : 'Prepared by'}:</b> ${I.trainees.join(' — ')}</p><p><b>${ar ? 'البريد المعتمد' : 'Contact'}:</b> ${I.email}</p>
     <p class="owner"><b dir="ltr">${I.copyright}</b><br>${ar ? 'المالكان' : 'Owners'}: ${I.owners.join(' — ')} · ${ar ? 'الإصدار' : 'build'} <span dir="ltr">${esc(I.build)}</span><br><small>${ar ? 'مشروع مستقل؛ استخدام شعار المؤسسة لا يعني أنها تستضيف الموقع أو تملكه أو تعتمده رسميًا.' : 'Independent project; use of the TVTC logo does not imply that TVTC hosts, owns or officially endorses it.'}</small></p>
@@ -774,7 +777,7 @@ const TICKET_TYPES = { ar: ['مشكلة تقنية', 'مشكلة في البور
 function report() {
   const ar = S.lang === 'ar', I = IDENT, d = new Date();
   const comps = S.P.comps.map(c => `<tr><td>${c.id}</td><td>${L(PARTS[c.type])}</td><td>${valueLabel(c)}</td><td>${c.pins.join(', ')}</td></tr>`).join('');
-  const meters = ['M1', 'M2', 'M3'].map(M => { const r = meterReading(M); return `<tr><td>${M} ${METERS[S.P.inst[M].model].title}</td><td>${S.P.inst[M].dial}</td><td>${r.v} ${r.u || ''}</td></tr>`; }).join('');
+  const meters = ['M1', 'M2', 'M3'].map(M => { const r = realReading(M, meterReading(M)); return `<tr><td>${M} ${METERS[S.P.inst[M].model].title}</td><td>${S.P.inst[M].dial}</td><td>${r.v} ${r.u || ''}</td></tr>`; }).join('');
   const sv = svg.cloneNode(true); sv.setAttribute('viewBox', `0 0 ${BOARDS[S.board].W} ${BOARDS[S.board].H}`); sv.removeAttribute('id');
   const cv = $('#scopeCv');
   $('#report').innerHTML = `<div class="rhead"><div class="logoSlot"><img src="__LOGO__" alt="TVTC"></div><div><b>${I[S.lang].org}</b><br>${I[S.lang].college}<br>${I[S.lang].app}</div></div>
@@ -785,7 +788,7 @@ function report() {
     <h3>${ar ? 'التنبيهات' : 'Warnings'}</h3><ul>${(S.warnings || []).map(w => `<li>${w}</li>`).join('') || `<li>${t('none')}</li>`}</ul>
     <h3 contenteditable="true">${ar ? 'الاستنتاج' : 'Conclusion'}</h3><p contenteditable="true">…</p>
     <p class="rfoot" dir="ltr">${I.copyright}</p>
-    <p class="noprint hint">${S.lang === 'ar' ? 'لحفظه PDF: افتح الصفحة في المتصفح مباشرة ثم استخدم الطباعة (Ctrl+P / مشاركة ← طباعة).' : 'To save as PDF: open the page directly in a browser, then Print (Ctrl+P / Share → Print).'}</p><div class="noprint row"><button onclick="saveReport()">${ic('down')}${S.lang === 'ar' ? 'تنزيل التقرير (HTML جاهز للطباعة)' : 'Download report (print-ready HTML)'}</button><button onclick="try{window.print()}catch(e){}">${ic('print')}${t('print')}</button><button onclick="document.getElementById('report').classList.remove('show')">${t('close')}</button></div>`;
+    <p class="noprint hint">${S.lang === 'ar' ? 'عدّل العنوان والاستنتاج مباشرة في الصفحة، ثم نزّله PDF أو HTML أو اطبعه.' : 'Edit the title and conclusion directly on the page, then download it as PDF or HTML, or print it.'}</p><div class="noprint row"><button class="on" onclick="reportPDF()">${ic('down')}${S.lang === 'ar' ? 'تنزيل PDF' : 'Download PDF'}</button><button onclick="saveReport()">${ic('down')}${S.lang === 'ar' ? 'تنزيل التقرير (HTML جاهز للطباعة)' : 'Download report (print-ready HTML)'}</button><button onclick="try{window.print()}catch(e){}">${ic('print')}${t('print')}</button><button onclick="document.getElementById('report').classList.remove('show')">${t('close')}</button></div>`;
   $('#report').classList.add('show');
 }
 

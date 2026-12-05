@@ -41,7 +41,7 @@ function scAcquire() {
   }
   if (i0 == null) { if (sc.trig.mode === 'normal' && !SCR.force && !SCR.single) return { hold: true }; if (SCR.single && !SCR.force) return { hold: true }; i0 = len - n; }
   SCR.force = false; i0 = Math.max(0, Math.min(len - n, i0));
-  const chs = raw.map((x, k) => x ? scProc(x.subarray(i0, i0 + n), sc.ch[k]) : null), rec = raw.map((x, k) => x ? scProc(x, sc.ch[k]) : null);
+  const chs = raw.map((x, k) => x ? realScope(scProc(x.subarray(i0, i0 + n), sc.ch[k]), k, sc.ch[k]) : null), rec = raw.map((x, k) => x ? realScope(scProc(x, sc.ch[k]), k, sc.ch[k]) : null);
   return { chs, rec, dt: d.dt, trig, n };
 }
 function drawScope(repaintOnly) {

@@ -113,7 +113,7 @@ const R = {
     return `<div class="card"><h2 style="margin-top:0">نسخة احتياطية</h2><p>تنزيل نسخة JSON كاملة: الإعدادات، المستخدمون (بدون كلمات المرور وأسرار التحقق بخطوتين)، التذاكر، المشاريع، سجل التدقيق.</p>
     <button data-act="backup">تنزيل النسخة الاحتياطية</button>
     <p class="hint">إضافة إلى ذلك تحفظ Cloudflare D1 قاعدة البيانات تلقائيًا (Time Travel)، ويمكن استرجاعها إلى أي لحظة خلال آخر 30 يومًا على الخطة المدفوعة، أو 7 أيام على المجانية، بالأمر: <code>wrangler d1 time-travel restore vlab --timestamp=…</code></p>
-    <h2>تصدير CSV</h2><div class="tools">${[['users', 'المستخدمون'], ['logins', 'سجل الدخول'], ['audit', 'سجل التدقيق'], ['tickets', 'التذاكر']].map(([k, v]) => `<button data-act="export" data-what="${k}">${v}</button>`).join('')}</div></div>`;
+    <h2>تصدير CSV</h2><div class="tools">${[['users', 'المستخدمون'], ['logins', 'سجل الدخول'], ['audit', 'سجل التدقيق'], ['tickets', 'التذاكر'], ['tests', 'نتائج الاختبارات']].map(([k, v]) => `<button data-act="export" data-what="${k}">${v}</button>`).join('')}</div></div>`;
   },
   async security() {
     return `<div class="card"><p>دورك: <b>${ROLE[me.role]}</b>${me.role === 'admin' ? ' — يدير المستخدمين والمحتوى والإعدادات، ولا يملك تعديل حسابات المالكين أو المديرين أو منح دور المدير.' : ''}</p><h2 style="margin-top:0">التحقق بخطوتين</h2>${me.totp_on ? `<p><span class="pill ok">مفعّل</span> يُطلب رمز تطبيق المصادقة عند كل دخول.</p><label>لإيقافه اكتب رمزًا حاليًا</label><input id="tcode" inputmode="numeric" maxlength="6" dir="ltr"><button class="danger" data-act="totpoff">إيقاف التحقق بخطوتين</button>`
@@ -144,7 +144,7 @@ document.addEventListener('click', async e => {
       try { const r = await api('/api/owner/users/password', { id: +d.id }); await show('users'); showPw(r.username, r.password); } catch (x) { say('err', x.message); } return;
     case 'copypw': try { await navigator.clipboard.writeText(d.pw); say('ok', 'نُسخت كلمة المرور.'); } catch (x) { say('info', 'انسخها يدويًا من المربع.'); } return;
     case 'ulogout': return run(() => api('/api/owner/users/logout', { id: +d.id }), 'انتهت جميع جلسات المستخدم.');
-    case 'udel': if (!confirm(`حذف الحساب ${d.user}؟ تُزال هويته وتُحذف مشاريعه، وتبقى تذاكره وسجل التدقيق. لا يمكن التراجع.`)) return; return run(() => api('/api/owner/users/delete', { id: +d.id }), 'تم حذف الحساب وفق سياسة الاحتفاظ.');
+    case 'udel': if (!confirm(`حذف الحساب ${d.user}؟ تُزال هويته وتُحذف مشاريعه، وتبقى تذاكره ونتائج اختباراته وسجل التدقيق. لا يمكن التراجع.`)) return; return run(() => api('/api/owner/users/delete', { id: +d.id }), 'تم حذف الحساب وفق سياسة الاحتفاظ.');
     case 'uadd': try { const r = await api('/api/owner/users/add', { name: val('an'), username: val('au'), email: val('ae'), role: val('ar') }); await show('users'); showPw(r.username, r.password); } catch (x) { say('err', x.message); } return;
     case 'revoke': return run(() => api('/api/owner/sessions/revoke', { id: d.id }), 'انتهت الجلسة.');
     case 'revokeall': if (!confirm('إنهاء جميع الجلسات لكل المستخدمين عدا جلستك؟')) return; return run(async () => { const r = await api('/api/owner/sessions/revoke-all', {}); say('ok', `انتهت ${r.ended} جلسة.`); }, 'تم.');

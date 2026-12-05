@@ -331,17 +331,18 @@ function expResults(id) {                            // theory vs simulation for
     return { l: x.l, u: x.u, th, sim, ok, tol: x.tol, missing: !P[x.el] };
   });
 }
-function expLoad(id) {                               // builds the experiment on Board 4 as a new project; the open project is kept
+function expLoad(id, vary = {}, test = false) {      // builds the experiment on Board 4 as a new project; the open project is kept
   const E = expById(id); if (!E) return;
   if (S.running) setRun(false);
   saveNow(); if (S.board !== 'B4') switchBoard('B4');
-  const base = (S.lang === 'ar' ? 'تجربة: ' : 'Exp: ') + L(E.t), list = store.get('B4:list', []);
+  const base = (S.lang === 'ar' ? (test ? 'اختبار: ' : 'تجربة: ') : (test ? 'Test: ' : 'Exp: ')) + L(E.t), list = store.get('B4:list', []);
   let n = base.slice(0, 40), k = 2; while (list.includes(n)) n = `${base.slice(0, 36)} (${k++})`;
   const P = emptyProject('B4'), Lt = expLayout(E);
+  Lt.comps.forEach(c => { if (vary[c.id]) Object.assign(c.p, vary[c.id]); });
   Object.assign(P, { comps: Lt.comps, wires: Lt.wires, bench: Lt.bench, inst: Lt.inst, seq: 1, exp: id });
   S.names.B4 = n; S.P = sanitizeProject(P, 'B4') || P; S.P.exp = id; S.undo = []; S.redo = []; S.sel = null;
   saveNow(); closeModal(); renderDyn(); renderAll(); renderInst(); sendNet();
-  toast(S.lang === 'ar' ? `✓ رُكّبت «${L(E.t)}» على Board 4 في مشروع جديد — شغّل المحاكاة ثم «قارن النتائج»` : `✓ “${L(E.t)}” built on Board 4 as a new project — run, then “Compare results”`);
+  if (!test) toast(S.lang === 'ar' ? `✓ رُكّبت «${L(E.t)}» على Board 4 في مشروع جديد — شغّل المحاكاة ثم «قارن النتائج»` : `✓ “${L(E.t)}” built on Board 4 as a new project — run, then “Compare results”`);
 }
 
 // ---------- experiment pages ----------
@@ -380,7 +381,7 @@ function expPage(id) {
   const loaded = S.board === 'B4' && S.P.exp === id;
   modal(L(E.t), `<p><span class="chip2">${L(EXP_CAT[E.cat])}</span> <span class="chip2">${L(EXP_LVL[E.lvl])}</span></p>${expVideo('exp:' + id)}
     <p><b>${ar ? 'الهدف' : 'Goal'}:</b> ${L(E.goal)}</p>
-    <div class="row"><button class="on" onclick="expLoad('${id}')">${ic('plus')}${ar ? 'تركيب على Board 4' : 'Build on Board 4'}</button>${loaded ? `<button onclick="expCompare('${id}')">${ic('check')}${ar ? 'قارن النتائج' : 'Compare results'}</button>` : ''}<button onclick="aiOpenWith('${ar ? 'علمني كيف أنفذ تجربة' : 'Teach me how to do the experiment'}: ${esc(L(E.t))}')">${ic('spark')}${ar ? 'اشرحها لي' : 'Explain it to me'}</button></div>
+    <div class="row"><button class="on" onclick="expLoad('${id}')">${ic('plus')}${ar ? 'تركيب على Board 4' : 'Build on Board 4'}</button><button onclick="testStart('${id}')">${ic('check')}${ar ? 'اختبار عملي (قيم خاصة ودرجة)' : 'Practical test (own values, graded)'}</button>${loaded ? `<button onclick="expCompare('${id}')">${ic('check')}${ar ? 'قارن النتائج' : 'Compare results'}</button>` : ''}<button onclick="aiOpenWith('${ar ? 'علمني كيف أنفذ تجربة' : 'Teach me how to do the experiment'}: ${esc(L(E.t))}')">${ic('spark')}${ar ? 'اشرحها لي' : 'Explain it to me'}</button></div>
     ${E.sch ? `<h4>${ar ? 'مخطط الدائرة' : 'Circuit diagram'}</h4><div class="schwrap">${schSVG(E.sch())}</div>` : ''}
     <h4>${ar ? 'الأدوات المطلوبة' : 'Equipment'}</h4><ul>${expTools(E).map(x => `<li>${x}</li>`).join('')}</ul>
     <h4>${ar ? 'العناصر المطلوبة' : 'Components'}</h4><table class="st">${parts}</table>
@@ -394,7 +395,7 @@ function expPage(id) {
     ${CAP.owner ? contentEditor('exp:' + id) : ''}`);
 }
 function expCompare(id) {
-  const ar = S.lang === 'ar', box = $('#expCmp'); if (!box) return;
+  const ar = S.lang === 'ar', box = $('#expCmp'); if (!box || testBlocked()) return;
   if (!S.running || !S.last) { box.innerHTML = `<p class="note">${ar ? 'شغّل المحاكاة أولًا (زر التشغيل)، ثم اضغط «قارن النتائج».' : 'Run the simulation first, then press “Compare results”.'}</p>`; return; }
   const r = expResults(id);
   box.innerHTML = `<h4>${ar ? 'النظرية مقابل المحاكاة' : 'Theory vs simulation'}</h4><table class="st"><tr><th>${ar ? 'الكمية' : 'Quantity'}</th><th>${ar ? 'محسوب' : 'Theory'}</th><th>${ar ? 'من المحاكاة' : 'Simulated'}</th><th></th></tr>${r.map(x => `<tr><td>${L(x.l)}</td><td dir="ltr">${fmtQ(x.th, x.u)}</td><td dir="ltr">${fmtQ(x.sim, x.u)}</td><td>${x.missing ? (ar ? 'العنصر حُذف' : 'part removed') : x.ok ? '✔' : '✖'}</td></tr>`).join('')}</table>

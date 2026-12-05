@@ -51,6 +51,61 @@ async def main():
         check('clear command asks for confirmation before deleting', 'هل أنت متأكد من رغبتك في تفريغ البورد بالكامل' in conf and await pg.evaluate("S.P.comps.length") == 1)
         await pg.evaluate("closeModal()")
         ctx = await pg.evaluate("circuitContext()"); check('assistant sees section, loaded experiment with theory vs simulation, and doctor findings', 'Loaded experiment: ohm' in ctx and 'Circuit doctor findings' in ctx and 'Open section' in ctx)
+        # practical tests: every experiment with variable parts, at both extremes of the variation, still matches its theory
+        for i in await pg.evaluate("EXP_LIB.filter(e=>Object.keys(testVariant(e,1)).length).map(e=>e.id)"):
+            bad = []
+            for fac in [0.68, 1.5]:
+                await pg.evaluate("""([id,f])=>{const E=expById(id),v={};for(const [pid,t,p] of E.parts){const k=t==='R'?'R':t==='CC'?'C':null;if(!k)continue;const base=p[k]!=null?p[k]:PARTS[t].p[k];v[pid]={[k]:+e12(base*f).toPrecision(3)}}
+                  expLoad(id,v,true);S.P.test={exp:id,seed:1,t0:Date.now(),vals:Object.fromEntries(S.P.comps.map(c=>[c.id,{...c.p}])),ans:{},score:null};setRun(true)}""", [i, fac])
+                await pg.wait_for_timeout(2600)
+                bad += await pg.evaluate("""([id,f])=>{const E=expById(id),{P,c}=testCtx(S.P.test),el=S.last.el;return E.expect.filter(x=>{const th=x.v(P,c),s=el[x.el],sim=s?(typeof x.f==='function'?x.f(s,c):s[x.f]):NaN;return !(Math.abs(sim-th)<=x.tol*Math.max(Math.abs(th),1e-9))}).map(x=>f+' '+x.l.en)}""", [i, fac])
+                await pg.evaluate("setRun(false)")
+            check(f'{i}: test variants (all parts ×0.68 and ×1.5, E12) still match theory', not bad, '; '.join(bad))
+        await pg.evaluate("delete S.P.test;saveNow()")
+        # practical test flow: own values, grading of calculation and reading, locks while open
+        await pg.evaluate("testStart('vdiv')"); await pg.wait_for_timeout(300)
+        t = await pg.evaluate("({vals:S.P.test.vals, def:expLayout(expById('vdiv')).comps.map(c=>c.p.R), now:S.P.comps.map(c=>c.p.R), open:testOpen(), fab:getComputedStyle(document.querySelector('#testFab')).display})")
+        check('a test builds the experiment with its own E12 values and opens the sheet', t['open'] and 'قيم العناصر في هذا الاختبار' in await pg.inner_text('#modalB') and await pg.evaluate("S.P.comps.filter(c=>c.type==='R').every(c=>Math.abs(e12(c.p.R)-c.p.R)<1e-9)"), str(t['now']))
+        await pg.evaluate("closeModal();renderStatus()"); check('the yellow “test sheet” button shows while the test is open', await pg.is_visible('#testFab'))
+        await pg.evaluate("aiAsk('ما الجواب؟')"); check('the AI assistant is closed during the test', await pg.evaluate("AI.hist.length") == 0)
+        await pg.evaluate("setRun(true)"); await pg.wait_for_timeout(2500)
+        await pg.evaluate("testSheet();testSubmit()"); await pg.wait_for_timeout(200)
+        await pg.evaluate("""()=>{const T=S.P.test,E=expById(T.exp),{P,c}=testCtx(T),el=S.last.el;E.expect.forEach((x,i)=>{const s=el[x.el],sim=typeof x.f==='function'?x.f(s,c):s[x.f];
+          T.ans['c'+i]=String(+x.v(P,c).toPrecision(4));T.ans['m'+i]=String(+(sim*1.01).toPrecision(4))})}""")
+        await pg.evaluate("testSubmit()"); await pg.wait_for_timeout(300)
+        sc = await pg.evaluate("S.P.test.score"); check('right calculations and readings (reading 1 % off) score 100', sc == 100, str(sc))
+        check('the result sheet shows the score and is kept in the browser history', '100 / 100' in await pg.inner_text('#modalB') and await pg.evaluate("store.get('tests',[])[0].score") == 100)
+        await pg.evaluate("testStart('vdiv')"); await pg.evaluate("closeModal();setRun(true)"); await pg.wait_for_timeout(2500)
+        await pg.evaluate("""()=>{const T=S.P.test,E=expById(T.exp),{P,c}=testCtx(T),el=S.last.el;E.expect.forEach((x,i)=>{const s=el[x.el],sim=typeof x.f==='function'?x.f(s,c):s[x.f];
+          T.ans['c'+i]=String(x.v(P,c)*1.1);T.ans['m'+i]=String(sim)})}""")
+        await pg.evaluate("testSubmit()"); await pg.wait_for_timeout(300)
+        check('wrong calculations (10 % off) with right readings score 50', await pg.evaluate("S.P.test.score") == 50)
+        await pg.evaluate("testStart('vdiv')"); await pg.evaluate("closeModal();S.P.comps[0].p.R=12345;sendNet();setRun(true)"); await pg.wait_for_timeout(2500)
+        await pg.evaluate("""()=>{const T=S.P.test,E=expById(T.exp),{P,c}=testCtx(T),el=S.last.el;E.expect.forEach((x,i)=>{const s=el[x.el],sim=typeof x.f==='function'?x.f(s,c):s[x.f];
+          T.ans['c'+i]=String(x.v(P,c));T.ans['m'+i]=String(sim)})}""")
+        await pg.evaluate("testSubmit()"); await pg.wait_for_timeout(300)
+        check('changing a part after the test began: readings not counted (50) and the sheet says why', await pg.evaluate("S.P.test.score") == 50 and 'لم تُحتسب القراءات' in await pg.inner_text('#modalB'))
+        p2 = await pg.evaluate("sanitizeProject(JSON.parse(JSON.stringify(S.P)),'B4').test.score")
+        check('a test survives saving and reloading the project', p2 == 50)
+        await pg.evaluate("setRun(false);closeModal()")
+        # measurement realism: readings stay inside the published accuracy, flicker, and switch back to exact
+        await pg.evaluate("expLoad('ohm');setRun(true)"); await pg.wait_for_timeout(2500)
+        exact = await pg.evaluate("meterReading('M1').v")
+        await pg.evaluate("realToggle(true)")
+        vals = []
+        for _ in range(8): vals.append(await pg.evaluate("realReading('M1',meterReading('M1')).v")); await pg.wait_for_timeout(260)
+        x = float(exact); lim = 0.005 * abs(x) + 2 * 0.001 + 1e-9
+        check('realism: Fluke 117 VDC readings stay within ±(0.5 % + 2 counts) of the true value', all(abs(float(v) - x) <= lim for v in vals), f'true {exact}, shown {sorted(set(vals))}')
+        moved = await pg.evaluate("(()=>{const k=REAL.seed;let n=0;for(let i=1;i<=20;i++){REAL.seed=i;REAL.flick={};if(realReading('M1',meterReading('M1')).v!==meterReading('M1').v)n++}REAL.seed=k;return n})()")
+        check('realism: over 20 sessions most displays differ from the exact value, as on real meters', moved >= 12, f'{moved}/20')
+        tr = await pg.evaluate("(()=>{const a=Float64Array.from({length:500},(_,i)=>Math.sin(i/20)*2);const y=realScope(a,0,{vdiv:1});let e=0;for(let i=0;i<a.length;i++)e=Math.max(e,Math.abs(y[i]-a[i]));return {e, q:y.every(v=>Math.abs(v*25-Math.round(v*25))<1e-9)}})()")
+        check('realism: scope trace is 8-bit (25 steps/div) and within ±3 % + noise', tr['q'] and tr['e'] < 0.03 * 2 + 0.08, str(tr))
+        await pg.evaluate("realToggle(false)"); check('realism off: readings are exact again', await pg.evaluate("realReading('M1',meterReading('M1')).v") == exact)
+        # report as a PDF file
+        await pg.evaluate("report()")
+        pdf = await pg.evaluate("(async()=>{const P=new PdfPages(true);await pdfLayout(document.getElementById('report'),P);P.footer('x');const b=await pdfBytes(P.pages);const t=new TextDecoder('latin1').decode(new Uint8Array(await b.arrayBuffer()));return {pages:P.pages.length,head:t.slice(0,8),eof:t.trim().endsWith('%%EOF'),count:(t.match(/\/Type \/Page /g)||[]).length,size:b.size}})()")
+        check('report downloads as a real PDF (header, one page object per page, end marker)', pdf['head'] == '%PDF-1.4' and pdf['eof'] and pdf['count'] == pdf['pages'] >= 1 and pdf['size'] > 20000, str(pdf))
+        await pg.evaluate("document.getElementById('report').classList.remove('show');setRun(false)")
         check('no page errors', not errs, '; '.join(errs)[:300])
         await b.close()
     sys.exit(1 if fails else 0)

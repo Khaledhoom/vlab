@@ -24,10 +24,20 @@ const page = (status, title, html) => new Response(`<!doctype html><html lang="a
 <body style="font:16px Tahoma,sans-serif;margin:40px;line-height:1.8;background:#11161d;color:#e8edf3">${html}<hr style="border-color:#2a3441"><p dir="ltr" style="color:#8b97a6">Copyright © RAKAN 2026 — All Rights Reserved.</p></body></html>`,
   { status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', ...SEC } });
 const notFound = () => page(404, '404', '<h2>404</h2><p><a style="color:#7fb2ff" href="/">الصفحة الرئيسية</a></p>');
+async function strictCSP(html) {                    // pages with no inline handlers run only their own scripts, named by hash
+  const tags = [];
+  for (const m of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) {
+    const d = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(m[1])));
+    tags.push(`'sha256-${btoa(String.fromCharCode(...d))}'`);
+  }
+  return CSP.replace("script-src 'self' 'unsafe-inline' blob:; worker-src blob:;", `script-src ${["'self'", ...tags].join(' ')};`);
+}
 async function asset(env, req, file) {
   const r = await env.ASSETS.fetch(new Request(new URL(file, req.url), { headers: req.headers })), h = new Headers(r.headers);
   for (const [k, v] of Object.entries(SEC)) h.set(k, v); h.set('cache-control', 'no-store');
-  return new Response(r.body, { status: r.status, headers: h });
+  if (!/^\/(login|owner|terms)\.html$/.test(file) || !r.ok) return new Response(r.body, { status: r.status, headers: h });
+  const html = await r.text(); h.delete('content-length'); h.delete('content-encoding'); h.set('content-security-policy', await strictCSP(html));   // the lab page keeps inline handlers
+  return new Response(html, { status: r.status, headers: h });
 }
 async function body(req) {
   if (req.method === 'GET' || req.method === 'HEAD') return {};

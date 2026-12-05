@@ -49,6 +49,7 @@ test('nothing is reachable before signing in; pages and security headers', async
   const login = await c.req('/login'); assert.equal(login.s, 200); assert.match(login.text, /login\.html/);
   const csp = login.h.get('content-security-policy');
   assert.match(csp, /frame-ancestors 'none'/); assert.match(csp, /connect-src 'self';/); assert.match(csp, /media-src 'self' https:;/); assert.equal(login.h.get('x-frame-options'), 'DENY');
+  assert.match(csp, /script-src 'self';/); assert.doesNotMatch(csp, /unsafe-inline' blob/);    // site pages: no inline handlers, scripts by hash only
   assert.equal((await c.req('/terms')).s, 200); assert.equal((await c.req('/wp-admin')).s, 404); assert.equal((await c.req('/api/me')).s, 401);
   assert.notEqual((await c.post('/api/auth/register', { username: 'x', password: 'y' })).s, 200);   // no self sign-up: accounts are created by admins
   assert.equal((await e.DB.prepare('SELECT COUNT(*) n FROM users').first()).n, 2);
@@ -256,6 +257,20 @@ test('tickets and projects: each user sees only their own; staff answer; owners 
   const all = (await o.req('/api/owner/projects')).j.items; assert.equal(all[0].username, 'student1');
   assert.deepEqual((await o.req(`/api/owner/project?user=${all[0].user_id}&board=B4&name=LED`)).j.data, { v: 2, comps: [] });
   assert.equal((await a.req('/api/projects', { method: 'DELETE', body: { board: 'B4', name: 'LED' } })).s, 200); assert.equal((await a.req('/api/projects')).j.items.length, 0);
+});
+test('practical tests: results kept per account with every answer; staff see all; checked input; kept after deletion', async () => {
+  const e = env(), o = await ownerClient(e), a = await trainee(e, o, 'student1'), b = await trainee(e, o, 'student2');
+  const item = { l: 'Output voltage', u: 'V', th: 6.25, sim: 6.249, calc: '6.25', meas: '6.24', okC: true, okM: true };
+  assert.equal((await a.post('/api/tests', { exp: 'vdiv', score: 100, started: Date.now() - 6e5, items: [item] })).s, 201);
+  for (const bad of [{ exp: 'v d', score: 50, items: [item] }, { exp: 'vdiv', score: 101, items: [item] }, { exp: 'vdiv', score: 50.5, items: [item] }, { exp: 'vdiv', score: 50, items: [] }])
+    assert.equal((await a.post('/api/tests', bad)).s, 400, JSON.stringify(bad));
+  const mine = (await a.req('/api/tests/mine')).j.items; assert.equal(mine.length, 1); assert.equal(mine[0].items[0].meas, '6.24');
+  assert.equal((await b.req('/api/tests/mine')).j.items.length, 0); assert.equal((await b.req('/api/staff/tests')).s, 403);
+  const all = (await o.req('/api/staff/tests')).j.items; assert.equal(all[0].username, 'student1'); assert.equal(all[0].score, 100); assert.ok(all[0].t - all[0].started_at >= 6e5 - 1000);
+  assert.match((await o.req('/api/owner/export?what=tests')).j.csv, /"student1","vdiv","100"/);
+  const id = (await e.DB.prepare("SELECT id FROM users WHERE username='student1'").first()).id;
+  assert.equal((await o.post('/api/owner/users/delete', { id })).s, 200);
+  assert.equal((await o.req('/api/staff/tests')).j.items[0].username, `deleted-${id}`);
 });
 test('dashboard data: overview, exports (CSV-injection safe), backup without secrets, error reports', async () => {
   const e = env(), o = await ownerClient(e);
