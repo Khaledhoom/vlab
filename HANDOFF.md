@@ -130,3 +130,8 @@ engine.js (محرك MNA + نيوتن + تكامل شبه منحرف + noncon) ·
 ## 2026-12-05 (ليلًا) — من فيديو المستخدم (VID-20261205-WA0036)
 - expLoad يستدعي renderBoard (المصدر كان يعرض 5V القديمة)؛ onBatch يتجاهل الدفعات بعد الإيقاف؛ setRun(false) يحدّث المنضدة.
 - expLayoutCentred: الدائرة في منتصف Board 4؛ المجسات بجوارها (take(net, mid, true) يأخذ آخر ثقب في العمود).
+
+## 2026-12-05 (12)
+- expLoad(id, vary, test, board='B4'); expPrepare() لـ Board 1–3 (يدوي). المختار من #expBoard في صفحة التجربة.
+- draw.js: مقاومة الأميتر 0.01Ω، و1Ω لمنفذ mA مع الواقعية فقط. realToggle يعيد بناء الشبكة.
+- expLayout: partHole() يمد خطوط التغذية بعمود وسلك؛ fitView يترك مساحة للأزرار.

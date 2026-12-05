@@ -30,6 +30,7 @@ function expLayout(E, start = 8) {                    // start: first breadboard
     if (!n.free.length) {                           // column full: continue on a new column joined by a jumper
       const m = column(col, true); col += 5; wire(n.spare, m.spare, colour(net)); nodes[net] = n = m; n.spare = n.free.pop();
     }
+    if (probe && n.spare) { const h = n.spare; n.spare = null; return h; }   // probes come last: the 5th hole is free by then
     return probe ? n.free.pop() : n.free.shift();
   }
   const pinNode = (net, node, hole) => {             // an IC pin sits on its own half-column: join it to the net
@@ -49,10 +50,15 @@ function expLayout(E, start = 8) {                    // start: first breadboard
     });
     comps.push({ id, type, pins, p: { ...JSON.parse(JSON.stringify(PARTS[type].p)), ...p } });
   }
-  for (const [id, type, p, nets] of E.parts.filter(x => PARTS[x[1]].cat !== 'ic' && PARTS[x[1]].cat !== 'dig')) {
-    const pins = nets.map(net => EXP_RAIL[net] ? null : take(net)), c0 = colOf(pins.find(Boolean) || '1-a1');
-    comps.push({ id, type, pins: pins.map((h, i) => h || take(nets[i], c0)), p: { ...JSON.parse(JSON.stringify(PARTS[type].p)), ...p } });
+  const railCols = {};                               // a supply rail reaches the parts through its own column and one jumper,
+  function partHole(net) {                           // so every part lies flat across the board, where it can be seen
+    if (!EXP_RAIL[net]) return take(net);
+    let n = railCols[net];
+    if (!n || !n.free.length) { n = railCols[net] = column(col, true); col += 5; wire(n.spare, railTake(net, colOf(n.spare)), colour(net)); }
+    return n.free.shift();
   }
+  for (const [id, type, p, nets] of E.parts.filter(x => PARTS[x[1]].cat !== 'ic' && PARTS[x[1]].cat !== 'dig'))
+    comps.push({ id, type, pins: nets.map(partHole), p: { ...JSON.parse(JSON.stringify(PARTS[type].p)), ...p } });
   const b = defaultBench(), inst = defaultInst();
   if (used.has('GND') || E.ps || E.fg || E.ac) wire('pGNDP', take('GND', 1), colour('GND'));
   if (E.ps) { Object.assign(b.ps[0], { on: true, v: E.ps[0], i: E.ps[1] }); wire('bP1p', 'pV1', '#d32f2f'); wire('bP1m', 'pGNDP', '#1b1b1b'); wire('pV1', take('VCC'), '#d32f2f'); }
@@ -336,9 +342,10 @@ function expResults(id) {                            // theory vs simulation for
     return { l: x.l, u: x.u, th, sim, ok, tol: x.tol, missing: !P[x.el] };
   });
 }
-function expLoad(id, vary = {}, test = false) {      // builds the experiment on Board 4 as a new project; the open project is kept
+function expLoad(id, vary = {}, test = false, board = 'B4') {   // a new project on the board the trainee picked; the open project is kept
   const E = expById(id); if (!E) return;
   if (S.running) setRun(false);
+  if (board !== 'B4') return expPrepare(E, board);
   saveNow(); if (S.board !== 'B4') switchBoard('B4');
   const base = (S.lang === 'ar' ? (test ? 'اختبار: ' : 'تجربة: ') : (test ? 'Test: ' : 'Exp: ')) + L(E.t), list = store.get('B4:list', []);
   let n = base.slice(0, 40), k = 2; while (list.includes(n)) n = `${base.slice(0, 36)} (${k++})`;
@@ -348,6 +355,20 @@ function expLoad(id, vary = {}, test = false) {      // builds the experiment on
   S.names.B4 = n; S.P = sanitizeProject(P, 'B4') || P; S.P.exp = id; S.undo = []; S.redo = []; S.sel = null;
   saveNow(); closeModal(); renderBoard(); renderAll(); renderInst(); sendNet();   // renderBoard redraws the bench with the experiment's settings
   if (!test) toast(S.lang === 'ar' ? `✓ رُكّبت «${L(E.t)}» على Board 4 في مشروع جديد — شغّل المحاكاة ثم «قارن النتائج»` : `✓ “${L(E.t)}” built on Board 4 as a new project — run, then “Compare results”`);
+}
+
+function expPrepare(E, board) {                        // Boards 1–3: the bench and meter settings, and the trainee builds the circuit.
+  saveNow(); if (S.board !== board) switchBoard(board);  // Automatic placement needs Board 4, whose socket connections are known.
+  const ar = S.lang === 'ar', base = (ar ? 'تجربة: ' : 'Exp: ') + L(E.t), list = store.get(`${board}:list`, []);
+  let n = base.slice(0, 40), k = 2; while (list.includes(n)) n = `${base.slice(0, 36)} (${k++})`;
+  const P = emptyProject(board), Lt = expLayout(E);
+  for (const M of ['M1', 'M2', 'M3']) Object.assign(Lt.inst[M], { red: null, black: null });
+  Lt.inst.SC.ch.forEach(c => Object.assign(c, { tip: null, clip: null }));
+  Object.assign(P, { bench: Lt.bench, inst: Lt.inst, exp: E.id });
+  S.names[board] = n; S.P = sanitizeProject(P, board) || P; S.P.exp = E.id; S.undo = []; S.redo = []; S.sel = null;
+  saveNow(); closeModal(); renderBoard(); renderAll(); renderInst(); sendNet();
+  toast(ar ? `✓ جُهّزت «${L(E.t)}» على ${BOARDS[board].short}: ضُبطت مصادر المنضدة وأجهزة القياس، وركّب الدائرة بنفسك حسب الخطوات. التركيب التلقائي على Board 4 فقط لأن توصيلات ثقوب Board 1–3 غير مؤكدة.`
+    : `✓ “${L(E.t)}” prepared on ${BOARDS[board].short}: bench and meters are set; build the circuit yourself from the steps. Automatic placement is on Board 4 only, as Boards 1–3 socket connections are unverified.`);
 }
 
 // ---------- experiment pages ----------
@@ -386,7 +407,7 @@ function expPage(id) {
   const loaded = S.board === 'B4' && S.P.exp === id;
   modal(L(E.t), `<p><span class="chip2">${L(EXP_CAT[E.cat])}</span> <span class="chip2">${L(EXP_LVL[E.lvl])}</span></p>${expVideo('exp:' + id)}
     <p><b>${ar ? 'الهدف' : 'Goal'}:</b> ${L(E.goal)}</p>
-    <div class="row"><button class="on" onclick="expLoad('${id}')">${ic('plus')}${ar ? 'تركيب على Board 4' : 'Build on Board 4'}</button><button onclick="testStart('${id}')">${ic('check')}${ar ? 'اختبار عملي (قيم خاصة ودرجة)' : 'Practical test (own values, graded)'}</button>${loaded ? `<button onclick="expCompare('${id}')">${ic('check')}${ar ? 'قارن النتائج' : 'Compare results'}</button>` : ''}${CAP.sample ? `<button onclick="aiOpenWith('${ar ? 'علمني كيف أنفذ تجربة' : 'Teach me how to do the experiment'}: ${esc(L(E.t))}')">${ic('spark')}${ar ? 'اشرحها لي' : 'Explain it to me'}</button>` : `<button disabled title="${ar ? 'المتدرب الآلي يحتاج خادم المعمل' : 'The AI assistant needs the lab server'}">${ic('spark')}${ar ? 'اشرحها لي (غير متاح هنا)' : 'Explain it to me (not available here)'}</button>`}</div>
+    <div class="row"><label class="row" style="gap:6px">${ar ? 'البورد' : 'Board'} <select id="expBoard">${Object.keys(BOARDS).map(b => `<option value="${b}" ${b === S.board ? 'selected' : ''}>${BOARDS[b].short}${b === 'B4' ? '' : (ar ? ' (تركيب يدوي)' : ' (manual build)')}</option>`).join('')}</select></label><button class="on" onclick="expLoad('${id}',{},false,$('#expBoard').value)">${ic('plus')}${ar ? 'تركيب على البورد المختار' : 'Build on the chosen board'}</button><button onclick="testStart('${id}')">${ic('check')}${ar ? 'اختبار عملي على Board 4 (قيم خاصة ودرجة)' : 'Practical test on Board 4 (own values, graded)'}</button>${loaded ? `<button onclick="expCompare('${id}')">${ic('check')}${ar ? 'قارن النتائج' : 'Compare results'}</button>` : ''}${CAP.sample ? `<button onclick="aiOpenWith('${ar ? 'علمني كيف أنفذ تجربة' : 'Teach me how to do the experiment'}: ${esc(L(E.t))}')">${ic('spark')}${ar ? 'اشرحها لي' : 'Explain it to me'}</button>` : `<button disabled title="${ar ? 'المتدرب الآلي يحتاج خادم المعمل' : 'The AI assistant needs the lab server'}">${ic('spark')}${ar ? 'اشرحها لي (غير متاح هنا)' : 'Explain it to me (not available here)'}</button>`}</div>
     ${E.sch ? `<h4>${ar ? 'مخطط الدائرة' : 'Circuit diagram'}</h4><div class="schwrap">${schSVG(E.sch())}</div>` : ''}
     <h4>${ar ? 'الأدوات المطلوبة' : 'Equipment'}</h4><ul>${expTools(E).map(x => `<li>${x}</li>`).join('')}</ul>
     <h4>${ar ? 'العناصر المطلوبة' : 'Components'}</h4><table class="st">${parts}</table>

@@ -3,6 +3,14 @@
 Every defect found by tests or review is recorded here with how it was found and how it was fixed.
 New bugs are tracked in GitHub Issues; once fixed they are summarised here.
 
+## 2026-12-05 (12)
+- Experiments are built on the board the trainee picks (Board 4: placed automatically; Boards 1–3: bench and meters
+  set, circuit built by hand, since their socket connections are unverified). The lab no longer switches boards by itself.
+- Learning mode: ammeters are near-ideal, so readings match theory (Ohm's law 10.00 V, 10.00 mA instead of 9.99);
+  the mA jack's ≈1 Ω burden applies only with measurement realism on.
+- Parts lie flat across the breadboard, each supply rail reached by a jumper; probes sit beside the circuit; the
+  board title is no longer under the clear/reset buttons.
+
 ## 2026-12-05 (11) — from the trainee's screen recording
 
 ### Fixed

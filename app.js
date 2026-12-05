@@ -252,7 +252,7 @@ function fitView() {
     const g = S.sockets.filter(s => s.kind !== 'bench' && (s.kind !== 'term' || s.x > 500)), xs = g.map(s => s.x), ys = g.map(s => s.y);
     const x0 = Math.min(...xs) - 90, x1 = Math.max(...xs) + 30, y0 = Math.min(...ys) - 30, y1 = Math.max(...ys) + 30;
     S.view = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
-  } else { const ex = benchExtent(B); S.view = { x: -10, y: -10, w: ex.x1 + 20, h: ex.y1 + 20 }; }
+  } else { const ex = benchExtent(B); S.view = { x: -10, y: -58, w: ex.x1 + 20, h: ex.y1 + 68 }; }   // room above the board for the clear/reset buttons
   applyView();
 }
 

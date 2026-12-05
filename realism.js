@@ -43,7 +43,7 @@ function realScope(x, k, c) {                         // one channel, in volts a
   return y;
 }
 function realToggle(on) {
-  REAL.on = on; REAL.flick = {}; store.set('realism', on); renderInst();
+  REAL.on = on; REAL.flick = {}; store.set('realism', on); renderInst(); sendNet();   // the ammeter's burden changes with it
   toast(S.lang === 'ar' ? (on ? 'واقعية القياس مفعّلة: القراءات تحمل خطأً ضمن مواصفات الصانع' : 'القراءات الآن دقيقة تمامًا (وضع التعلّم)')
     : (on ? 'Measurement realism on: readings carry an error within the manufacturer’s accuracy' : 'Readings are exact again (learning mode)'));
 }

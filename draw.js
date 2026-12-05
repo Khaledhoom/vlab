@@ -37,7 +37,8 @@ function buildNet() {
       }
       obs.push({ key: M + '_V', k: 'V', a, b });
     } else if (m.fuseOK[m.jack]) {
-      add({ id: M + '_sh', type: 'R', n: [a, b], p: { R: m.jack === 'A' ? 0.01 : 1 } });
+      // learning mode: a near-ideal ammeter, so readings match theory; realism: the mA jack's shunt and fuse (≈1 Ω, typical)
+      add({ id: M + '_sh', type: 'R', n: [a, b], p: { R: m.jack !== 'A' && REAL.on ? 1 : 0.01 } });
       obs.push({ key: M + '_I', k: 'I', el: M + '_sh' });
     }
   }
