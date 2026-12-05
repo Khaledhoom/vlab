@@ -21,11 +21,11 @@ engine.js (محرك MNA + نيوتن + تكامل شبه منحرف + noncon) ·
 بطاقة مختصرة + لوحة أمامية كاملة: قوائم CH1/CH2/MATH/MEASURE/CURSOR/ACQUIRE/DISPLAY/TRIG بخمسة أزرار جانبية، أقراص قابلة للسحب/العجلة/النقر، SET TO 50%، FORCE، SINGLE، RUN/STOP، AUTOSET، DEFAULT، FFT (Hanning, dBV)، XY، متوسط، استمرارية، مجس 1X/10X يغيّر تحميل الدخل (1/10 MΩ)، حفظ صورة/CSV.
 اختُبر: دائرة RC عند fc → نسبة 0.7071 وطور 45° وتردد 1 kHz و FFT −3.24 dBV (النظري −3.23).
 
-## الموقع المستقل (خارج Claude)
-- الحزمة vlab-website.zip = هذا المستودع كاملًا: README_AR.md (خطوات النشر المجاني)، .github/workflows/test-and-deploy.yml (اختبارات + نشر GitHub Pages + نشر Worker + تشغيل أسبوعي)، worker/ (خادم Cloudflare: تذاكر KV، مشرف بكلمة مرور وجلسة HMAC، سجل إجراءات، بريد Resend اختياري، مساعد Anthropic اختياري)، e2e/ (اختبار متصفح + خادم محلي).
-- الصفحة تكتشف وضعها: داخل Claude تستخدم capabilities، وعلى الموقع تستخدم <meta name="vlab-api"> (يُحقن من متغير VLAB_API عند البناء).
-- اختبارات: worker 9/9، e2e وضع الموقع 8/8 (تذكرة متدرب ← رد مشرف ← يراه المتدرب).
-- لم أستطع إنشاء المستودع/الحسابات بنفسي (لا صلاحية GitHub/Cloudflare من الجلسة) — المستخدم يرفع الحزمة ويتبع README_AR.md.
+## الموقع الخاص (خارج Claude)
+- المستودع: https://github.com/Khaledhoom/vlab (المستخدم يجعله Private). الأتمتة تعمل وناجحة على GitHub: اختبار المحرك + ngspice + الخادم 9/9 + متصفح 10/10، ثم نشر.
+- الاستضافة: Worker واحد على Cloudflare يخدم الصفحة والخادم معًا، ودخول بالدعوة فقط (SITE_KEYS = "اسم:مفتاح"، رابط /?k=مفتاح → ختم موقّع 60 يومًا، بدونه 404). لم يُنشر بعد: ينتظر حساب Cloudflare + أسرار CLOUDFLARE_API_TOKEN/ACCOUNT_ID في GitHub + KV id في worker/wrangler.toml + أسرار SITE_KEYS/ADMIN_PASSWORD/TOKEN_SECRET (README_AR.md).
+- الملكية: LICENSE (جميع الحقوق محفوظة باسم Khalid / Khaledhoom) + إشعار في أسفل المعمل ونافذة «حول».
+- جلسة Claude لا تستطيع: إنشاء مستودع، تفعيل Pages، تغيير الظهور — تستطيع الرفع (تطبيق Claude مثبّت على vlab).
 
 ## آخر إضافات الواجهة
 - ✕ حمراء بجانب العنصر/السلك المحدد للحذف، ✕ لعناصر «آخر المستخدم» + «مسح الكل»، ✕ لحذف المشاريع غير المفتوحة.
