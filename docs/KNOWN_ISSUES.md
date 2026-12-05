@@ -7,7 +7,6 @@
 | FETs | The lab smooths the threshold corner; SPICE export maps to level-1 | By design, documented |
 | Assessment | Practical tests with grading not yet implemented (not in RAT 2026 as received) | Planned |
 | Reports | Printable report; direct PDF file export not yet implemented | Planned |
-| Projects | Saved in the browser of the device used; no cross-device accounts yet | Planned |
 | Hosting | Built and tested; going live needs the owners' domain, Cloudflare (Workers Paid + D1), Resend, optionally Anthropic | Waiting for owners' accounts |
 | Domain | A private domain must be bought and registered in the owners' names (RAT 2026 §2.1) | Waiting for owners |
 | Tutorials | Engineering Video Tutorials centre (RAT 2026 §6): no videos yet; original or licensed material only | Planned |
