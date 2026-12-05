@@ -1,7 +1,7 @@
 import re
 t=open('template.html').read()
 eng=open('engine.js').read().replace("if (typeof module !== 'undefined') module.exports = { Sim, waveVal, sigStats, sigFreq, VT };","")
-app='\n'.join(open(f).read() for f in ['boards.js','bench.js','parts.js','info.js','meters.js','draw.js','instr.js','analysis.js','schem.js','spice.js','scope.js','guide.js','app.js','services.js'])
+app='\n'.join(open(f).read() for f in ['boards.js','bench.js','parts.js','info.js','meters.js','draw.js','instr.js','analysis.js','schem.js','spice.js','scope.js','guide.js','doctor.js','app.js','services.js'])
 t=t.replace('/*ENGINE*/',eng).replace('/*WORKER*/',open('worker.js').read()).replace('/*APP*/',app)
 import os
 api=os.environ.get('VLAB_API','').strip()          # the website's backend address (GitHub repository variable in CI)

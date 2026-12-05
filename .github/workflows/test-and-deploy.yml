@@ -31,13 +31,14 @@ jobs:
       - name: Backend tests
         working-directory: worker
         run: npm test
-      - name: Browser end-to-end tests (lab, invitation gate, tickets and supervisor)
+      - name: Browser end-to-end tests (lab, invitation gate, tickets, supervisor, circuit-doctor fault injection)
         run: |
           pip install -q playwright && python -m playwright install --with-deps chromium
           VLAB_API=self python3 build.py
           node e2e/local_api.mjs 8787 &
           sleep 2
           python3 e2e/smoke.py http://127.0.0.1:8787/ api
+          python3 build.py && python3 e2e/faults.py "file://$PWD/dist/index.html"
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: test-report, path: xval_report.md }

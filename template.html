@@ -67,6 +67,10 @@ input[type=range]{accent-color:var(--acc);padding:0;border:0;background:none;min
 details.more{margin:8px 0;border:1px solid var(--line);border-radius:10px;padding:6px 10px}details.more summary{cursor:pointer;font-size:13px;color:var(--mut);min-height:32px;display:flex;align-items:center}
 .owner{font-size:12.5px;color:var(--mut);border-top:1px solid var(--line);padding-top:8px}
 footer .copy{margin-inline-start:auto;color:var(--mut);font-size:11.5px;white-space:nowrap}@media (max-width:700px){footer .copy{display:none}}
+.stdoc{background:none;border:0;color:inherit;font:inherit;cursor:pointer;padding:2px 6px;border-radius:6px;text-align:start;min-height:0}.stdoc.e{color:#ff7b7b;background:rgba(255,92,92,.12)}.stdoc.w{color:#ffc24d;background:rgba(255,176,32,.12)}
+.doc{border:1px solid var(--line);border-inline-start:5px solid;border-radius:10px;padding:10px 12px;margin:10px 0}.doc.err{border-inline-start-color:#ff5c5c}.doc.warn{border-inline-start-color:#ffb020}.doc.tip{border-inline-start-color:#5aa9ff}
+.doc .dh{font-size:14.5px}.doc p{margin:6px 0;color:var(--mut)}.doc .df ol{margin:4px 0;padding-inline-start:20px}.doc .df li{margin:3px 0;line-height:1.6}.doc button{margin-top:6px}
+#board .bad{filter:drop-shadow(0 0 3px #ff3b30) drop-shadow(0 0 6px #ff3b30)}#board .flash{animation:flash .6s 4}@keyframes flash{50%{opacity:.25}}
 </style>
 </head>
 <body>
@@ -108,7 +112,7 @@ main{display:grid;grid-template-columns:292px minmax(0,1fr) 372px;min-height:0}
         <button onclick="saveNow();toast('✓ '+t('saved'))"><span data-ic="save"></span><span data-t="saveNow"></span></button><button onclick="showHistory()"><span data-ic="clock"></span><span data-t="hist"></span></button><hr>
         <button onclick="guide()"><span data-ic="help"></span><span data-t="guide"></span></button><button onclick="analysisCenter()"><span data-ic="chart"></span><span data-t="analysis"></span></button><hr><button onclick="exportProject()"><span data-ic="up"></span><span data-t="exportP"></span></button><button onclick="exportSpice()"><span data-ic="up"></span><span data-t="spice"></span></button><button onclick="importDlg()"><span data-ic="down"></span><span data-t="importP"></span></button><button onclick="report()"><span data-ic="doc"></span><span data-t="report"></span></button><hr>
         <button onclick="resetBoard()" style="color:#ffb4b6"><span data-ic="trash"></span><span data-t="reset"></span></button></div></div>
-    <button onclick="diagnose()"><span data-ic="check"></span><span data-t="check"></span></button>
+    <button onclick="doctorPanel()"><span data-ic="check"></span><span data-t="check"></span></button>
     <button onclick="support()"><span data-ic="mail"></span><span data-t="support"></span></button>
     <button onclick="guide()" title="دليل الاستخدام / User guide"><span data-ic="help"></span><span data-t="guide"></span></button>
     <button class="ghost" onclick="about()" title="about" data-ic="info"></button>

@@ -48,7 +48,7 @@ function fullScr() { try { (document.fullscreenElement ? document.exitFullscreen
 function importDlg() { modal(t('importP'), `<label>${S.lang === 'ar' ? 'ملف .json' : '.json file'}<input type="file" accept=".json" onchange="importProject(this.files[0]);closeModal()"></label><label>${S.lang === 'ar' ? 'أو الصق نص المشروع' : 'or paste project text'}<textarea id="impT" rows="6" style="direction:ltr"></textarea></label><button class="on" onclick="importText($('#impT').value);closeModal()">${ic('down')}${t('importP')}</button>`); }
 function moreMenu() {
   const b = (f, i, k) => `<button class="lst" onclick="closeModal();${f}">${ic(i)}${t(k)}</button>`;
-  modal(t('more'), b('guide()', 'help', 'guide') + b('analysisCenter()', 'chart', 'analysis') + b('newProject()', 'plus', 'newP') + b('openProject()', 'folder', 'openP') + b('showHistory()', 'clock', 'hist') + b('exportProject()', 'up', 'exportP') + b('exportSpice()', 'up', 'spice') + b('importDlg()', 'down', 'importP') + b('report()', 'doc', 'report') + b('diagnose()', 'check', 'check') + b('support()', 'mail', 'support') + b('about()', 'info', 'about') + b('toggleLang()', 'menu', 'lang') + b('resetBoard()', 'trash', 'reset'));
+  modal(t('more'), b('guide()', 'help', 'guide') + b('analysisCenter()', 'chart', 'analysis') + b('newProject()', 'plus', 'newP') + b('openProject()', 'folder', 'openP') + b('showHistory()', 'clock', 'hist') + b('exportProject()', 'up', 'exportP') + b('exportSpice()', 'up', 'spice') + b('importDlg()', 'down', 'importP') + b('report()', 'doc', 'report') + b('doctorPanel()', 'check', 'check') + b('support()', 'mail', 'support') + b('about()', 'info', 'about') + b('toggleLang()', 'menu', 'lang') + b('resetBoard()', 'trash', 'reset'));
 }
 const WIRE_COLORS = [['#d32f2f', 'أحمر', 'Red'], ['#1e5bd6', 'أزرق', 'Blue'], ['#1b1b1b', 'أسود', 'Black'], ['#f2c200', 'أصفر', 'Yellow'], ['#1f9d3a', 'أخضر', 'Green'], ['#f4f4f4', 'أبيض', 'White'], ['#f07c00', 'برتقالي', 'Orange'], ['#7b3fbf', 'بنفسجي', 'Purple']];
 const S = { lang: 'ar', board: 'B1', P: null, names: {}, mode: { k: 'select' }, sel: null, undo: [], redo: [], running: false, last: null, view: null, sockets: [], sockMap: {}, dirty: false };
@@ -141,10 +141,20 @@ let W = null;
 function startWorker() {
   const code = document.getElementById('engineSrc').textContent + '\n' + document.getElementById('workerSrc').textContent;
   W = new Worker(URL.createObjectURL(new Blob([code], { type: 'text/javascript' })));
+  W.onerror = e => { e.preventDefault(); appError(e.message || 'worker'); };
   W.onmessage = e => { const d = e.data; if (d.analysis) { const r = anaWait[d.analysis]; delete anaWait[d.analysis]; if (r) r(d); return; } onBatch(d); };
 }
 let netTimer = null;
-function sendNet() { clearTimeout(netTimer); netTimer = setTimeout(() => { if (!W) return; const n = buildNet(); S.netInfo = n; W.postMessage({ type: 'net', net: { N: n.N, elements: n.elements, observe: n.observe, fmax: n.fmax, fmin: n.fmin } }); }, 40); }
+// unexpected program errors: tell the trainee what happened and what to try, instead of failing silently
+let lastAppErr = 0;
+function appError(msg) {
+  if (Date.now() - lastAppErr < 4000) return; lastAppErr = Date.now(); const ar = S.lang === 'ar';
+  toast(ar ? `حدث خطأ غير متوقع في البرنامج — جرّب ↶ تراجع عن آخر خطوة، أو أوقف المحاكاة وشغّلها، أو أعد تحميل الصفحة (عملك محفوظ). إن تكرر أرسل تذكرة من «الدعم» مع وصف ما فعلته.` : `Unexpected program error — try ↶ undo, stop and run again, or reload (your work is saved). If it repeats, send a ticket from Support describing what you did.`);
+  console.error('[vlab]', msg);
+}
+addEventListener('error', e => appError(e.message));
+addEventListener('unhandledrejection', e => appError(String(e.reason && e.reason.message || e.reason)));
+function sendNet() { clearTimeout(netTimer); netTimer = setTimeout(() => { if (!W) return; const n = buildNet(); S.netInfo = n; renderStatus._d = 0; setTimeout(() => doctorRun(true), 0); W.postMessage({ type: 'net', net: { N: n.N, elements: n.elements, observe: n.observe, fmax: n.fmax, fmin: n.fmin } }); }, 40); }
 function setRun(on) {
   S.running = on; if (!on) { S.last = null; }
   scCfg(); sendNet();
@@ -554,37 +564,12 @@ function checkLimits() {
   }
   S.warnings = W;
 }
-function diagnose() {
-  const n = S.netInfo || buildNet(), out = [], ar = S.lang === 'ar', P = S.P, keyOf = id => S.sockMap[id] && S.sockMap[id].key;
-  const root = k => n.keyRoot(k), cnt = {};
-  const touch = k => { const r = root(k); cnt[r] = (cnt[r] || 0) + 1; };
-  P.comps.forEach(c => c.pins.forEach(p => touch(keyOf(p)))); P.wires.forEach(w => { touch(keyOf(w.a)); touch(keyOf(w.b)); });
-  BOARDS[S.board].sources.forEach(s => (Array.isArray(s.key[0]) ? s.key.flat() : s.key).forEach(k => touch(k)));
-  if (!P.comps.length) out.push(ar ? 'لا توجد عناصر على البورد.' : 'No parts on the board.');
-  if (!P.mains) out.push(ar ? 'مفتاح MAINS مطفأ — لا توجد تغذية.' : 'MAINS is off — no supply.');
-  for (const c of P.comps) {
-    const rs = c.pins.map(p => root(keyOf(p)));
-    if (c.type !== 'JMP' && new Set(rs).size < rs.length) out.push(`${c.id} ${L(PARTS[c.type])}: ${ar ? 'طرفان على نفس العقدة (العنصر مقصور).' : 'two pins on the same node (part shorted).'}`);
-    c.pins.forEach((p, i) => { if (cnt[root(keyOf(p))] === 1) out.push(`${c.id}: ${ar ? 'الطرف' : 'pin'} ${PARTS[c.type].pins[i]} ${ar ? 'غير موصول بشيء.' : 'is not connected to anything.'}`); });
-  }
-  for (const s of BOARDS[S.board].sources) {
-    if (s.kind === 'gen' || s.kind === '3ph') continue; const k = s.key; if (root(k[0]) === root(k[1])) out.push(`${s.label}: ${ar ? 'قصر مباشر بين طرفي المصدر!' : 'direct short across the source!'}`);
-  }
-  P.inst.SC.ch.forEach((c, i) => { if (c.tip && !c.clip) out.push(`CH${i + 1}: ${ar ? 'وصّل مشبك الأرضي.' : 'connect the ground clip.'}`); });
-  (S.warnings || []).forEach(w => out.push(w));
-  if (!out.length) out.push(ar ? 'لم يُعثر على أخطاء توصيل واضحة.' : 'No obvious wiring errors found.');
-  modal(t('check'), `<ul class="diag">${out.map(x => `<li>${x}</li>`).join('')}</ul><p class="hint">${ar ? 'هذا فحص قواعد محلي — المساعد الذكي (AI) يحتاج خادمًا ومفتاح خدمة (المرحلة الثانية).' : 'Local rule-based check — the AI assistant needs a server and API key (phase 2).'}</p>`);
-}
 function renderStatus() {
-  const d = S.last, ar = S.lang === 'ar';
+  const d = S.last;
   $('#stSim').innerHTML = `<span class="dot"></span>${S.running ? t('simOn') : t('simOff')}`;
   $('#stSim').className = S.running ? 'ok' : '';
   $('#stTime').textContent = d ? `${t('t')}: ${fmtSI(d.t, 's', 4)} · Δt ${fmtSI(d.dt, 's')}` : '';
-  const w = (S.warnings || []).slice();
-  if (S.running && S.netInfo && !S.netInfo.elements.some(e => (e.type === 'VS' || e.type === 'IS') && !/^M\d_/.test(e.id) && !(e.p.wave && e.p.wave.kind === 'dc' && !e.p.wave.offs && !e.p.I)))
-    w.unshift(ar ? 'لا يوجد مصدر تغذية مُشغّل — شغّل مصدر الطاولة (تبويب التغذية) أو مفتاح MAINS في لوحات التدريب، ووصّله بالدائرة' : 'No power source is on — switch on a bench supply (Power tab) or the trainer MAINS switch and wire it to the circuit');
-  if (S.simErr) w.unshift(ar ? 'تعذّر تقارب المحاكاة — راجع الدائرة (قيم غير منطقية أو قصر).' : 'Simulation did not converge — check the circuit.');
-  $('#stWarn').innerHTML = w.length ? `▲ ${w.length} ${t('warn')}: ${w[0]}` : '';
+  if (Date.now() - (renderStatus._d || 0) > 700) { renderStatus._d = Date.now(); doctorRun(!S.running); }   // circuit doctor: live issues with fixes
 }
 
 // ---------- instruments ----------
