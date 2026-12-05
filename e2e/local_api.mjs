@@ -8,7 +8,8 @@ import { d1 } from '../worker/test/d1_shim.mjs';
 const port = +(process.argv[2] || 8787), outbox = [];
 const ASSETS = { fetch: async r => { const f = new URL('../dist' + new URL(r.url).pathname, import.meta.url);
   return fs.existsSync(f) ? new Response(fs.readFileSync(f), { headers: { 'content-type': 'text/html; charset=utf-8' } }) : new Response('missing', { status: 404 }); } };
-const env = { DB: d1(), ASSETS, DEV_HTTP: '1', RESEND_API_KEY: 'test', MAIL_FROM: 'Lab <no-reply@lab.test>', SITE_URL: `http://127.0.0.1:${port}`, PW_STAGES: '2', PW_ITER: '2000' };
+const env = { DB: d1(), ASSETS, DEV_HTTP: '1', RESEND_API_KEY: 'test', MAIL_FROM: 'Lab <no-reply@lab.test>', SITE_URL: `http://127.0.0.1:${port}`, PW_STAGES: '2', PW_ITER: '2000',
+  ADMIN_SEED: JSON.stringify([{ username: 'rakan', password: 'Owner-pass-2026x' }, { username: 'ali', password: 'Owner-pass-2026x' }]) };   // the owners' first passwords, as in production
 const realFetch = globalThis.fetch;
 globalThis.fetch = (url, init) => String(url).startsWith('https://api.resend.com/') ? (outbox.push(JSON.parse(init.body)), Promise.resolve(new Response('{"id":"t"}'))) : realFetch(url, init);
 http.createServer(async (req, res) => {

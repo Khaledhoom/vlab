@@ -1,20 +1,24 @@
 -- Accounts, sessions, audit and content of the Virtual Engineering Lab (Cloudflare D1 / SQLite).
 -- Passwords are never stored: only PBKDF2-SHA256 hashes. Session and one-time tokens are stored as SHA-256 hashes.
 
-CREATE TABLE users (
-  id          INTEGER PRIMARY KEY AUTOINCREMENT,
-  email       TEXT NOT NULL UNIQUE,
-  name        TEXT NOT NULL,
-  role        TEXT NOT NULL DEFAULT 'trainee' CHECK (role IN ('owner', 'admin', 'supervisor', 'trainee')),
-  status      TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'active', 'suspended', 'deleted')),
-  pw_hash     TEXT,                       -- "pbkdf2-sha256$<stages>x<iter>$<salt hex>$<hash hex>"
-  totp_secret TEXT,                       -- base32, owners' two-step verification
-  totp_on     INTEGER NOT NULL DEFAULT 0,
-  terms_at    INTEGER,
-  created_at  INTEGER NOT NULL,
-  verified_at INTEGER,
-  last_login  INTEGER,
-  pw_changed  INTEGER
+CREATE TABLE users (                     -- accounts are created by owners/admins; sign-in is by user name
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  username      TEXT NOT NULL UNIQUE COLLATE NOCASE,
+  name          TEXT NOT NULL,
+  email         TEXT UNIQUE COLLATE NOCASE,  -- optional, added later; used for password recovery once verified
+  email_pending TEXT,                     -- an address waiting for its verification link
+  verified_at   INTEGER,                  -- when the e-mail was verified
+  role          TEXT NOT NULL DEFAULT 'trainee' CHECK (role IN ('owner', 'admin', 'supervisor', 'trainee')),
+  status        TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'suspended', 'deleted')),
+  pw_hash       TEXT,                     -- "pbkdf2-sha256$<stages>x<iter>$<salt hex>$<hash hex>"
+  must_change   INTEGER NOT NULL DEFAULT 1, -- a password given by an admin must be replaced at the first sign-in
+  totp_secret   TEXT,                     -- base32, two-step verification for owners and admins
+  totp_on       INTEGER NOT NULL DEFAULT 0,
+  terms_at      INTEGER,                  -- terms accepted (at the first sign-in)
+  created_at    INTEGER NOT NULL,
+  created_by    TEXT,
+  last_login    INTEGER,
+  pw_changed    INTEGER
 );
 
 CREATE TABLE sessions (
@@ -40,7 +44,7 @@ CREATE TABLE tokens (                     -- one-time links: e-mail verification
 CREATE TABLE login_log (
   id      INTEGER PRIMARY KEY AUTOINCREMENT,
   t       INTEGER NOT NULL,
-  email   TEXT NOT NULL,
+  ident   TEXT NOT NULL,                  -- the user name (or e-mail) that was typed
   user_id INTEGER,
   ok      INTEGER NOT NULL,
   reason  TEXT,
@@ -53,7 +57,7 @@ CREATE TABLE audit (                      -- append-only; each row carries the S
   id      INTEGER PRIMARY KEY AUTOINCREMENT,
   t       INTEGER NOT NULL,
   user_id INTEGER,
-  email   TEXT,
+  actor   TEXT,                           -- user name of who acted
   action  TEXT NOT NULL,
   target  TEXT,
   result  TEXT NOT NULL,
@@ -68,10 +72,6 @@ CREATE TRIGGER audit_no_delete BEFORE DELETE ON audit BEGIN SELECT RAISE(ABORT, 
 
 CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 INSERT INTO settings (key, value) VALUES
-  ('allowed_domains', 'tvtc.edu.sa'),     -- comma separated
-  ('allowed_emails', ''),                 -- extra single addresses, comma separated
-  ('digits_only', '1'),                   -- local part must be digits: <number>@tvtc.edu.sa
-  ('registration_open', '1'),
   ('idle_minutes', '60'),
   ('maintenance', '0'),
   ('max_active_users', '60'),              -- users signed in at the same time (owners and admins not counted or limited)
@@ -82,7 +82,8 @@ CREATE TABLE tickets (
   no      TEXT PRIMARY KEY,
   user_id INTEGER NOT NULL REFERENCES users(id),
   name    TEXT NOT NULL,
-  email   TEXT NOT NULL,
+  username TEXT NOT NULL,
+  email   TEXT,
   type    TEXT, section TEXT, title TEXT NOT NULL, descr TEXT NOT NULL, board TEXT,
   t       INTEGER NOT NULL,
   status  TEXT NOT NULL DEFAULT 'new',
@@ -110,8 +111,8 @@ CREATE TABLE errors (                     -- program errors reported by browsers
 
 CREATE TABLE rl (k TEXT PRIMARY KEY, n INTEGER NOT NULL, reset_at INTEGER NOT NULL);   -- rate-limit counters
 
--- The two owners exist from the first deployment. They have no password: each sets one through
--- "Forgot password?", which sends a one-time link to the owner's own college mailbox.
-INSERT INTO users (email, name, role, status, created_at, verified_at) VALUES
-  ('446248065@tvtc.edu.sa', 'راكان بن علي معيدي', 'owner', 'active', 0, 0),
-  ('446223482@tvtc.edu.sa', 'علي بن خالد حُمدي', 'owner', 'active', 0, 0);
+-- The two owners exist from the first deployment, without a password. Each gets a first password from the ADMIN_SEED
+-- secret, or through "Forgot password?" (a one-time link to the owner's verified college mailbox).
+INSERT INTO users (username, name, email, verified_at, role, status, must_change, created_at, created_by) VALUES
+  ('rakan', 'راكان بن علي معيدي', '446248065@tvtc.edu.sa', 0, 'owner', 'active', 0, 0, 'setup'),
+  ('ali', 'علي بن خالد حُمدي', '446223482@tvtc.edu.sa', 0, 'owner', 'active', 0, 0, 'setup');

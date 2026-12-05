@@ -1,16 +1,17 @@
 """End-to-end checks of the built pages in a real browser (used by CI and locally).
 1) lab mode: place parts on Board 4, power them, read the Fluke 117, check KCL-consistent LED current, clear/reset board;
-2) website mode (the real Worker + D1 schema, e2e/local_api.mjs): the lab is unreachable before signing in; sign-up with
-   the college e-mail policy, verification link, sign-in errors, lab use, ticket, project kept on the server; an owner sets
-   a password by the recovery link, answers the ticket, opens the owners' dashboard, suspends and re-activates the
-   trainee; the trainee sees the reply; sign-out.
+2) website mode (the real Worker + D1 schema, e2e/local_api.mjs): the lab is unreachable before signing in; an owner
+   signs in and creates a trainee account (user name + generated password shown once); the trainee signs in with the
+   user name, must choose an own password and accept the terms, uses the lab, sends a ticket, keeps a project on the
+   server, adds an e-mail later and confirms it; the owner answers, suspends/re-activates, issues a temporary password,
+   edits content; recovery by the confirmed e-mail; sign-out.
 usage: python3 e2e/smoke.py <page-url>            (lab checks on a plain page)
        python3 e2e/smoke.py <site-root> api       (site served by e2e/local_api.mjs)"""
 import asyncio, json, re, sys, urllib.request
 from playwright.async_api import async_playwright
 
 URL = sys.argv[1]; WITH_API = 'api' in sys.argv[2:]; ROOT = URL.rstrip('/') + '/'
-T1, OWNER, PW, PWO = '441000001@tvtc.edu.sa', '446223482@tvtc.edu.sa', 'Trainee-pass-2026', 'Owner-pass-2026x'
+PW, PW2, PWO, MAIL = 'Trainee-pass-2026', 'Trainee-new-2027', 'Owner-pass-2026x', '441000001@tvtc.edu.sa'
 fails = []
 def check(name, ok, info=''):
     print(('PASS ' if ok else 'FAIL ') + name + (f' — {info}' if info else ''))
@@ -20,8 +21,13 @@ def mail_link(to, pattern):
     found = [m.group(1) for x in box if to in x['to'] for m in [re.search(pattern, x['text'])] if m]
     return found[-1] if found else None
 async def msg(pg): await pg.wait_for_timeout(500); return (await pg.inner_text('#msg')).strip()
-async def login(pg, email, pw):
-    await pg.goto(ROOT + 'login'); await pg.fill('#email', email); await pg.fill('#password', pw); await pg.click('#f button.pri'); await pg.wait_for_timeout(900)
+async def login(pg, user, pw):
+    await pg.goto(ROOT + 'login'); await pg.fill('#username', user); await pg.fill('#password', pw); await pg.click('#f button.pri'); await pg.wait_for_timeout(900)
+async def new_password(pg, pw, terms=True, current=None):   # the forced change at first sign-in
+    if current and await pg.locator('#current').count(): await pg.fill('#current', current)
+    await pg.fill('#password', pw); await pg.fill('#confirm', pw)
+    if terms and await pg.locator('#terms').count(): await pg.check('#terms')
+    await pg.click('#f button.pri'); await pg.wait_for_timeout(1000)
 
 async def main():
     async with async_playwright() as p:
@@ -29,19 +35,22 @@ async def main():
         pg.on('pageerror', lambda e: errs.append(str(e)))
         if WITH_API:
             await pg.goto(ROOT); check('the lab is unreachable before signing in (sent to /login)', pg.url.endswith('/login'), pg.url)
-            check('login page: logo, e-mail, password, links, copyright', await pg.locator('.logo img').count() == 1 and await pg.locator('#email').count() == 1 and await pg.locator('[data-mode=register]').count() == 1 and await pg.locator('[data-mode=forgot]').count() == 1 and 'Copyright © RAKAN 2026' in await pg.inner_text('body'))
+            body = await pg.inner_text('body')
+            check('login page: logo, user name, password, recovery link, no self sign-up, copyright', await pg.locator('.logo img').count() == 1 and await pg.locator('#username').count() == 1 and await pg.locator('[data-mode=forgot]').count() == 1 and await pg.locator('[data-mode=register]').count() == 0 and 'إدارة المعمل' in body and 'Copyright © RAKAN 2026' in body)
             await pg.fill('#password', 'abc'); await pg.click('.eye'); check('show/hide password works', await pg.get_attribute('#password', 'type') == 'text')
             await pg.click('#lang'); check('language switches to English', 'Sign in' in await pg.inner_text('#title')); await pg.click('#lang')
-            await pg.click('[data-mode=register]')
-            check('sign-up page has no sideways overflow (RTL)', await pg.evaluate('document.documentElement.scrollWidth <= innerWidth + 1'), str(await pg.evaluate('document.documentElement.scrollWidth')))
-            for n, v in [('name', 'E2E Trainee'), ('email', 'ahmed@gmail.com'), ('password', PW), ('confirm', PW)]: await pg.fill(f'#{n}', v)
-            await pg.check('#terms'); await pg.click('#f button.pri'); check('sign-up refuses a non-college e-mail with an explanation', 'tvtc.edu.sa' in await msg(pg), await msg(pg))
-            await pg.fill('#email', T1); await pg.fill('#confirm', 'Other-pass-2026'); await pg.click('#f button.pri'); check('sign-up checks the confirmation', 'لا يطابق' in await msg(pg))
-            await pg.fill('#confirm', PW); await pg.click('#f button.pri'); check('sign-up sends the activation link', 'أرسلنا رابط التفعيل' in await msg(pg), await msg(pg))
-            await login(pg, T1, PW); check('sign-in before activation is refused with the reason', 'غير مفعّل' in await msg(pg), await msg(pg))
-            await pg.goto(ROOT + 'verify?token=' + mail_link(T1, r'verify\?token=([0-9a-f]{64})')); check('activation link activates the account', 'تم تفعيل حسابك' in await msg(pg), await msg(pg))
-            await login(pg, T1, 'Wrong-pass-2026'); check('wrong password: clear generic error', 'غير صحيحة' in await msg(pg))
-            await login(pg, T1, PW); check('correct password opens the lab', pg.url == ROOT and await pg.locator('#runBtn').count() == 1, pg.url)
+            o = await (await b.new_context(viewport={'width': 1400, 'height': 900})).new_page(); o.on('pageerror', lambda e: errs.append('owner: ' + str(e)))
+            o.on('dialog', lambda d: asyncio.ensure_future(d.accept()))
+            await login(o, 'rakan', PWO); check('owner signs in with the user name', o.url == ROOT, o.url)
+            await o.goto(ROOT + 'owner'); await o.wait_for_timeout(1000); await o.click('[data-tab=users]'); await o.wait_for_timeout(700)
+            await o.fill('#an', 'E2E Trainee'); await o.fill('#au', 'student1'); await o.click('[data-act=uadd]'); await o.wait_for_timeout(1200)
+            temp = (await o.inner_text('#newpw code')).strip()
+            check('owner creates an account; the generated password is shown once', re.fullmatch(r'[A-Za-z2-9]{4}-[A-Za-z2-9]{4}-[A-Za-z2-9]{4}', temp) is not None and 'student1' in await o.inner_text('#view'), temp)
+            await login(pg, 'student1', 'Wrong-pass-2026'); check('wrong password: clear generic error', 'غير صحيحة' in await msg(pg))
+            await login(pg, 'student1', temp); check('first sign-in asks for an own password', 'اختر كلمة مرورك' in await pg.inner_text('#title'))
+            await pg.goto(ROOT); check('the lab stays closed until the password is changed', '/login?change=1' in pg.url, pg.url)
+            await new_password(pg, PW, terms=False, current=temp); check('the terms must be accepted', 'الموافقة' in await msg(pg), await msg(pg))
+            await new_password(pg, PW, current=temp); check('after choosing a password the lab opens', pg.url == ROOT and await pg.locator('#runBtn').count() == 1, pg.url)
         else:
             await pg.goto(URL)
         await pg.wait_for_timeout(800); await pg.evaluate("closeModal()")
@@ -73,41 +82,38 @@ async def main():
         check('reset returns parts, power and instruments to defaults; undoable', c['rs']['comps'] == 0 and not c['rs']['ps'] and c['rs']['dialDefault'] and c['back2'] == 2, str(c['rs']))
         if WITH_API:
             await pg.wait_for_timeout(500)
-            check('lab knows the signed-in trainee; account button shown; no staff rights', await pg.evaluate("CAP.api && CAP.me.email===%r && !CAP.admin && !CAP.owner" % T1) and await pg.is_visible('#acctBtn'))
+            check('lab knows the signed-in trainee; account button shown; no staff rights', await pg.evaluate("CAP.api && CAP.me.username==='student1' && !CAP.admin && !CAP.owner") and await pg.is_visible('#acctBtn'))
             await pg.evaluate("support()"); await pg.wait_for_timeout(200)
             check('support window has no sideways overflow (RTL)', await pg.evaluate('document.documentElement.scrollWidth <= innerWidth + 1'))
-            check('ticket form: e-mail is the account, read-only; no supervisor button', await pg.input_value('#tkF [name=email]') == T1 and await pg.get_attribute('#tkF [name=email]', 'readonly') is not None and await pg.locator('#modal button[onclick="adminPanel()"]').count() == 0)
+            check('ticket form shows the account, read-only; no supervisor button', 'student1' in await pg.input_value('#tkF [name=email]') and await pg.get_attribute('#tkF [name=email]', 'readonly') is not None and await pg.locator('#modal button[onclick="adminPanel()"]').count() == 0)
             for n, v in [('name', 'E2E Trainee'), ('title', 'E2E ticket'), ('desc', 'created by the smoke test')]: await pg.fill(f'#tkF [name={n}]', v)
             await pg.click('#tkF button[type=submit]'); await pg.wait_for_timeout(800)
             out = await pg.inner_text('#tkOut'); check('ticket submitted with a number', 'VL-' in out, out.strip()[:80])
             n = await pg.evaluate("(async()=>{closeModal();saveNow();await pushProjects();const r=await fetch('/api/projects');return (await r.json()).items.length})()")
             check('the project is kept on the server for the account', n >= 1, str(n))
+            await pg.evaluate("account()"); await pg.fill('#modal input[name=email]', MAIL); await pg.click('#modal form.row button'); await pg.wait_for_timeout(800)
+            await pg.goto(ROOT + 'verify?token=' + mail_link(MAIL, r'verify\?token=([0-9a-f]{64})')); await pg.wait_for_timeout(800)
+            check('an e-mail added later is confirmed by its link (message shown in the lab)', pg.url == ROOT and 'تم تأكيد بريدك' in await pg.inner_text('body'), pg.url)
             r = await pg.goto(ROOT + 'owner'); check('a trainee cannot open the owners\' dashboard', r.status == 404)
-            o = await (await b.new_context(viewport={'width': 1400, 'height': 900})).new_page(); o.on('pageerror', lambda e: errs.append('owner: ' + str(e)))
-            o.on('dialog', lambda d: asyncio.ensure_future(d.accept()))
-            await o.goto(ROOT + 'login'); await o.click('[data-mode=forgot]'); await o.fill('#email', OWNER); await o.click('#f button.pri')
-            check('recovery answers without revealing the account', 'إذا كان البريد مسجلًا' in await msg(o))
-            await o.goto(ROOT + 'login?reset=' + mail_link(OWNER, r'reset=([0-9a-f]{64})'))
-            await o.fill('#password', PWO); await o.fill('#confirm', PWO); await o.click('#f button.pri'); check('owner sets the password from the one-time link', 'تم تعيين كلمة المرور' in await msg(o), await msg(o))
-            await login(o, OWNER, PWO); await o.wait_for_timeout(800)
-            check('owner signs in; lab grants owner rights', await o.evaluate("CAP.owner && CAP.admin"))
-            await o.evaluate("closeModal();adminPanel()"); await o.wait_for_timeout(800)
+            await o.goto(ROOT); await o.wait_for_timeout(1200); await o.evaluate("closeModal();adminPanel()"); await o.wait_for_timeout(800)
             check('owner sees the trainee\'s ticket', 'E2E ticket' in await o.inner_text('#modal'))
             await o.select_option('#st_api_0', 'solved'); await o.fill('#rp_api_0', 'Fixed — thanks'); await o.click('#modal .tk button.on'); await o.wait_for_timeout(800)
             await o.goto(ROOT + 'owner'); await o.wait_for_timeout(1200)
-            check('owners\' dashboard: overview with accounts and system status', 'الحسابات' in await o.inner_text('#view') and 'قاعدة البيانات' in await o.inner_text('#view'))
-            await o.click('[data-tab=users]'); await o.wait_for_timeout(800)
-            check('users list shows the trainee; owners are protected', T1 in await o.inner_text('#view') and 'محمي' in await o.inner_text('#view'))
+            check('dashboard overview: connected now / limit, accounts, system status', 'متصلون الآن' in await o.inner_text('#view') and 'قاعدة البيانات' in await o.inner_text('#view'))
+            await o.click('[data-tab=users]'); await o.wait_for_timeout(800); v = await o.inner_text('#view')
+            check('users list: user name, confirmed e-mail; owners protected', 'student1' in v and MAIL in v and 'مؤكَّد' in v and 'محمي' in v)
             await o.click('[data-act=status][data-v=suspended]'); await o.wait_for_timeout(900)
             await pg.goto(ROOT); check('suspending ends the trainee\'s session', pg.url.endswith('/login'), pg.url)
-            await login(pg, T1, PW); check('a suspended account cannot sign in', 'موقوف' in await msg(pg))
+            await login(pg, 'student1', PW); check('a suspended account cannot sign in', 'موقوف' in await msg(pg))
             await o.click('[data-tab=users]'); await o.wait_for_timeout(600); await o.click('[data-act=status][data-v=active]'); await o.wait_for_timeout(900)
-            await login(pg, T1, PW); await pg.evaluate("closeModal();pollMyTickets()"); await pg.wait_for_timeout(800)
+            await login(pg, MAIL, PW); check('sign-in with the confirmed e-mail works too', pg.url == ROOT, pg.url)
+            await pg.evaluate("closeModal();pollMyTickets()"); await pg.wait_for_timeout(800)
             mine = await pg.evaluate("myTickets.map(t=>[t.status,(t.replies||[]).map(r=>r.text).join()])")
-            check('re-activated trainee sees the status and the reply', bool(mine) and mine[0][0] == 'solved' and 'Fixed' in mine[0][1], str(mine))
-            await o.click('[data-tab=audit]'); await o.wait_for_timeout(800)
-            av = await o.inner_text('#view'); check('audit log intact and records the actions', 'سلسلة التحقق سليمة' in av and 'user_update' in av and 'ticket_update' in av)
-            await o.click('[data-tab=logins]'); await o.wait_for_timeout(600); check('sign-in log lists failures', 'فشل' in await o.inner_text('#view'))
+            check('the trainee sees the status and the reply', bool(mine) and mine[0][0] == 'solved' and 'Fixed' in mine[0][1], str(mine))
+            await o.click('[data-tab=users]'); await o.wait_for_timeout(600); await o.click('[data-act=upw]'); await o.wait_for_timeout(1000)
+            temp2 = (await o.inner_text('#newpw code')).strip()
+            await pg.goto(ROOT); check('a temporary password from the admins ends the trainee\'s session', pg.url.endswith('/login'), pg.url)
+            await login(pg, 'student1', temp2); await new_password(pg, PW2); check('the trainee replaces the temporary password and is back in', pg.url == ROOT, pg.url)
             await o.goto(ROOT); await o.wait_for_timeout(1200); await o.evaluate("closeModal()")
             ok = await o.evaluate("""(async()=>[await contentPut('videos',{'exp:ohm':{url:'https://media.lab.test/ohm.mp4',source:'تسجيل أصلي للمالكين'}}),
               await contentPut('hidden_parts',['IGBT']), await contentPut('announcement',{on:true,text:'اختبار عملي يوم الأحد'})])()""")
@@ -116,9 +122,16 @@ async def main():
             seen = await pg.evaluate("({v:CONTENT.videos['exp:ohm']&&CONTENT.videos['exp:ohm'].url, igbt:tutItems().some(x=>x.key==='part:IGBT'), ann:document.querySelector('#annc').textContent, owner:CAP.owner})")
             check('trainee sees the owner\'s video, the hidden part is gone, the announcement shows; no owner tools', seen['v'] == 'https://media.lab.test/ohm.mp4' and not seen['igbt'] and 'اختبار عملي' in seen['ann'] and not seen['owner'], str(seen))
             await pg.evaluate("expPage('ohm')"); check('the experiment page plays the attached video', await pg.locator('#modalB video').count() == 1 and await pg.locator('#modalB details.owned').count() == 0)
-            await pg.evaluate("closeModal()")
             await pg.evaluate("signOut(false)"); await pg.wait_for_timeout(1000); check('sign-out returns to the login page', pg.url.endswith('/login'), pg.url)
-            await pg.goto(ROOT); check('after sign-out the lab is closed again', pg.url.endswith('/login'))
+            await pg.click('[data-mode=forgot]'); await pg.fill('#username', 'student1'); await pg.click('#f button.pri')
+            check('recovery answers without revealing the account', 'إذا كان للحساب بريد مؤكَّد' in await msg(pg))
+            await pg.goto(ROOT + 'login?reset=' + mail_link(MAIL, r'reset=([0-9a-f]{64})')); await pg.fill('#password', PW); await pg.fill('#confirm', PW); await pg.click('#f button.pri')
+            check('recovery by the confirmed e-mail sets a new password', 'تم تعيين كلمة المرور' in await msg(pg), await msg(pg))
+            await login(pg, 'student1', PW); check('signing in with the recovered password works', pg.url == ROOT, pg.url)
+            await o.goto(ROOT + 'owner#audit'); await o.wait_for_timeout(1000)
+            av = await o.inner_text('#view'); check('audit log intact and records the actions by user name', 'سلسلة التحقق سليمة' in av and 'user_add' in av and 'password_reset_admin' in av and 'rakan' in av)
+            await o.click('[data-tab=logins]'); await o.wait_for_timeout(600); check('sign-in log lists failures', 'فشل' in await o.inner_text('#view'))
+            await pg.evaluate("signOut(false)"); await pg.wait_for_timeout(900); await pg.goto(ROOT); check('after sign-out the lab is closed again', pg.url.endswith('/login'))
         check('no page errors', not errs, '; '.join(errs)[:300])
         await b.close()
     sys.exit(1 if fails else 0)

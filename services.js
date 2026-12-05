@@ -22,10 +22,11 @@ async function initCaps() {
     try {
       CAP.api = true;
       const h = await api('/api/me'), u = h.user;
-      Object.assign(CAP, { me: u, mail: !!h.mail, email: u.email, admin: ['owner', 'admin', 'supervisor'].includes(u.role), owner: u.role === 'owner' || u.role === 'admin' });
+      Object.assign(CAP, { me: u, mail: !!h.mail, email: u.email || '', admin: ['owner', 'admin', 'supervisor'].includes(u.role), owner: u.role === 'owner' || u.role === 'admin' });
       if (h.ai) CAP.sample = async (messages, o) => { const r = await fetch(API + '/api/ai', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-vlab': '1' }, body: JSON.stringify({ messages }), signal: o.signal });
         const j = await r.json().catch(() => ({})); if (!r.ok) throw { code: j.code || (r.status === 429 ? 'rate_limited' : 'error'), text: j.error }; if (o.onText) o.onText({ text: j.text }); return { text: j.text }; };
       pollMyTickets(); setInterval(pollMyTickets, 60000); pullProjects(); loadContent();
+      if (new URLSearchParams(location.search).get('m') === 'verified') { history.replaceState(null, '', '/'); toast(S.lang === 'ar' ? '✓ تم تأكيد بريدك؛ يمكنك الدخول به واستعادة كلمة المرور بنفسك.' : '✓ Your e-mail is confirmed; you can sign in with it and recover your password yourself.'); }
     } catch (e) { if (e.code !== 401) toast(S.lang === 'ar' ? 'تعذّر الاتصال بالخادم؛ عملك يُحفظ في هذا المتصفح حتى يعود الاتصال.' : 'Server unreachable; your work is kept in this browser until it is back.'); }
   }
   $('#aiFab').style.display = CAP.sample ? 'flex' : 'none';
@@ -204,13 +205,13 @@ function support() {
   const ar = S.lang === 'ar', live = (CAP.db && CAP.uid) || CAP.api;
   const sections = ar ? ['البورد', 'المحاكاة', 'أجهزة القياس', 'العناصر', 'التغذية', 'الأوسيلسكوب', 'المتدرب الآلي', 'الحفظ والمشاريع', 'أخرى'] : ['Board', 'Simulation', 'Instruments', 'Components', 'Power', 'Oscilloscope', 'AI Engineering Assistant', 'Projects', 'Other'];
   const mine = myTickets.slice().reverse().map(x => `<div class="tk"><div class="tkh"><b>${esc(x.no)}</b><span class="st-${esc(x.status)}">${esc(L(TK_STATUS[x.status]))}</span></div><div>${esc(x.title)}</div>${(x.replies || []).map(r => `<div class="tkr">${esc(r.text)}<small>${new Date(r.t).toLocaleString()}</small></div>`).join('')}</div>`).join('');
-  modal(t('support'), `<form id="tkF" onsubmit="return submitTicket(event)"><div class="g2"><label>${ar ? 'الاسم' : 'Name'}<input name="name" required maxlength="80"></label><label>${ar ? 'البريد الإلكتروني' : 'E-mail'}<input name="email" type="email" required maxlength="120" ${CAP.email ? `value="${esc(CAP.email)}" readonly dir="ltr"` : ''}></label></div>
+  modal(t('support'), `<form id="tkF" onsubmit="return submitTicket(event)"><div class="g2"><label>${ar ? 'الاسم' : 'Name'}<input name="name" required maxlength="80"></label>${CAP.api && CAP.me ? `<label>${ar ? 'الحساب' : 'Account'}<input name="email" readonly dir="ltr" value="${esc(CAP.me.username + (CAP.email ? ' · ' + CAP.email : ''))}"></label>` : `<label>${ar ? 'البريد الإلكتروني' : 'E-mail'}<input name="email" type="email" required maxlength="120"></label>`}</div>
     <div class="g2"><label>${ar ? 'نوع الطلب' : 'Type'}<select name="type">${TICKET_TYPES[S.lang].map(x => `<option>${x}</option>`).join('')}</select></label><label>${ar ? 'القسم المتعلق' : 'Section'}<select name="section">${sections.map(x => `<option>${x}</option>`).join('')}</select></label></div>
     <label>${ar ? 'العنوان' : 'Title'}<input name="title" required maxlength="120"></label><label>${ar ? 'وصف المشكلة' : 'Description'}<textarea name="desc" required maxlength="3000" rows="4"></textarea></label>
     <input name="website" tabindex="-1" autocomplete="off" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)" aria-hidden="true">
     <button type="submit" class="on">${ic('mail')}${ar ? 'إرسال التذكرة' : 'Submit ticket'}</button></form><div id="tkOut"></div>
     <p class="hint">${live ? (ar ? `تُحفظ التذكرة في قاعدة بيانات البرنامج ويراها المشرف في «لوحة المشرف» ويغيّر حالتها ويرد عليها، وتصلك الحالة هنا${CAP.mail ? ' وعلى بريدك' : ''}. لا يرى أي متدرب تذاكر غيره.` : `Tickets are stored in the program database; supervisors see them in the Supervisor panel, update status and reply. You see the status here${CAP.mail ? ' and by e-mail' : ''}. Trainees never see each other\'s tickets.`) : (ar ? 'قاعدة البيانات غير متاحة في هذا العرض (تحتاج تسجيل دخول وصلاحية Contributor): سيُفتح تطبيق البريد بالرسالة.' : 'Database unavailable in this view (needs sign-in and Contributor access): your mail app will open instead.')}<br>${ar ? 'البريد المعتمد' : 'Official address'}: <b>${IDENT.email}</b></p>
-    ${mine ? `<h4>${ar ? 'تذاكري' : 'My tickets'}</h4>${mine}` : ''}${CAP.admin ? `<button onclick="adminPanel()">${ic('grid')}${ar ? 'لوحة المشرف' : 'Supervisor panel'}</button>` : ''}${CAP.api ? `<p class="hint">${ar ? 'مسجّل الدخول باسم' : 'Signed in as'} <b dir="ltr">${esc(CAP.email)}</b> · <a href="#" onclick="account();return false">${ar ? 'حسابي' : 'My account'}</a></p>` : ''}`);
+    ${mine ? `<h4>${ar ? 'تذاكري' : 'My tickets'}</h4>${mine}` : ''}${CAP.admin ? `<button onclick="adminPanel()">${ic('grid')}${ar ? 'لوحة المشرف' : 'Supervisor panel'}</button>` : ''}${CAP.api ? `<p class="hint">${ar ? 'مسجّل الدخول باسم' : 'Signed in as'} <b dir="ltr">${esc(CAP.me.username)}</b> · <a href="#" onclick="account();return false">${ar ? 'حسابي' : 'My account'}</a></p>` : ''}`);
 }
 let lastTicketAt = 0;
 async function submitTicket(ev) {
@@ -254,15 +255,15 @@ async function adminPanel() {
 }
 async function adminLog() {
   const ar = S.lang === 'ar';
-  try { const r = await api('/api/staff/log'); modal(ar ? 'سجل إجراءات المشرف' : 'Supervisor action log', `<table class="st"><tr><th>${ar ? 'الوقت' : 'Time'}</th><th>${ar ? 'المشرف' : 'By'}</th><th>${ar ? 'التذكرة' : 'Ticket'}</th><th>${ar ? 'التغيير' : 'Change'}</th></tr>${(r.entries || []).map(x => `<tr><td>${new Date(x.t).toLocaleString()}</td><td dir="ltr">${esc(x.email || '—')}</td><td>${esc(x.target)}</td><td>${esc(x.detail)}</td></tr>`).join('')}</table><button onclick="adminPanel()">${ar ? 'رجوع' : 'Back'}</button>`); }
+  try { const r = await api('/api/staff/log'); modal(ar ? 'سجل إجراءات المشرف' : 'Supervisor action log', `<table class="st"><tr><th>${ar ? 'الوقت' : 'Time'}</th><th>${ar ? 'المشرف' : 'By'}</th><th>${ar ? 'التذكرة' : 'Ticket'}</th><th>${ar ? 'التغيير' : 'Change'}</th></tr>${(r.entries || []).map(x => `<tr><td>${new Date(x.t).toLocaleString()}</td><td dir="ltr">${esc(x.actor || '—')}</td><td>${esc(x.target)}</td><td>${esc(x.detail)}</td></tr>`).join('')}</table><button onclick="adminPanel()">${ar ? 'رجوع' : 'Back'}</button>`); }
   catch (e) { toast(e.text || 'error'); }
 }
 function renderAdmin() {
   const ar = S.lang === 'ar', q = ADM.q.toLowerCase();
-  const rows = ADM.docs.flatMap(d => d.items.map((it, i) => ({ ...it, uid: d.uid, i }))).filter(x => (ADM.st === 'all' || x.status === ADM.st) && (!q || (x.no + x.name + x.title + x.email).toLowerCase().includes(q))).sort((a, b) => b.t - a.t);
+  const rows = ADM.docs.flatMap(d => d.items.map((it, i) => ({ ...it, uid: d.uid, i }))).filter(x => (ADM.st === 'all' || x.status === ADM.st) && (!q || (x.no + x.name + x.title + (x.username || '') + (x.email || '')).toLowerCase().includes(q))).sort((a, b) => b.t - a.t);
   modal(ar ? 'لوحة المشرف — التذاكر' : 'Supervisor — tickets', `<div class="row"><input placeholder="${ar ? 'بحث برقم التذكرة أو الاسم' : 'Search number or name'}" value="${esc(ADM.q)}" onchange="ADM.q=this.value;renderAdmin()" style="flex:1"><select onchange="ADM.st=this.value;renderAdmin()"><option value="all">${ar ? 'كل الحالات' : 'All'}</option>${Object.entries(TK_STATUS).map(([k, v]) => `<option value="${k}" ${ADM.st === k ? 'selected' : ''}>${L(v)}</option>`).join('')}</select><button onclick="adminCSV()">${ic('down')}CSV</button>${CAP.api ? `<button onclick="adminLog()">${ic('clock')}${ar ? 'السجل' : 'Log'}</button>${CAP.owner ? `<a class="btnlink" href="/owner">${ar ? 'لوحة المالكين' : 'Owners\' dashboard'}</a>` : ''}` : ''}</div>
     <p class="hint">${rows.length} ${ar ? 'تذكرة' : 'tickets'}</p>` + rows.map(x => `<div class="tk"><div class="tkh"><b>${esc(x.no)}</b><span class="st-${esc(x.status)}">${esc(L(TK_STATUS[x.status]))}</span></div>
-    <div><b>${esc(x.title)}</b> · ${esc(x.type)} · ${esc(x.section || '')} · ${esc(x.board)}</div><div class="hint">${esc(x.name)} — ${esc(x.email)} — ${new Date(x.t).toLocaleString()}</div><p>${esc(x.desc)}</p>
+    <div><b>${esc(x.title)}</b> · ${esc(x.type)} · ${esc(x.section || '')} · ${esc(x.board)}</div><div class="hint">${esc(x.name)} — <span dir="ltr">${esc([x.username, x.email].filter(Boolean).join(' · '))}</span> — ${new Date(x.t).toLocaleString()}</div><p>${esc(x.desc)}</p>
     ${(x.replies || []).map(r => `<div class="tkr">${esc(r.text)}<small>${new Date(r.t).toLocaleString()}</small></div>`).join('')}
     <div class="row"><select id="st_${x.uid}_${x.i}">${Object.entries(TK_STATUS).map(([k, v]) => `<option value="${k}" ${x.status === k ? 'selected' : ''}>${L(v)}</option>`).join('')}</select><input id="rp_${x.uid}_${x.i}" placeholder="${ar ? 'رد على المتدرب' : 'Reply'}" style="flex:1"><button class="on" onclick="adminSave('${x.uid}',${x.i})">${ic('check')}${ar ? 'حفظ' : 'Save'}</button></div></div>`).join(''));
 }
@@ -279,21 +280,29 @@ async function adminSave(uid, i) {
 }
 function adminCSV() {
   const q = v => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
-  const rows = ADM.docs.flatMap(d => d.items).map(x => [x.no, new Date(x.t).toISOString(), x.name, x.email, x.type, x.section, x.board, x.status, x.title, x.desc].map(q).join(','));
-  saveFile('tickets.csv', '﻿no,date,name,email,type,section,board,status,title,description\n' + rows.join('\n'), 'CSV');
+  const rows = ADM.docs.flatMap(d => d.items).map(x => [x.no, new Date(x.t).toISOString(), x.name, x.username || '', x.email || '', x.type, x.section, x.board, x.status, x.title, x.desc].map(q).join(','));
+  saveFile('tickets.csv', '﻿no,date,name,username,email,type,section,board,status,title,description\n' + rows.join('\n'), 'CSV');
 }
 
 // ---------- account (own website): who is signed in, password, sign-out, owners' dashboard ----------
 const ROLE_NAME = { owner: { ar: 'مالك', en: 'Owner' }, admin: { ar: 'مدير', en: 'Admin' }, supervisor: { ar: 'مشرف', en: 'Supervisor' }, trainee: { ar: 'متدرب', en: 'Trainee' } };
 function account() {
   if (!CAP.me) return; const ar = S.lang === 'ar', u = CAP.me;
-  modal(ar ? 'حسابي' : 'My account', `<p><b>${esc(u.name)}</b><br><span dir="ltr">${esc(u.email)}</span> · ${L(ROLE_NAME[u.role])}</p>
+  modal(ar ? 'حسابي' : 'My account', `<p><b>${esc(u.name)}</b><br>${ar ? 'اسم المستخدم' : 'User name'}: <b dir="ltr">${esc(u.username)}</b> · ${L(ROLE_NAME[u.role])}</p>
+    <h4>${ar ? 'البريد الإلكتروني (اختياري)' : 'E-mail (optional)'}</h4><p class="hint">${u.email ? `${ar ? 'المؤكَّد' : 'Confirmed'}: <b dir="ltr">${esc(u.email)}</b>. ` : ''}${u.email_pending ? `${ar ? 'بانتظار التأكيد' : 'Waiting for confirmation'}: <span dir="ltr">${esc(u.email_pending)}</span>. ` : ''}${ar ? 'البريد المؤكَّد يتيح لك الدخول به واستعادة كلمة المرور بنفسك.' : 'A confirmed e-mail lets you sign in with it and recover your password yourself.'}</p>
+    <form onsubmit="return emailAdd(event)" class="row"><input name="email" type="email" required maxlength="120" dir="ltr" placeholder="name@example.com" style="flex:1"><button type="submit">${u.email ? (ar ? 'تغيير البريد' : 'Change e-mail') : (ar ? 'إضافة البريد' : 'Add e-mail')}</button></form>
     <div class="row">${CAP.owner ? `<a class="btnlink" href="/owner">${ic('grid')}${ar ? 'لوحة المالكين' : 'Owners\' dashboard'}</a>` : ''}${CAP.owner ? `<button onclick="contentAnnounce()">📢 ${ar ? 'إعلان داخلي' : 'Announcement'}</button><button onclick="tutorials('custom')">${ar ? 'شروحات المالكين' : 'Owners\' tutorials'}</button>` : ''}${CAP.admin ? `<button onclick="adminPanel()">${ic('mail')}${ar ? 'لوحة التذاكر' : 'Tickets panel'}</button>` : ''}</div>
     <h4>${ar ? 'تغيير كلمة المرور' : 'Change password'}</h4><form onsubmit="return pwChange(event)"><label>${ar ? 'الحالية' : 'Current'}<input name="current" type="password" required autocomplete="current-password" dir="ltr"></label>
     <label>${ar ? 'الجديدة (10 أحرف على الأقل، حروف وأرقام)' : 'New (10+ characters, letters and digits)'}<input name="password" type="password" required autocomplete="new-password" dir="ltr"></label>
     <label>${ar ? 'تأكيد الجديدة' : 'Confirm new'}<input name="confirm" type="password" required autocomplete="new-password" dir="ltr"></label><button class="on" type="submit">${ic('check')}${ar ? 'حفظ' : 'Save'}</button></form>
     <div class="row" style="margin-top:12px"><button onclick="signOut(false)">${ar ? 'تسجيل الخروج' : 'Sign out'}</button><button style="background:#5a1d20;border-color:#8b2c30" onclick="signOut(true)">${ar ? 'الخروج من جميع الأجهزة' : 'Sign out of all devices'}</button></div>
     <p class="hint">${ar ? `تنتهي الجلسة تلقائيًا بعد خمول؛ عملك محفوظ.` : 'The session ends automatically after inactivity; your work is saved.'}</p>`);
+}
+async function emailAdd(ev) {
+  ev.preventDefault(); const ar = S.lang === 'ar', email = new FormData(ev.target).get('email');
+  try { await api('/api/auth/email', { method: 'POST', body: JSON.stringify({ email }) }); CAP.me.email_pending = email; closeModal(); toast(ar ? `✓ أُرسل رابط تأكيد إلى ${email}؛ افتحه خلال 24 ساعة` : `✓ A confirmation link was sent to ${email}; open it within 24 hours`); }
+  catch (e) { toast((e.text || 'error').split(' — ')[ar ? 0 : 1] || e.text); }
+  return false;
 }
 async function pwChange(ev) {
   ev.preventDefault(); const o = Object.fromEntries(new FormData(ev.target).entries()), ar = S.lang === 'ar';

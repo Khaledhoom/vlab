@@ -23,8 +23,8 @@ engine.js (محرك MNA + نيوتن + تكامل شبه منحرف + noncon) ·
 
 ## الموقع الخاص (خارج Claude)
 - المستودع: https://github.com/Khaledhoom/vlab (المستخدم يجعله Private). الأتمتة تعمل وناجحة على GitHub: اختبار المحرك + ngspice + الخادم 9/9 + متصفح 10/10، ثم نشر.
-- الاستضافة: Worker واحد على Cloudflare خلف Cloudflare Access (رمز لمرة واحدة للبريد، سياسة Emails ending in @tvtc.edu.sa). الخادم يتحقق من رمز Access (RS256 + iss + aud + exp) ويقبل فقط ^\d+@tvtc\.edu\.sa$. المشرفون ADMIN_EMAILS = 446223482@tvtc.edu.sa, 446248065@tvtc.edu.sa (بلا كلمة مرور). لم يُنشر بعد: ينتظر حساب Cloudflare + KV id + ACCESS_TEAM + ACCESS_AUD في worker/wrangler.toml + أسرار CLOUDFLARE_API_TOKEN/ACCOUNT_ID في GitHub (README_AR.md).
-- المصدر مفتوح: GNU AGPL-3.0 (LICENSE نص رسمي من SPDX) + NOTICE.md؛ حقوق المؤلف Khalid (Khaledhoom)؛ المستودع عام بقرار المستخدم.
+- الاستضافة: Worker واحد على Cloudflare (Workers Paid) + D1 + Resend للبريد؛ الحسابات وكلمات المرور داخل التطبيق (لا Cloudflare Access ولا KV). لم يُنشر بعد: ينتظر نطاق المالكين وحساب Cloudflare وأسرار GitHub (README_AR.md).
+- الترخيص: ملكية خاصة (LICENSE) باسم RAKAN 2026؛ اسم المطور لا يظهر (يُعرض «الادمن»).
 - سجل الجودة: tools/run_tests.py (9 مجموعات، 164 فحصًا) → docs/TEST_REPORT.md؛ CHANGELOG.md يسجل كل خطأ (كيف اكتُشف وكيف أُصلح)؛ docs/KNOWN_ISSUES.md؛ الأتمتة تكتب التقرير في Summary وتفتح Issue تلقائيًا عند الفشل؛ رابط «GitHub Issues» داخل الدعم يرفق رقم الإصدار وآخر خطأ.
 - جلسة Claude لا تستطيع: إنشاء مستودع، تفعيل Pages، تغيير الظهور — تستطيع الرفع (تطبيق Claude مثبّت على vlab).
 
@@ -94,3 +94,11 @@ engine.js (محرك MNA + نيوتن + تكامل شبه منحرف + noncon) ·
 - max_active_users (افتراضي 60) في settings: activeUsers() = مستخدمون (متدرب/مشرف) بجلسة نشاطها خلال 5 دقائق؛ فحص قبل الجلسة وبعدها (done() في auth.js) فلا يتجاوز الحد مع الزحام. المالكون والمديرون مستثنون. لوحة المالكين تعرض المتصلين/الحد وتنبّه عند 90%.
 - e2e/load60.mjs ضمن tools/run_tests.py: 60 دخولًا متزامنًا (~50ms معالجة لكل دخول بتشفير الإنتاج)، 310 طلب عمل (p50 ~25ms)، زحام 70 → يدخل 60 بالضبط.
 - لم يُحدَّث رابط Claude المنشور (رفضه المستخدم).
+
+## 2026-12-05 (مساءً) — اسم المستخدم بدل البريد
+- طلب المستخدم: «اسم المستخدم ليس ايميل وكلمة مرور يولدها الادمن ويضيف الايميل لاحقا».
+- users: username (فريد، NOCASE)، email اختياري + email_pending، must_change، terms_at. المالكان rakan وali في 0001_accounts.sql. لا تسجيل ذاتي.
+- core.js: USER_RE، genPassword() (Kp7m-Rx3q-9Tzd). auth.js: دخول باسم المستخدم أو بريد مؤكَّد؛ /api/auth/password هو أيضًا التغيير الإجباري (الشروط)؛ /api/auth/email + verifyLink؛ forgot فقط لبريد مؤكَّد.
+- owner.js: users/add يعيد {username,password} مرة واحدة؛ users/password (كلمة مؤقتة)؛ index.js: بوابة must_change (403) وتحويل إلى /login?change=1؛ ADMIN_SEED بصيغة [{username,name?,password}].
+- الواجهة: login.html (أوضاع login/forgot/reset/change/mfa)، owner.html (عمود اسم المستخدم والبريد، زر كلمة مؤقتة، عرض الكلمة المولّدة مرة)، services.js (حسابي: اسم المستخدم وإضافة البريد؛ التذاكر تعرض الحساب).
+- الاختبارات: worker.test.js 24، smoke.py (رحلة: المالك ينشئ حسابًا → دخول أول وتغيير إجباري → تذكرة/مشروع → إضافة بريد وتأكيده → إيقاف/تفعيل → كلمة مؤقتة → محتوى → استعادة بالبريد)، load60.mjs بأسماء المستخدمين.

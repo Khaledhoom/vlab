@@ -20,10 +20,10 @@ export async function appRoutes(req, env, ctx, p, b) {
     if (!t.title || !t.descr) fail(400, 'العنوان والوصف مطلوبان — Title and description are required', 'invalid');
     if (await limited(env, `tk:${u.id}`, 5, 3600e3)) fail(429, 'تذاكر كثيرة، حاول لاحقًا — Too many tickets', 'rate_limited');
     const d = new Date(), no = `VL-${d.toISOString().slice(0, 10).replace(/-/g, '')}-${rand(3).toUpperCase()}`;
-    await env.DB.prepare('INSERT INTO tickets (no, user_id, name, email, type, section, title, descr, board, t) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-      .bind(no, u.id, t.name, u.email, t.type, t.section, t.title, t.descr, t.board, d.getTime()).run();
-    const { results } = await env.DB.prepare('SELECT email FROM users WHERE role IN (\'owner\', \'admin\', \'supervisor\') AND status=\'active\'').all();
-    const mailed = await sendMail(env, results.map(r => r.email), `[${no}] ${t.type}: ${t.title}`, `Ticket: ${no}\nName: ${t.name}\nE-mail: ${u.email}\nType: ${t.type}\nSection: ${t.section}\nBoard: ${t.board}\n\n${t.descr}`);
+    await env.DB.prepare('INSERT INTO tickets (no, user_id, name, username, email, type, section, title, descr, board, t) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .bind(no, u.id, t.name, u.username, u.email || null, t.type, t.section, t.title, t.descr, t.board, d.getTime()).run();
+    const { results } = await env.DB.prepare('SELECT email FROM users WHERE role IN (\'owner\', \'admin\', \'supervisor\') AND status=\'active\' AND email IS NOT NULL AND verified_at IS NOT NULL').all();
+    const mailed = await sendMail(env, results.map(r => r.email), `[${no}] ${t.type}: ${t.title}`, `Ticket: ${no}\nName: ${t.name}\nUser: ${u.username}${u.email ? ' <' + u.email + '>' : ''}\nType: ${t.type}\nSection: ${t.section}\nBoard: ${t.board}\n\n${t.descr}`);
     await audit(env, ctx, 'ticket_create', no, 'ok');
     return [201, { no, mailed }];
   }
@@ -35,7 +35,7 @@ export async function appRoutes(req, env, ctx, p, b) {
     if (!staff(u)) { await audit(env, ctx, 'forbidden', p, 'denied'); fail(403, 'للمشرفين والمالكين فقط — Staff only', 'forbidden'); }
     if (m === 'GET' && p === '/api/staff/tickets') {
       const { results } = await env.DB.prepare('SELECT * FROM tickets ORDER BY t DESC LIMIT 1000').all();
-      return [200, { items: results.map(t => ({ ...pub(t), name: t.name, email: t.email, desc: t.descr })) }];
+      return [200, { items: results.map(t => ({ ...pub(t), name: t.name, username: t.username, email: t.email, desc: t.descr })) }];
     }
     if (m === 'POST' && p === '/api/staff/tickets/update') {
       const t = await env.DB.prepare('SELECT * FROM tickets WHERE no=?').bind(clean(b.no, 40)).first();
@@ -45,11 +45,11 @@ export async function appRoutes(req, env, ctx, p, b) {
       if (reply) replies.push({ text: reply, t: now(), by: u.name });
       await env.DB.prepare('UPDATE tickets SET status=?, replies=? WHERE no=?').bind(b.status, JSON.stringify(replies), t.no).run();
       await audit(env, ctx, 'ticket_update', t.no, 'ok', `${t.status} → ${b.status}${reply ? ' + reply' : ''}`);
-      if (reply || t.status !== b.status) await sendMail(env, [t.email], `[${t.no}] ${t.title}`, `Status: ${b.status}\n\n${reply}\n\nCopyright © RAKAN 2026 — All Rights Reserved.`);
+      if (t.email && (reply || t.status !== b.status)) await sendMail(env, [t.email], `[${t.no}] ${t.title}`, `Status: ${b.status}\n\n${reply}\n\nCopyright © RAKAN 2026 — All Rights Reserved.`);
       return [200, { ok: true }];
     }
     if (m === 'GET' && p === '/api/staff/log') {
-      const { results } = await env.DB.prepare('SELECT t, email, target, detail FROM audit WHERE action=\'ticket_update\' ORDER BY id DESC LIMIT 300').all();
+      const { results } = await env.DB.prepare('SELECT t, actor, target, detail FROM audit WHERE action=\'ticket_update\' ORDER BY id DESC LIMIT 300').all();
       return [200, { entries: results }];
     }
   }

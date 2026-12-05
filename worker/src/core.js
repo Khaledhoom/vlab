@@ -15,6 +15,13 @@ export const clean = (v, max) => String(v == null ? '' : v).replace(/[\u0000-\u0
 export const list = s => String(s || '').split(',').map(x => x.trim().toLowerCase()).filter(Boolean);
 export const normEmail = e => clean(e, 120).toLowerCase();
 export const EMAIL_RE = /^[a-z0-9._%+-]{1,64}@[a-z0-9.-]{1,190}\.[a-z]{2,24}$/;
+export const USER_RE = /^[a-z0-9][a-z0-9._-]{2,31}$/;          // user names: 3–32 of a–z 0–9 . _ -, not an e-mail
+export const normUser = u => clean(u, 40).toLowerCase();
+const PW_ABC = 'ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';          // no 0/O, 1/l/I look-alikes
+export function genPassword() {                                                    // 3 × 4 characters, ~70 bits, always letters + digits
+  for (;;) { const b = crypto.getRandomValues(new Uint8Array(12)), s = [...b].map(x => PW_ABC[x % PW_ABC.length]).join('');
+    if (/\d/.test(s) && /[A-Za-z]/.test(s)) return `${s.slice(0, 4)}-${s.slice(4, 8)}-${s.slice(8)}`; }
+}
 export class HttpError { constructor(s, e, code) { this.s = s; this.e = e; this.code = code; } }
 export const fail = (s, e, code) => { throw new HttpError(s, e, code); };
 
@@ -38,12 +45,12 @@ export async function checkPw(env, stored, pw) {
   return same(await derive(pw, unhex(m[3]), +m[1], +m[2]), m[4]);
 }
 const COMMON = ['password', 'password1', '1234567890', '12345678910', 'qwertyuiop', 'abc1234567', 'tvtc123456', 'p@ssw0rd123', '0123456789a'];
-export function pwProblem(pw, email) {                         // → Arabic/English reason, or '' when acceptable
+export function pwProblem(pw, username) {                      // → Arabic/English reason, or '' when acceptable
   if (typeof pw !== 'string' || pw.length < 10) return 'كلمة المرور 10 أحرف على الأقل — at least 10 characters';
   if (pw.length > 128) return 'كلمة المرور طويلة جدًا — too long';
   if (!/[A-Za-z؀-ۿ]/.test(pw) || !/\d/.test(pw)) return 'يجب أن تحتوي حروفًا وأرقامًا — letters and digits required';
-  const local = String(email || '').split('@')[0];
-  if (local && pw.toLowerCase().includes(local.toLowerCase())) return 'لا تستخدم بريدك أو رقمك في كلمة المرور — do not use your e-mail or ID';
+  const local = String(username || '').split('@')[0];
+  if (local && pw.toLowerCase().includes(local.toLowerCase())) return 'لا تستخدم اسم المستخدم في كلمة المرور — do not use your user name';
   if (COMMON.includes(pw.toLowerCase())) return 'كلمة المرور شائعة جدًا — too common';
   return '';
 }
@@ -103,12 +110,12 @@ export async function session(env, req, st) {                   // → { user, s
   const m = new RegExp(`(?:^|;\\s*)${cookieName(env).replace(/[$]/g, '\\$&')}=([0-9a-f]{64})`).exec(req.headers.get('cookie') || '');
   if (!m) return null;
   const sid = await sha256(m[1]), t = now();
-  const r = await env.DB.prepare(`SELECT s.id sid, s.last_seen, s.expires_at, u.id, u.email, u.name, u.role, u.status, u.totp_on
+  const r = await env.DB.prepare(`SELECT s.id sid, s.last_seen, s.expires_at, u.id, u.username, u.email, u.email_pending, u.name, u.role, u.status, u.totp_on, u.must_change, u.terms_at
     FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.id=? AND s.revoked=0`).bind(sid).first();
   if (!r || r.expires_at < t || r.status !== 'active') return null;
   if (t - r.last_seen > (+st.idle_minutes || 60) * 60000) { await env.DB.prepare('UPDATE sessions SET revoked=1 WHERE id=?').bind(sid).run(); return null; }
   if (t - r.last_seen > 60000) await env.DB.prepare('UPDATE sessions SET last_seen=? WHERE id=?').bind(t, sid).run();
-  return { sid, user: { id: r.id, email: r.email, name: r.name, role: r.role, totp_on: r.totp_on } };
+  return { sid, user: { id: r.id, username: r.username, email: r.email, email_pending: r.email_pending, name: r.name, role: r.role, totp_on: r.totp_on, must_change: r.must_change, terms_at: r.terms_at } };
 }
 export const revokeUser = (env, uid, exceptSid = '') => env.DB.prepare('UPDATE sessions SET revoked=1 WHERE user_id=? AND id<>? AND revoked=0').bind(uid, exceptSid).run();
 export const isManager = u => !!u && (u.role === 'owner' || u.role === 'admin');
@@ -135,14 +142,14 @@ export async function useToken(env, tok, kind) {                // → user id, 
 }
 
 // ---------- audit log: append-only, each row chained to the previous by SHA-256 ----------
-const auditBody = r => JSON.stringify([r.t, r.user_id, r.email, r.action, r.target, r.result, r.detail, r.ip, r.session]);
+const auditBody = r => JSON.stringify([r.t, r.user_id, r.actor, r.action, r.target, r.result, r.detail, r.ip, r.session]);
 export async function audit(env, ctx, action, target, result, detail = '') {
   const last = await env.DB.prepare('SELECT hash FROM audit ORDER BY id DESC LIMIT 1').first();
-  const row = { t: now(), user_id: ctx.user ? ctx.user.id : null, email: ctx.user ? ctx.user.email : (ctx.email || null), action, target: target == null ? null : String(target).slice(0, 200),
+  const row = { t: now(), user_id: ctx.user ? ctx.user.id : null, actor: ctx.user ? ctx.user.username : (ctx.actor || null), action, target: target == null ? null : String(target).slice(0, 200),
     result, detail: clean(detail, 500) || null, ip: ctx.ip || null, session: ctx.sid ? ctx.sid.slice(0, 12) : null };
   const prev = last ? last.hash : 'genesis', hash = await sha256(prev + auditBody(row));
-  await env.DB.prepare('INSERT INTO audit (t, user_id, email, action, target, result, detail, ip, session, prev, hash) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-    .bind(row.t, row.user_id, row.email, action, row.target, result, row.detail, row.ip, row.session, prev, hash).run();
+  await env.DB.prepare('INSERT INTO audit (t, user_id, actor, action, target, result, detail, ip, session, prev, hash) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .bind(row.t, row.user_id, row.actor, action, row.target, result, row.detail, row.ip, row.session, prev, hash).run();
 }
 export async function auditIntegrity(env) {                      // every row matches its hash and links to an earlier row
   const { results } = await env.DB.prepare('SELECT * FROM audit ORDER BY id').all();

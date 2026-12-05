@@ -6,9 +6,9 @@
 //   ASSETS — built pages (index.html lab, login.html, owner.html, terms.html)   DB — D1 database (migrations/)
 //   SITE_URL — https://<your domain> (links in e-mails)   MAIL_FROM, RESEND_API_KEY (secret) — e-mail
 //   ANTHROPIC_API_KEY (secret, optional), AI_MODEL — AI Engineering Assistant   PW_STAGES/PW_ITER — password hashing work
-//   ADMIN_SEED (secret, optional) — JSON list of {email, name, password}: creates missing ones as admins, sets a first
-//     password for existing owners; once per secret value. Delete the secret after the first sign-in.
-import { now, ip, clean, settings, session, audit, HttpError, isManager, sha256, hashPw, pwProblem, normEmail, EMAIL_RE } from './core.js';
+//   ADMIN_SEED (secret, optional) — JSON list of {username, name, email?, password}: sets a first password for the owners
+//     (rakan, ali) and creates missing accounts as admins; once per secret value. Delete it after the first sign-in.
+import { now, ip, clean, settings, session, audit, HttpError, isManager, sha256, hashPw, pwProblem, normUser, normEmail, USER_RE, EMAIL_RE } from './core.js';
 import { authRoutes, verifyLink } from './auth.js';
 import { appRoutes } from './app_api.js';
 import { ownerRoutes } from './owner.js';
@@ -35,22 +35,24 @@ async function body(req) {
   try { const b = JSON.parse(t || '{}'); return b && typeof b === 'object' ? b : {}; } catch { throw new HttpError(400, 'JSON غير صالح — Invalid JSON'); }
 }
 
-// ADMIN_SEED: applied once per secret value (its fingerprint is kept in settings). A listed address that does not exist
-// becomes an active admin (never an owner); a password is set only where the account has none yet.
+// ADMIN_SEED: applied once per secret value (its fingerprint is kept in settings). A listed user name that does not exist
+// becomes an active admin (never an owner); a password is set only where the account has none yet. These passwords are
+// chosen by the owners themselves, so no change is forced at the first sign-in.
 async function applySeed(env, st) {
   if (!env.ADMIN_SEED) return;
   const h = await sha256(env.ADMIN_SEED); if (h === st.seed_hash) return;
   let list = []; try { list = JSON.parse(env.ADMIN_SEED); } catch { list = []; }
   const done = [];
   for (const a of Array.isArray(list) ? list.slice(0, 20) : []) {
-    const email = normEmail(a && a.email), name = clean(a && a.name, 80) || email;
-    if (!EMAIL_RE.test(email) || pwProblem(a.password, email)) { done.push(`${email || '?'}: skipped (invalid e-mail or weak password)`); continue; }
-    const u = await env.DB.prepare('SELECT id, role, pw_hash FROM users WHERE email=?').bind(email).first();
+    const username = normUser(a && a.username), name = clean(a && a.name, 80) || username, email = a && a.email ? normEmail(a.email) : '';
+    if (!USER_RE.test(username) || pwProblem(a.password, username) || (email && !EMAIL_RE.test(email))) { done.push(`${username || '?'}: skipped (invalid user name, e-mail or weak password)`); continue; }
+    const u = await env.DB.prepare('SELECT id, role, pw_hash FROM users WHERE username=?').bind(username).first();
     if (!u) {
-      await env.DB.prepare('INSERT INTO users (email, name, role, status, pw_hash, created_at, verified_at, pw_changed) VALUES (?, ?, \'admin\', \'active\', ?, ?, ?, ?)')
-        .bind(email, name, await hashPw(env, a.password), now(), now(), now()).run(); done.push(`${email}: created as admin`);
-    } else if (!u.pw_hash) { await env.DB.prepare('UPDATE users SET pw_hash=?, pw_changed=? WHERE id=?').bind(await hashPw(env, a.password), now(), u.id).run(); done.push(`${email}: password set`); }
-    else done.push(`${email}: unchanged (already has a password)`);
+      if (email && await env.DB.prepare('SELECT id FROM users WHERE email=?').bind(email).first()) { done.push(`${username}: skipped (e-mail in use)`); continue; }
+      await env.DB.prepare('INSERT INTO users (username, name, email, verified_at, role, status, pw_hash, must_change, created_at, created_by, pw_changed) VALUES (?, ?, ?, ?, \'admin\', \'active\', ?, 0, ?, \'ADMIN_SEED\', ?)')
+        .bind(username, name, email || null, email ? now() : null, await hashPw(env, a.password), now(), now()).run(); done.push(`${username}: created as admin`);
+    } else if (!u.pw_hash) { await env.DB.prepare('UPDATE users SET pw_hash=?, pw_changed=?, must_change=0 WHERE id=?').bind(await hashPw(env, a.password), now(), u.id).run(); done.push(`${username}: password set`); }
+    else done.push(`${username}: unchanged (already has a password)`);
   }
   await env.DB.prepare('UPDATE settings SET value=? WHERE key=\'seed_hash\'').bind(h).run(); st.seed_hash = h;
   await audit(env, { ip: 'server' }, 'seed_accounts', `${done.length} entries`, 'ok', done.join('; '));
@@ -63,9 +65,10 @@ async function api(req, env, ctx, url) {
     if (req.headers.get('x-vlab') !== '1' || (o && o !== url.origin)) { await audit(env, ctx, 'csrf_block', p, 'denied'); return json(403, { error: 'طلب مرفوض — Request refused', code: 'csrf' }); }
   }
   const b = await body(req);
-  if (req.method === 'GET' && p === '/api/public/config') return json(200, { registration_open: ctx.st.registration_open === '1', maintenance: ctx.st.maintenance === '1', signed_in: !!ctx.user });
+  if (req.method === 'GET' && p === '/api/public/config') return json(200, { maintenance: ctx.st.maintenance === '1', signed_in: !!ctx.user, must_change: !!(ctx.user && ctx.user.must_change), need_terms: !!(ctx.user && !ctx.user.terms_at) });
   if (p.startsWith('/api/auth/')) { const r = await authRoutes(req, env, ctx, p, b); if (r) return json(...r); return json(404, { error: 'not found' }); }
   if (!ctx.user) return json(401, { error: 'انتهت الجلسة، سجّل الدخول — Session ended, sign in', code: 'auth' });
+  if (ctx.user.must_change && p !== '/api/me') return json(403, { error: 'غيّر كلمة المرور المؤقتة أولًا — Change the temporary password first', code: 'must_change' });
   if (ctx.st.maintenance === '1' && !isManager(ctx.user)) return json(503, { error: ctx.st.maintenance_msg, code: 'maintenance' });
   const r = p.startsWith('/api/owner/') ? await ownerRoutes(req, env, ctx, p, b, url) : await appRoutes(req, env, ctx, p, b);
   return r ? json(...r) : json(404, { error: 'not found' });
@@ -79,16 +82,18 @@ export default {
       const ctx = { st, ip: ip(req), ua: clean(req.headers.get('user-agent'), 200), user: s && s.user, sid: s && s.sid };
       if (p.startsWith('/api/')) return await api(req, env, ctx, url);
       if (req.method !== 'GET' && req.method !== 'HEAD') return notFound();
-      if (p === '/login' || p === '/login.html') return ctx.user && !url.searchParams.has('reset') ? redirect('/') : asset(env, req, '/login.html');
+      if (p === '/login' || p === '/login.html') return ctx.user && !ctx.user.must_change && !url.searchParams.has('reset') ? redirect(url.searchParams.get('m') === 'verified' ? '/?m=verified' : '/') : asset(env, req, '/login.html');
       if (p === '/terms' || p === '/terms.html') return asset(env, req, '/terms.html');
       if (p === '/verify') return redirect(await verifyLink(env, req, ctx, url.searchParams.get('token')));
       if (p === '/' || p === '/index.html') {
         if (!ctx.user) return redirect('/login');
+        if (ctx.user.must_change) return redirect('/login?change=1');
         if (st.maintenance === '1' && !isManager(ctx.user)) return page(503, 'صيانة', `<h2>صيانة</h2><p>${clean(st.maintenance_msg, 300).replace(/[<>&]/g, '')}</p><p><a style="color:#7fb2ff" href="/login">صفحة الدخول</a></p>`);
         return asset(env, req, '/index.html');
       }
       if (p === '/owner' || p === '/owner.html') {
         if (!ctx.user) return redirect('/login');
+        if (ctx.user.must_change) return redirect('/login?change=1');
         if (!isManager(ctx.user)) { await audit(env, ctx, 'forbidden', p, 'denied'); return notFound(); }
         return asset(env, req, '/owner.html');
       }
@@ -106,8 +111,5 @@ export default {
     await env.DB.prepare('DELETE FROM rl WHERE reset_at<?').bind(t).run();
     await env.DB.prepare('DELETE FROM login_log WHERE t<?').bind(t - 180 * 864e5).run();
     await env.DB.prepare('DELETE FROM errors WHERE t<?').bind(t - 180 * 864e5).run();
-    const stale = 'SELECT id FROM users WHERE status=\'pending\' AND created_at<? AND id NOT IN (SELECT user_id FROM tickets)';
-    await env.DB.prepare(`DELETE FROM tokens WHERE user_id IN (${stale})`).bind(t - 14 * 864e5).run();
-    await env.DB.prepare(`DELETE FROM users WHERE id IN (${stale})`).bind(t - 14 * 864e5).run();
   }
 };

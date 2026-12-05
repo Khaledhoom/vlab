@@ -3,6 +3,24 @@
 Every defect found by tests or review is recorded here with how it was found and how it was fixed.
 New bugs are tracked in GitHub Issues; once fixed they are summarised here.
 
+## 2026-12-05 (7) — user names; admin-generated passwords; e-mail optional
+
+### Changed
+- Sign-in is by user name (3–32 characters: a–z, 0–9, `. _ -`); a confirmed e-mail also works. Owners are `rakan` and `ali`.
+- Self sign-up removed: owners and admins create accounts; the server generates a temporary password (12 characters,
+  no look-alike letters) shown once. First sign-in forces an own password and acceptance of the terms; until then
+  every API route except the change itself answers 403 and the lab redirects to `/login?change=1`.
+- "Temporary password" button in the dashboard: new password, all sessions ended, change forced.
+- E-mail is optional: added by the user from "My account" (confirmation link, 24 h) or by the admins (counted as
+  confirmed). Recovery by link only for a confirmed e-mail; the reply never reveals whether an account exists.
+- ADMIN_SEED entries use `username`. Settings tab reduced to idle time, connection limit and maintenance (the e-mail
+  domain policy and the open/closed sign-up switch no longer apply).
+- Audit, sign-in log, tickets, exports and backup record the user name.
+
+### Found and fixed while testing
+- A signed-in trainee who opened the e-mail confirmation link landed in the lab with no message: the lab now shows
+  "your e-mail is confirmed" (found by e2e/smoke.py).
+
 ## 2026-12-05 (6) — full review; admin accounts; 60 simultaneous users
 
 ### Review
