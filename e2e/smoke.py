@@ -41,6 +41,13 @@ async def main():
         check('KCL: resistor current = LED current', abs(r['led'] - r['r']) < 1e-6)
         check('Fluke 117 shows the LED voltage', r['meter'].strip().startswith('1.8') or r['meter'].strip().startswith('1.9'), r['meter'])
         await pg.evaluate("setRun(false)")
+        c = await pg.evaluate("""(()=>{const other=JSON.stringify(loadProject('B1',S.names.B1||'Project 1'));resetBoard();const shown=document.querySelector('#modal').innerText;closeModal();doReset();
+          const P=S.P,after={comps:P.comps.length,wires:P.wires.length,ps:P.bench.ps[0].on,probe:P.inst.M1.red,other:JSON.stringify(loadProject('B1',S.names.B1||'Project 1'))===other};
+          undo();return {...after,shown,back:S.P.comps.length}})()""")
+        check('clear board: confirmation lists what will be removed', 'Board 4' in c['shown'] and '2' in c['shown'], c['shown'][:60])
+        check('clear board removes parts, wires, probes and switches the bench off', c['comps'] == 0 and c['wires'] == 0 and not c['ps'] and c['probe'] is None, str(c))
+        check('clear board leaves the other boards untouched', c['other'])
+        check('clear board can be undone in one step', c['back'] == 2)
         if WITH_API:
             await pg.wait_for_timeout(500)
             check('website mode detected the backend and the account', await pg.evaluate("CAP.api && CAP.email==='441000001@tvtc.edu.sa' && !CAP.admin"))

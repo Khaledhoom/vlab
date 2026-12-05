@@ -9,20 +9,20 @@ const IDENT = {
 };
 const TX = {
   ar: { lib: 'المكتبة', parts: 'العناصر', wires: 'الأسلاك', power: 'التغذية', exps: 'التجارب', inst: 'أجهزة القياس', run: 'تشغيل', stop: 'إيقاف',
-    newP: 'مشروع جديد', openP: 'فتح', guide: 'دليل الاستخدام', analysis: 'مركز التحليل', exportP: 'تصدير', spice: 'تصدير Netlist SPICE', importP: 'استيراد', reset: 'إعادة ضبط البورد', hist: 'الإصدارات', report: 'تقرير', check: 'فحص الدائرة', about: 'عن المشروع', support: 'الدعم والشكاوى',
+    newP: 'مشروع جديد', openP: 'فتح', guide: 'دليل الاستخدام', analysis: 'مركز التحليل', exportP: 'تصدير', spice: 'تصدير Netlist SPICE', importP: 'استيراد', reset: 'تنظيف البورد', hist: 'الإصدارات', report: 'تقرير', check: 'فحص الدائرة', about: 'عن المشروع', support: 'الدعم والشكاوى',
     focus: 'وضع التركيز', mains: 'مفتاح الشبكة MAINS', on: 'تشغيل', off: 'إطفاء', search: 'بحث عن عنصر…',
     pickPin: 'اضغط على الثقب لطرف', wireA: 'اختر نقطة بداية السلك', wireB: 'اختر نقطة نهاية السلك', probeAt: 'اختر الثقب لمجس', simOff: 'المحاكاة متوقفة', simOn: 'المحاكاة تعمل',
     t: 'زمن المحاكاة', warn: 'تنبيهات', none: 'لا توجد', rotate: 'تدوير', del: 'حذف', props: 'خصائص العنصر', nothing: 'لم يُحدد عنصر. اسحب عنصرًا من المكتبة أو اضغط عليه ثم اضغط على ثقوب البورد.',
-    red: 'المجس الأحمر', black: 'المجس الأسود', detach: 'فصل', confirmReset: 'سيتم مسح جميع العناصر والأسلاك من هذا البورد. متابعة؟',
+    red: 'المجس الأحمر', black: 'المجس الأسود', detach: 'فصل',
     emptyHint: 'البورد فارغ — ابدأ بتركيب دائرتك', tagC: 'مؤكد من الصورة', tagI: 'مستنتج هندسيًا', tagU: 'غير متحقق — يحتاج تأكيدًا', notes: 'تفاصيل تحتاج تأكيدًا ميدانيًا',
     tip: 'الطرف', clip: 'مشبك الأرضي', autoset: 'ضبط تلقائي', save: 'حفظ صورة', csv: 'CSV', closed: 'مغلق', open: 'مفتوح', toggle: 'تبديل',
     projName: 'اسم المشروع:', askAI: 'اسأل المتدرب الآلي', aiTitle: 'المتدرب الآلي', aiShare: 'مشاركة حالة الدائرة', aiTeach: 'وضع تعليمي خطوة بخطوة', aiPh: 'اكتب سؤالك الهندسي…', file: 'ملف', saveNow: 'حفظ الآن', more: 'المزيد', lang: 'English', saved: 'محفوظ تلقائيًا', close: 'إغلاق', print: 'طباعة / حفظ PDF' },
   en: { lib: 'Library', parts: 'Components', wires: 'Wires', power: 'Power', exps: 'Experiments', inst: 'Instruments', run: 'Run', stop: 'Stop',
-    newP: 'New project', openP: 'Open', guide: 'User guide', analysis: 'Analysis centre', exportP: 'Export', spice: 'Export SPICE netlist', importP: 'Import', reset: 'Reset board', hist: 'Versions', report: 'Report', check: 'Check circuit', about: 'About', support: 'Support',
+    newP: 'New project', openP: 'Open', guide: 'User guide', analysis: 'Analysis centre', exportP: 'Export', spice: 'Export SPICE netlist', importP: 'Import', reset: 'Clear board', hist: 'Versions', report: 'Report', check: 'Check circuit', about: 'About', support: 'Support',
     focus: 'Focus mode', mains: 'MAINS switch', on: 'On', off: 'Off', search: 'Search component…',
     pickPin: 'Tap the socket for pin', wireA: 'Pick the wire start point', wireB: 'Pick the wire end point', probeAt: 'Pick the socket for probe', simOff: 'Simulation stopped', simOn: 'Simulation running',
     t: 'Sim time', warn: 'Warnings', none: 'none', rotate: 'Rotate', del: 'Delete', props: 'Properties', nothing: 'Nothing selected. Drag a part from the library, or tap it and then tap board sockets.',
-    red: 'Red probe', black: 'Black probe', detach: 'Detach', confirmReset: 'All parts and wires on this board will be removed. Continue?',
+    red: 'Red probe', black: 'Black probe', detach: 'Detach',
     emptyHint: 'Board is empty — start building your circuit', tagC: 'confirmed from photo', tagI: 'engineering inference', tagU: 'unverified — needs confirmation', notes: 'Details needing a field check',
     tip: 'Tip', clip: 'Ground clip', autoset: 'Autoset', save: 'Save image', csv: 'CSV', closed: 'closed', open: 'open', toggle: 'Toggle',
     projName: 'Project name:', askAI: 'Ask the AI Trainee', aiTitle: 'AI Trainee', aiShare: 'Share circuit state', aiTeach: 'Step-by-step teaching mode', aiPh: 'Type your engineering question…', file: 'File', saveNow: 'Save now', more: 'More', lang: 'العربية', saved: 'auto-saved', close: 'Close', print: 'Print / save PDF' }
@@ -721,8 +721,19 @@ function deleteProject(i) {                 // the open project cannot be delete
   toast(S.lang === 'ar' ? `حُذف المشروع «${n}»` : `Deleted project “${n}”`); openProject();
 }
 function openNamed(n) { saveNow(); S.names[S.board] = n; S.P = loadProject(S.board, n); S.undo = []; S.redo = []; S.sel = null; closeModal(); renderDyn(); renderAll(); sendNet(); }
-function resetBoard() { modal(t('reset'), `<p>${t('confirmReset')}</p><div class="row"><button style="background:#5a1d20;border-color:#8b2c30" onclick="closeModal();doReset()">${ic('trash')}${t('reset')}</button><button onclick="closeModal()">${t('close')}</button></div>`); }
-function doReset() { mutate(P => { P.comps = []; P.wires = []; Object.values(P.inst).forEach(m => { if (m.ch) m.ch.forEach(c => { c.tip = c.clip = null; }); else { m.red = m.black = null; } }); }); renderInst(); }
+function resetBoard() {                  // total clean of the current board only; one undo step restores it
+  const ar = S.lang === 'ar', P = S.P, nm = BOARDS[S.board].short, probes = Object.values(P.inst).filter(m => m.ch ? m.ch.some(c => c.tip || c.clip) : (m.red || m.black)).length;
+  const items = ar ? [`${P.comps.length} عنصر`, `${P.wires.length} سلك`, `${probes} جهاز قياس موصول — تُفصل مجساته وتعود إعداداته للوضع الافتراضي`, 'مصادر التغذية ومفتاح MAINS وأجهزة المنضدة تعود للوضع الافتراضي (مطفأة)']
+    : [`${P.comps.length} parts`, `${P.wires.length} wires`, `${probes} connected instruments — probes detached, settings back to default`, 'Power sources, MAINS switch and bench instruments back to default (off)'];
+  modal(t('reset') + ' — ' + nm, `<p>${ar ? `تنظيف كامل لـ <b>${nm}</b> فقط؛ البوردات الأخرى لا تتأثر:` : `Full clean of <b>${nm}</b> only; other boards are untouched:`}</p><ul>${items.map(x => `<li>${x}</li>`).join('')}</ul>
+    <p class="hint">${ar ? 'يمكن التراجع بزر ↶ أو Ctrl+Z. اسم المشروع ونسخه المحفوظة في «الإصدارات» لا تُحذف.' : 'Undo with ↶ or Ctrl+Z. The project name and its saved versions are kept.'}</p>
+    <div class="row"><button style="background:#5a1d20;border-color:#8b2c30" onclick="closeModal();doReset()">${ic('trash')}${t('reset')}</button><button onclick="closeModal()">${t('close')}</button></div>`);
+}
+function doReset() {
+  if (S.running) setRun(false);
+  mutate(P => { const e = emptyProject(S.board); Object.keys(P).forEach(k => delete P[k]); Object.assign(P, e); });
+  S.sel = null; renderAll(); renderInst(); toast(S.lang === 'ar' ? `✓ تم تنظيف ${BOARDS[S.board].short}` : `✓ ${BOARDS[S.board].short} cleared`);
+}
 function exportProject() { saveFile(`${S.board}_${S.names[S.board].replace(/[^\w\u0600-\u06FF -]/g, '')}.vlab.json`, JSON.stringify(S.P), `${t('exportP')} — ${S.board} / ${S.names[S.board]}`); }
 function importProject(file) { const r = new FileReader(); r.onload = () => importText(r.result); r.readAsText(file); }
 function importText(txt) {

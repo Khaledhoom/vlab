@@ -13,6 +13,11 @@ New bugs are tracked in GitHub Issues; once fixed they are summarised here.
 - AI assistant renamed «المتدرب الآلي / AI Trainee»; TVTC emblem added from the owner's file; owner shown as «الادمن».
 - Public GitHub Pages copy withdrawn (it bypassed the college-only rule).
 
+### Added
+- «تنظيف البورد / Clear board» button in the board corner: full clean of the current board only (parts, wires,
+  probes, instrument settings, power and bench back to default), with a list of what will be removed and one-step undo.
+  Replaces the partial «Reset board» that left power and instrument settings behind.
+
 ### Bugs found and fixed
 | # | Defect | Found by | Fix |
 |---|---|---|---|
