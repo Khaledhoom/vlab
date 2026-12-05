@@ -1,0 +1,36 @@
+// ===== Instrument definitions (from manufacturer manuals; see report for sources) =====
+const METERS = {
+  F117: {
+    title: 'FLUKE 117 TRUE RMS MULTIMETER', body: 'yellow', counts: 6000,
+    jacks: [{ k: 'A', l: 'A', note: '10A FUSED' }, { k: 'COM', l: 'COM' }, { k: 'V', l: 'VΩ→|' }],
+    dial: [
+      { k: 'OFF', l: 'OFF' }, { k: 'LOZ', l: 'AUTO-V LoZ' }, { k: 'VAC', l: 'V~ Hz' }, { k: 'VDC', l: 'V⎓' }, { k: 'MVDC', l: 'mV⎓' },
+      { k: 'OHM', l: 'Ω' }, { k: 'CONT', l: '•)))' }, { k: 'DIODE', l: '→|' }, { k: 'CAP', l: '⊣⊢' }, { k: 'AAC', l: 'A~ Hz' }, { k: 'ADC', l: 'A⎓' }],
+    zin: { VDC: 10e6, MVDC: 10e6, VAC: 5e6, LOZ: 3e3 },
+    ranges: { V: [6, 60, 600], MV: [0.6], A: [6, 10], OHM: [600, 6e3, 60e3, 600e3, 6e6, 40e6], CONT: [600] },
+    contOn: 20, diodeOL: 2.0, fuse: { A: 11 }, hz: true
+  },
+  UT139A: {
+    title: 'UNI-T UT139A  1999 Counts True RMS', body: 'red', counts: 2000,
+    jacks: [{ k: 'A', l: '10A', note: 'FUSED' }, { k: 'mA', l: 'mAµA', note: 'FUSED' }, { k: 'COM', l: 'COM' }, { k: 'V', l: 'VΩ' }],
+    dial: [
+      { k: 'OFF', l: 'OFF' }, { k: 'VAC', l: 'V~' }, { k: 'VDC', l: 'V⎓' }, { k: 'MV', l: 'mV' }, { k: 'OHM', l: 'Ω •))) →|' },
+      { k: 'BAT', l: '9V / 1.5V' }, { k: 'UA', l: 'µA' }, { k: 'MA', l: 'mA' }, { k: 'AA', l: 'A' }, { k: 'NCV', l: 'NCV' }],
+    zin: { VDC: 10e6, MV: 10e6, VAC: 10e6 },
+    ranges: { V: [2, 20, 200, 600], MV: [0.2], UA: [200e-6, 2000e-6], MA: [0.02, 0.2], A: [2, 10], OHM: [200, 2e3, 20e3, 200e3, 2e6, 20e6], CONT: [200] },
+    contOn: 50, diodeOL: 2.0, fuse: { mA: 0.2, A: 10 }, acBand: [45, 400]
+  }
+};
+const OHM_VOC = 2.5, OHM_RS = 10e3, DIODE_RS = 1.9e3; // test source: below the documented 2.7 V open-circuit limit
+
+function fmtCounts(x, ranges, counts, unit) {
+  if (!isFinite(x)) return { t: 'OL', u: unit };
+  const a = Math.abs(x); let fs = null;
+  for (const r of ranges) if (a < r) { fs = r; break; }
+  if (fs === null) return { t: 'OL', u: unit };
+  let mul = 1, pre = '';
+  if (fs >= 1e6) { mul = 1e-6; pre = 'M'; } else if (fs >= 1e3) { mul = 1e-3; pre = 'k'; } else if (fs < 1e-3) { mul = 1e6; pre = 'µ'; } else if (fs < 1) { mul = 1e3; pre = 'm'; }
+  const res = Math.pow(10, Math.floor(Math.log10(fs * mul / counts) + 1e-9));
+  const dec = Math.max(0, -Math.round(Math.log10(res)));
+  return { t: (x * mul).toFixed(dec), u: pre + unit };
+}

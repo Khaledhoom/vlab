@@ -1,0 +1,17 @@
+# Cloudflare Worker for the Virtual Engineering Lab website (free plan).
+# 1) npx wrangler kv namespace create VLAB      → paste the id below
+# 2) npx wrangler secret put ADMIN_PASSWORD / TOKEN_SECRET  (optional: RESEND_API_KEY, ANTHROPIC_API_KEY)
+# 3) set SITE_ORIGIN to the website address, then: npx wrangler deploy
+name = "vlab-api"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+
+[[kv_namespaces]]
+binding = "VLAB"
+id = "REPLACE_WITH_KV_NAMESPACE_ID"
+
+[vars]
+SITE_ORIGIN = "https://YOUR-GITHUB-USER.github.io"
+MAIL_TO = "446248065@tvtc.edu.sa"
+MAIL_FROM = ""
+AI_MODEL = "claude-sonnet-5-5"
