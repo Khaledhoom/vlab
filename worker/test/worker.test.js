@@ -3,15 +3,19 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import worker from '../src/index.js';
 
-const ORIGIN = 'https://lab.example.github.io';
+const KEY = 'k'.repeat(24);
 function kv() {
   const m = new Map();
   return { m, async get(k) { return m.has(k) ? m.get(k) : null; }, async put(k, v) { m.set(k, v); },
     async list({ prefix }) { return { keys: [...m.keys()].filter(k => k.startsWith(prefix)).map(name => ({ name })), list_complete: true }; } };
 }
-const env = (o = {}) => ({ VLAB: kv(), SITE_ORIGIN: ORIGIN, ADMIN_PASSWORD: 'correct horse', TOKEN_SECRET: 'x'.repeat(40), ...o });
-const call = async (e, path, { method = 'GET', body, token, origin = ORIGIN, ip = '1.1.1.1' } = {}) => {
-  const r = await worker.fetch(new Request('https://api.test' + path, { method, body: body && JSON.stringify(body), headers: { origin, 'cf-connecting-ip': ip, 'content-type': 'application/json', ...(token ? { authorization: 'Bearer ' + token } : {}) } }), e);
+const ASSETS = { fetch: async () => new Response('<!doctype html><title>lab</title>', { headers: { 'content-type': 'text/html' } }) };
+const env = (o = {}) => ({ VLAB: kv(), ASSETS, SITE_KEYS: `rakan:${KEY},ali:${'a'.repeat(24)}`, ADMIN_PASSWORD: 'correct horse', TOKEN_SECRET: 'x'.repeat(40), ...o });
+let COOKIE = null;
+async function enter(e, key = KEY) { const r = await worker.fetch(new Request('https://lab.test/?k=' + key), e); return r; }
+const call = async (e, path, { method = 'GET', body, token, ip = '1.1.1.1', cookie } = {}) => {
+  if (COOKIE == null) COOKIE = (await enter(e)).headers.get('set-cookie').split(';')[0];
+  const r = await worker.fetch(new Request('https://lab.test' + path, { method, body: body && JSON.stringify(body), headers: { cookie: cookie ?? COOKIE, 'cf-connecting-ip': ip, 'content-type': 'application/json', ...(token ? { authorization: 'Bearer ' + token } : {}) } }), e);
   return { s: r.status, j: await r.json().catch(() => null), h: r.headers };
 };
 const ticket = { name: 'Trainee', email: 'trainee@example.com', type: 'Problem', section: 'Board', title: 'Meter shows nothing', desc: 'details', board: 'B4' };
@@ -22,10 +26,18 @@ test('health reports which optional services are configured', async () => {
   assert.deepEqual((await call(env(), '/api/health')).j, { ok: true, ai: false, mail: false });
   assert.deepEqual((await call(env({ ANTHROPIC_API_KEY: 'k', RESEND_API_KEY: 'r', MAIL_FROM: 'lab@x.org' }), '/api/health')).j, { ok: true, ai: true, mail: true });
 });
-test('CORS: only the configured site origin is accepted', async () => {
+test('invitation: only a valid key opens the site; the key leaves the address; revoking a name locks it out', async () => {
   const e = env();
-  assert.equal((await call(e, '/api/health', { origin: 'https://evil.example' })).s, 403);
-  const ok = await call(e, '/api/health'); assert.equal(ok.h.get('access-control-allow-origin'), ORIGIN);
+  assert.equal((await worker.fetch(new Request('https://lab.test/'), e)).status, 404);
+  assert.equal((await worker.fetch(new Request('https://lab.test/api/health'), e)).status, 401);
+  assert.equal((await enter(e, 'z'.repeat(24))).status, 404);
+  const r = await enter(e); assert.equal(r.status, 303); assert.equal(r.headers.get('location'), '/');
+  const c = r.headers.get('set-cookie'); assert.match(c, /^vlab_access=rakan\.[0-9a-f]{64}; .*HttpOnly; Secure; SameSite=Lax/);
+  const page = await worker.fetch(new Request('https://lab.test/', { headers: { cookie: c.split(';')[0] } }), e);
+  assert.equal(page.status, 200); assert.equal(page.headers.get('x-frame-options'), 'DENY'); assert.equal(page.headers.get('x-robots-tag'), 'noindex, nofollow');
+  const forged = await worker.fetch(new Request('https://lab.test/', { headers: { cookie: 'vlab_access=rakan.' + '0'.repeat(64) } }), e); assert.equal(forged.status, 404);
+  const revoked = env({ SITE_KEYS: `ali:${'a'.repeat(24)}` });
+  assert.equal((await worker.fetch(new Request('https://lab.test/', { headers: { cookie: c.split(';')[0] } }), revoked)).status, 404);
 });
 test('ticket: create, read back only with its key, secrets never returned', async () => {
   const e = env(), r = await call(e, '/api/tickets', { method: 'POST', body: ticket });
@@ -75,5 +87,5 @@ test('AI: off without a key; with a key the request is checked and proxied', asy
 test('oversized and malformed bodies are refused', async () => {
   const e = env();
   assert.equal((await call(e, '/api/tickets', { method: 'POST', body: { ...ticket, desc: 'x'.repeat(9000) } })).s, 413);
-  const r = await worker.fetch(new Request('https://api.test/api/tickets', { method: 'POST', body: '{bad', headers: { origin: ORIGIN } }), e); assert.equal(r.status, 400);
+  const r = await worker.fetch(new Request('https://lab.test/api/tickets', { method: 'POST', body: '{bad', headers: { cookie: COOKIE } }), e); assert.equal(r.status, 400);
 });

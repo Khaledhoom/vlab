@@ -65,6 +65,8 @@ input[type=range]{accent-color:var(--acc);padding:0;border:0;background:none;min
 .delb{color:#ff6b6b!important;font-weight:700}.lrow{display:flex;gap:6px;align-items:stretch}.lrow .lst{flex:1}
 .delx{cursor:pointer}.delx:hover circle{fill:#ff4d50}
 details.more{margin:8px 0;border:1px solid var(--line);border-radius:10px;padding:6px 10px}details.more summary{cursor:pointer;font-size:13px;color:var(--mut);min-height:32px;display:flex;align-items:center}
+.owner{font-size:12.5px;color:var(--mut);border-top:1px solid var(--line);padding-top:8px}
+footer .copy{margin-inline-start:auto;color:var(--mut);font-size:11.5px;white-space:nowrap}@media (max-width:700px){footer .copy{display:none}}
 </style>
 </head>
 <body>
@@ -194,7 +196,7 @@ footer .dot{width:7px;height:7px;border-radius:50%;background:#555;display:inlin
     <div id="insp"></div><div class="rack-title" data-t="inst"></div><div id="instBody"></div>
   </aside>
 </main>
-<footer><span id="stSim"></span><span id="stTime"></span><span id="saveState"></span><span id="stWarn"></span></footer>
+<footer><span id="stSim"></span><span id="stTime"></span><span id="saveState"></span><span id="stWarn"></span><span class="copy" dir="ltr">© 2026 Khalid (Khaledhoom) — All rights reserved</span></footer>
 <nav class="tabbar mob"><button onclick="toggleDrawer('#left')"><span data-ic="grid"></span><span data-t="lib"></span></button><button onclick="setRun(!S.running)" id="runMob"></button><button onclick="toggleDrawer('#right')"><span data-ic="gauge"></span><span data-t="inst"></span></button><button onclick="moreMenu()"><span data-ic="menu"></span><span data-t="more"></span></button></nav>
 </div>
 <style>

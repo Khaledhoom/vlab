@@ -1,7 +1,7 @@
-# Independent automation for the Virtual Engineering Lab website (runs on GitHub, free for public repositories).
-# Every push and pull request: engine tests, ngspice cross-validation, backend tests, browser end-to-end tests.
-# Push to main (or a manual run): if every test passed, publish the site to GitHub Pages and, when Cloudflare
-# credentials are set, deploy the backend Worker. Every Monday the full test suite runs again on its own.
+# Independent automation for the Virtual Engineering Lab (private, invitation-only site).
+# Every push and pull request: engine tests, ngspice cross-validation, backend tests, browser end-to-end tests
+# (including the invitation gate). Push to main or a manual run: if every test passed and Cloudflare credentials are
+# set, build the page and deploy it with its backend as one private Cloudflare Worker. Every Monday the suite reruns.
 name: test-and-deploy
 on:
   push: { branches: [main] }
@@ -17,10 +17,10 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with: { node-version: 22 }
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with: { python-version: '3.12' }
       - name: Install ngspice (independent reference simulator)
         run: sudo apt-get update -q && sudo apt-get install -y -q ngspice
@@ -31,53 +31,34 @@ jobs:
       - name: Backend tests
         working-directory: worker
         run: npm test
-      - name: Browser end-to-end tests (lab + website mode with a local backend)
+      - name: Browser end-to-end tests (lab, invitation gate, tickets and supervisor)
         run: |
           pip install -q playwright && python -m playwright install --with-deps chromium
-          VLAB_API=http://127.0.0.1:8787 python3 build.py
-          (cd dist && python3 -m http.server 8080 --bind 127.0.0.1 >/dev/null 2>&1 &)
-          node e2e/local_api.mjs 8787 http://127.0.0.1:8080 &
+          VLAB_API=self python3 build.py
+          node e2e/local_api.mjs 8787 &
           sleep 2
-          python3 e2e/smoke.py http://127.0.0.1:8080/ api
+          python3 e2e/smoke.py http://127.0.0.1:8787/ api
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: test-report, path: xval_report.md }
 
-  deploy-site:
-    needs: test
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
-    runs-on: ubuntu-latest
-    permissions: { pages: write, id-token: write }
-    environment:
-      name: github-pages
-      url: ${{ steps.pages.outputs.page_url }}
-    steps:
-      - uses: actions/checkout@v4
-      - name: Build the page (with the backend address, if set)
-        env:
-          VLAB_API: ${{ vars.VLAB_API }}
-        run: python3 build.py && mkdir -p site && cp dist/index.html site/ && touch site/.nojekyll
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
-        with: { path: site }
-      - id: pages
-        uses: actions/deploy-pages@v4
-
-  deploy-api:
+  deploy:
     needs: test
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     env:
       HAS_CF: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
     steps:
-      - uses: actions/checkout@v4
-      - name: Deploy the backend Worker
+      - uses: actions/checkout@v5
+      - name: Build the page for the private site
+        run: VLAB_API=self python3 build.py
+      - name: Deploy page + backend as one private Worker
         if: env.HAS_CF == 'true'
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           workingDirectory: worker
-      - name: Backend not configured
+      - name: Hosting not configured yet
         if: env.HAS_CF != 'true'
-        run: echo "CLOUDFLARE_API_TOKEN is not set — the site runs without tickets database/AI (see README_AR.md)."
+        run: echo "CLOUDFLARE_API_TOKEN is not set — tests passed, nothing deployed (see README_AR.md)."

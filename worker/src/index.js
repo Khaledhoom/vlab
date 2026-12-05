@@ -1,11 +1,14 @@
-// Backend of the Virtual Engineering Lab website (Cloudflare Worker, free tier).
-// Tickets (KV), supervisor panel with audit log, optional e-mail through Resend, optional AI assistant through the
-// Anthropic API. Every secret is a Worker secret: nothing secret is ever sent to the browser.
+// The Virtual Engineering Lab as a private website on one Cloudflare Worker (free plan).
+// Only people holding an invitation link can open it: the link carries a key, the Worker exchanges it for a signed
+// cookie and drops it from the address. Without that cookie every page and API answers "not found".
+// The same Worker runs the backend: tickets (KV), supervisor panel with audit log, optional e-mail through Resend,
+// optional AI assistant through the Anthropic API. Every secret is a Worker secret; nothing secret reaches the browser.
 //
-// Bindings / variables (see wrangler.toml and README):
-//   VLAB (KV namespace)                    — tickets, rate-limit counters, audit log
-//   SITE_ORIGIN                            — the website origin allowed by CORS, e.g. https://user.github.io
-//   ADMIN_PASSWORD, TOKEN_SECRET (secrets) — supervisor sign-in and session signing
+// Bindings / variables (see wrangler.toml and README_AR.md):
+//   ASSETS (static assets: the built page)  VLAB (KV namespace: tickets, counters, audit log)
+//   SITE_KEYS (secret)  — invitation keys, comma separated, each "name:key" (e.g. "rakan:3f9c…,ali:7d21…");
+//                         delete one to revoke that person's access
+//   ADMIN_PASSWORD, TOKEN_SECRET (secrets) — supervisor sign-in and signing of access/session cookies
 //   MAIL_TO (default 446248065@tvtc.edu.sa), MAIL_FROM, RESEND_API_KEY (secret, optional) — e-mail
 //   ANTHROPIC_API_KEY (secret, optional), AI_MODEL — AI assistant
 
@@ -29,11 +32,19 @@ function same(a, b) {                       // constant-time comparison of two s
 const clean = (v, max) => String(v == null ? '' : v).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '').trim().slice(0, max);
 const today = (d = new Date()) => d.toISOString().slice(0, 10);
 
-function cors(env, req) {
-  const o = req.headers.get('origin'), allow = (env.SITE_ORIGIN || '').split(',').map(s => s.trim()).filter(Boolean);
-  return allow.includes(o) ? { 'access-control-allow-origin': o, 'access-control-allow-headers': 'content-type, authorization', 'access-control-allow-methods': 'GET, POST, OPTIONS', 'access-control-max-age': '600', vary: 'origin' } : {};
+const SEC = { 'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer', 'x-robots-tag': 'noindex, nofollow' };
+function siteKeys(env) {                    // "name:key" entries; a bare key gets the name "guest"
+  return (env.SITE_KEYS || '').split(',').map(s => s.trim()).filter(Boolean).map(e => { const i = e.indexOf(':'); return i > 0 ? { name: e.slice(0, i).trim(), key: e.slice(i + 1).trim() } : { name: 'guest', key: e }; }).filter(k => /^[\w.-]{1,40}$/.test(k.name) && k.key.length >= 16);
 }
-const json = (h, status, body) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', ...h } });
+const cookieOf = async (env, k) => `${k.name}.${await hmac(env.TOKEN_SECRET, `access:${k.name}:${k.key}`)}`;
+async function allowed(env, req) {
+  const m = /(?:^|;\s*)vlab_access=([\w.-]{1,40})\.([0-9a-f]{64})/.exec(req.headers.get('cookie') || '');
+  if (!m || !env.TOKEN_SECRET) return false;
+  for (const k of siteKeys(env)) if (k.name === m[1] && same(await cookieOf(env, k), `${m[1]}.${m[2]}`)) return true;
+  return false;
+}
+const notFound = () => new Response('<!doctype html><meta charset="utf-8"><title>404</title><p style="font:16px sans-serif;margin:40px">404 — Not found</p>', { status: 404, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', ...SEC } });
+const json = (status, body) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...SEC } });
 
 async function limited(env, kind, ip, max, ttl) {    // fixed-window counter in KV; true when the caller is over the limit
   const k = `rl:${kind}:${ip}`, n = +(await env.VLAB.get(k)) || 0;
@@ -137,10 +148,20 @@ async function route(req, env) {
 
 export default {
   async fetch(req, env) {
-    const h = cors(env, req);
-    if (req.method === 'OPTIONS') return new Response(null, { status: Object.keys(h).length ? 204 : 403, headers: h });
-    if (req.headers.get('origin') && !Object.keys(h).length) return json({}, 403, { error: 'origin not allowed' });
-    try { const [s, b] = await route(req, env); return json(h, s, b); }
-    catch (e) { return json(h, e && e.s || 500, { error: e && e.e || 'server error' }); }
+    const url = new URL(req.url);
+    // invitation link: /?k=KEY → signed cookie, then a clean address without the key
+    if (url.searchParams.has('k')) {
+      const given = url.searchParams.get('k'), k = siteKeys(env).find(x => same(x.key, given));
+      if (!k || !env.TOKEN_SECRET) return notFound();
+      return new Response(null, { status: 303, headers: { location: '/', 'set-cookie': `vlab_access=${await cookieOf(env, k)}; Path=/; Max-Age=${60 * 60 * 24 * 60}; HttpOnly; Secure; SameSite=Lax`, 'cache-control': 'no-store', ...SEC } });
+    }
+    if (!(await allowed(env, req))) return url.pathname.startsWith('/api/') ? json(401, { error: 'invitation required', code: 'auth' }) : notFound();
+    if (url.pathname.startsWith('/api/')) {
+      try { const [s, b] = await route(req, env); return json(s, b); }
+      catch (e) { return json(e && e.s || 500, { error: e && e.e || 'server error' }); }
+    }
+    const r = await env.ASSETS.fetch(req), h = new Headers(r.headers);
+    for (const [k, v] of Object.entries(SEC)) h.set(k, v); h.set('cache-control', 'no-store');
+    return new Response(r.body, { status: r.status, headers: h });
   }
 };

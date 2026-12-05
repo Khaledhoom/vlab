@@ -1,7 +1,9 @@
 """End-to-end checks of the built page in a real browser (used by CI and locally).
 1) lab mode: place parts on Board 4, power them, read the Fluke 117, check KCL-consistent LED current;
-2) website mode: page built with VLAB_API talks to the local backend — trainee ticket → supervisor reply → trainee sees it.
-usage: python3 e2e/smoke.py <site-url> [api]   (the 'api' flag runs part 2 too)"""
+2) private-site mode (the Worker serving page + backend): no invitation → 404; invitation link → lab opens; trainee
+   ticket → supervisor reply → trainee sees it.
+usage: python3 e2e/smoke.py <page-url>            (lab checks on a plain page)
+       python3 e2e/smoke.py <site-root> api       (site served by e2e/local_api.mjs)"""
 import asyncio, sys
 from playwright.async_api import async_playwright
 
@@ -15,7 +17,12 @@ async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(); pg = await b.new_page(viewport={'width': 1400, 'height': 900}); errs = []
         pg.on('pageerror', lambda e: errs.append(str(e)))
-        await pg.goto(URL); await pg.wait_for_timeout(800); await pg.evaluate("closeModal()")
+        if WITH_API:
+            r0 = await pg.goto(URL); check('without an invitation the site answers 404', r0.status == 404)
+            await pg.goto(URL + '?k=e2e-invite-key-0123456789'); check('invitation link opens the lab and drops the key', pg.url.rstrip('/') == URL.rstrip('/'), pg.url)
+        else:
+            await pg.goto(URL)
+        await pg.wait_for_timeout(800); await pg.evaluate("closeModal()")
         r = await pg.evaluate("""(async()=>{switchBoard('B4');S.P=emptyProject('B4');
           startPlace('R');['1-c10','1-c14'].forEach(placePin);S.P.comps.at(-1).p.R=1000;
           startPlace('LED');['1-c18','1-c22'].forEach(placePin);

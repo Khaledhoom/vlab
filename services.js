@@ -2,7 +2,7 @@
 // Inside Claude the page uses its capabilities (sample, db, user, downloads). On the project's own website it talks to
 // the project's backend (worker/ — Cloudflare Worker) named in <meta name="vlab-api">; secrets live only there.
 const CAP = { sample: null, db: null, user: null, dl: null, uid: null, admin: false, api: false, mail: false };
-const API = (() => { const m = document.querySelector('meta[name="vlab-api"]'), u = m && m.content.trim(); return u && /^(https:\/\/[\w.-]+|http:\/\/(localhost|127\.0\.0\.1))(:\d+)?(\/[\w./-]*)?$/.test(u) ? u.replace(/\/$/, '') : ''; })();
+const API = (() => { const m = document.querySelector('meta[name="vlab-api"]'), u = m && m.content.trim(); if (u === 'self') return location.origin; return u && /^(https:\/\/[\w.-]+|http:\/\/(localhost|127\.0\.0\.1))(:\d+)?(\/[\w./-]*)?$/.test(u) ? u.replace(/\/$/, '') : ''; })();
 async function api(path, opt = {}) {
   const tok = sessionStorage.getItem('vlabAdm');
   const r = await fetch(API + path, { ...opt, headers: { 'content-type': 'application/json', ...(path.startsWith('/api/admin/') && tok ? { authorization: 'Bearer ' + tok } : {}) } });
