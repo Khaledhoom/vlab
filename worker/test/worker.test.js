@@ -1,96 +1,281 @@
-// Behaviour tests of the website backend: in-memory KV, a stand-in for Cloudflare Access, stubbed outside services.
+// Behaviour tests of the site backend against the real migration schema (in-memory SQLite) and a captured mailbox.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import worker from '../src/index.js';
-import { TEAM, AUD, CERTS, token, isCerts } from './access_stub.mjs';
+import { totp } from '../src/core.js';
+import { d1 } from './d1_shim.mjs';
 
-const TRAINEE = '441000001@tvtc.edu.sa', OTHER = '441000002@tvtc.edu.sa', ADMIN = '446248065@tvtc.edu.sa', ADMIN2 = '446223482@tvtc.edu.sa';
-function kv() {
-  const m = new Map();
-  return { m, async get(k) { return m.has(k) ? m.get(k) : null; }, async put(k, v) { m.set(k, v); },
-    async list({ prefix }) { return { keys: [...m.keys()].filter(k => k.startsWith(prefix)).map(name => ({ name })), list_complete: true }; } };
-}
-const ASSETS = { fetch: async () => new Response('<!doctype html><title>lab</title>', { headers: { 'content-type': 'text/html' } }) };
-const env = (o = {}) => ({ VLAB: kv(), ASSETS, ACCESS_TEAM: TEAM, ACCESS_AUD: AUD, ADMIN_EMAILS: `${ADMIN2}, ${ADMIN}`, ...o });
-const call = async (e, path, { method = 'GET', body, as = TRAINEE, jwt } = {}) => {
-  const r = await worker.fetch(new Request('https://lab.test' + path, { method, body: body && JSON.stringify(body), headers: { 'content-type': 'application/json', ...(as || jwt ? { 'cf-access-jwt-assertion': jwt || token(as) } : {}) } }), e);
-  return { s: r.status, j: await r.clone().json().catch(() => null), t: await r.text(), h: r.headers };
-};
-const ticket = { name: 'Trainee', type: 'Problem', section: 'Board', title: 'Meter shows nothing', desc: 'details', board: 'B4' };
-let sent = [];
+const OWNER = '446248065@tvtc.edu.sa', OWNER2 = '446223482@tvtc.edu.sa', T1 = '441000001@tvtc.edu.sa', T2 = '441000002@tvtc.edu.sa';
+const PW = 'Lab-pass-2026x', PW2 = 'New-pass-2027y';
+let outbox = [];
 globalThis.fetch = async (url, init) => {
-  if (isCerts(url)) return new Response(JSON.stringify(CERTS), { status: 200 });
-  sent.push({ url, body: JSON.parse(init.body) });
-  return new Response(JSON.stringify(String(url).includes('anthropic') ? { content: [{ type: 'text', text: 'answer' }] } : { id: 'm1' }), { status: 200 });
+  const b = JSON.parse(init.body);
+  if (String(url).includes('resend')) { outbox.push(b); return new Response('{"id":"m"}'); }
+  return new Response(JSON.stringify({ content: [{ type: 'text', text: 'answer' }] }));
 };
+const ASSETS = { fetch: async r => new Response(`<!doctype html><title>${new URL(r.url).pathname}</title>`, { headers: { 'content-type': 'text/html' } }) };
+const env = (o = {}) => ({ DB: d1(), ASSETS, RESEND_API_KEY: 'k', MAIL_FROM: 'Lab <no-reply@lab.test>', SITE_URL: 'https://lab.test', PW_STAGES: '2', PW_ITER: '1000', ...o });
+const linkIn = (to, re) => { const m = outbox.filter(x => x.to.includes(to)).map(x => re.exec(x.text)).filter(Boolean).pop(); return m && m[1]; };
 
-test('entry: only a verified Access token for <number>@tvtc.edu.sa opens the site', async () => {
+function client(e, ipAddr = '1.1.1.1') {
+  let cookie = '';
+  const req = async (path, { method = 'GET', body, headers = {} } = {}) => {
+    const r = await worker.fetch(new Request('https://lab.test' + path, { method, body: body && JSON.stringify(body),
+      headers: { 'content-type': 'application/json', 'cf-connecting-ip': ipAddr, ...(method !== 'GET' ? { 'x-vlab': '1', origin: 'https://lab.test' } : {}), ...(cookie ? { cookie } : {}), ...headers } }), e);
+    const sc = r.headers.get('set-cookie'); if (sc) cookie = /Max-Age=0/.test(sc) ? '' : sc.split(';')[0];
+    const text = await r.text(); let j = null; try { j = JSON.parse(text); } catch {}
+    return { s: r.status, j, text, h: r.headers };
+  };
+  return { req, post: (p, body) => req(p, { method: 'POST', body }), get cookie() { return cookie; }, set cookie(v) { cookie = v; } };
+}
+async function registerAndVerify(e, email, name = 'Trainee One') {
+  const c = client(e);
+  assert.equal((await c.post('/api/auth/register', { name, email, password: PW, confirm: PW, terms: true })).j.ok, true);
+  const tok = linkIn(email, /verify\?token=([0-9a-f]{64})/); assert.ok(tok, 'verification link sent');
+  assert.equal((await c.req('/verify?token=' + tok)).h.get('location'), '/login?m=verified');
+  return c;
+}
+async function ownerClient(e, email = OWNER) {
+  const c = client(e, '9.9.9.9');
+  await c.post('/api/auth/forgot', { email });
+  const tok = linkIn(email, /reset=([0-9a-f]{64})/);
+  assert.equal((await c.post('/api/auth/reset', { token: tok, password: PW, confirm: PW })).s, 200);
+  assert.equal((await c.post('/api/auth/login', { email, password: PW })).s, 200);
+  return c;
+}
+
+test('nothing is reachable before signing in; pages and headers', async () => {
+  const e = env(), c = client(e);
+  const home = await c.req('/'); assert.equal(home.s, 302); assert.equal(home.h.get('location'), '/login');
+  assert.equal((await c.req('/owner')).h.get('location'), '/login');
+  assert.equal((await c.req('/index.html')).s, 302);
+  const login = await c.req('/login'); assert.equal(login.s, 200); assert.match(login.text, /login\.html/);
+  assert.match(login.h.get('content-security-policy'), /frame-ancestors 'none'/); assert.equal(login.h.get('x-frame-options'), 'DENY');
+  assert.equal((await c.req('/terms')).s, 200);
+  assert.equal((await c.req('/wp-admin')).s, 404);
+  assert.equal((await c.req('/api/me')).s, 401);
+});
+test('owners exist from the first deployment, without a password, and set it by the one-time link', async () => {
   const e = env();
-  assert.equal((await call(e, '/', { as: null })).s, 403);                                  // no token (Access bypassed)
-  assert.equal((await call(e, '/api/health', { as: null })).s, 403);
-  const page = await call(e, '/'); assert.equal(page.s, 200);
-  assert.equal(page.h.get('x-frame-options'), 'DENY'); assert.equal(page.h.get('x-robots-tag'), 'noindex, nofollow');
-  for (const bad of ['ahmed@tvtc.edu.sa', '441000001@gmail.com', '441000001@tvtc.edu.sa.evil.com', '441000001@student.tvtc.edu.sa', '4410a0001@tvtc.edu.sa']) {
-    const r = await call(e, '/', { as: bad }); assert.equal(r.s, 403, bad); assert.match(r.t, /tvtc\.edu\.sa/);
-  }
-  assert.equal((await call(e, '/', { as: 'X441000001@TVTC.EDU.SA'.slice(1) })).s, 200);    // upper case is the same address
+  const rows = (await e.DB.prepare('SELECT email, role, status, pw_hash FROM users ORDER BY id').all()).results;
+  assert.deepEqual(rows.map(r => [r.email, r.role, r.status, r.pw_hash]), [[OWNER, 'owner', 'active', null], [OWNER2, 'owner', 'active', null]]);
+  assert.equal((await client(e).post('/api/auth/login', { email: OWNER, password: 'anything123' })).s, 401);
+  const c = await ownerClient(e);
+  const me = await c.req('/api/me'); assert.equal(me.j.user.role, 'owner'); assert.equal((await c.req('/owner')).s, 200);
+  const stored = (await e.DB.prepare('SELECT pw_hash FROM users WHERE email=?').bind(OWNER).first()).pw_hash;
+  assert.match(stored, /^pbkdf2-sha256\$2x1000\$[0-9a-f]{32}\$[0-9a-f]{64}$/); assert.ok(!stored.includes(PW));
 });
-test('entry: forged, expired, wrong-audience, wrong-issuer and wrong-algorithm tokens are refused', async () => {
-  const e = env();
-  for (const jwt of [token(TRAINEE, { key: 'other' }), token(TRAINEE, { exp: Math.floor(Date.now() / 1000) - 10 }), token(TRAINEE, { aud: 'someone-else' }),
-    token(TRAINEE, { iss: 'https://evil.cloudflareaccess.com' }), token(TRAINEE, { alg: 'none' }), 'a.b.c', 'garbage'])
-    assert.equal((await call(e, '/', { jwt })).s, 403);
-  assert.equal((await call(env({ ACCESS_AUD: '' }), '/')).s, 403);                         // misconfigured site stays closed
+test('sign-up: college e-mail policy, password rules, terms, verification link (single use), no duplicates', async () => {
+  const e = env(), c = client(e), reg = b => c.post('/api/auth/register', { name: 'Trainee One', email: T1, password: PW, confirm: PW, terms: true, ...b });
+  for (const email of ['ahmed@tvtc.edu.sa', '441000001@gmail.com', '441000001@tvtc.edu.sa.evil.com']) assert.equal((await reg({ email })).j.code, 'email', email);
+  assert.equal((await reg({ password: 'short1', confirm: 'short1' })).j.code, 'password');
+  assert.equal((await reg({ password: 'onlyletterspassword', confirm: 'onlyletterspassword' })).j.code, 'password');
+  assert.equal((await reg({ password: 'x441000001yz9', confirm: 'x441000001yz9' })).j.code, 'password');
+  assert.equal((await reg({ confirm: 'different-123' })).j.code, 'confirm');
+  assert.equal((await reg({ terms: false })).j.code, 'terms');
+  assert.equal((await reg({ name: 'ab' })).j.code, 'invalid');
+  assert.equal((await reg({})).j.ok, true);
+  assert.equal((await c.post('/api/auth/login', { email: T1, password: PW })).j.code, 'pending');
+  const tok = linkIn(T1, /verify\?token=([0-9a-f]{64})/);
+  assert.equal((await c.req('/verify?token=' + tok)).h.get('location'), '/login?m=verified');
+  assert.equal((await c.req('/verify?token=' + tok)).h.get('location'), '/login?m=badlink');
+  const again = await reg({}); assert.equal(again.j.ok, true);                              // same answer for an existing account
+  assert.equal((await e.DB.prepare('SELECT COUNT(*) n FROM users WHERE email=?').bind(T1).first()).n, 1);
+  assert.match(outbox.at(-1).subject, /لديك حساب بالفعل/);
+  assert.equal((await c.post('/api/auth/login', { email: T1, password: PW })).s, 200);
+  const hp = await c.post('/api/auth/register', { name: 'Bot', email: '441000077@tvtc.edu.sa', password: PW, confirm: PW, terms: true, website: 'x' });
+  assert.equal(hp.j.ok, true); assert.equal(await e.DB.prepare('SELECT id FROM users WHERE email=?').bind('441000077@tvtc.edu.sa').first(), null);
 });
-test('health tells the page who is signed in and whether they supervise', async () => {
-  assert.deepEqual((await call(env(), '/api/health')).j, { ok: true, ai: false, mail: false, email: TRAINEE, admin: false });
-  assert.equal((await call(env(), '/api/health', { as: ADMIN })).j.admin, true);
-  assert.equal((await call(env(), '/api/health', { as: ADMIN2 })).j.admin, true);
-  assert.deepEqual((await call(env({ ANTHROPIC_API_KEY: 'k', RESEND_API_KEY: 'r', MAIL_FROM: 'lab@x.org' }), '/api/health')).j.ai, true);
+test('sign-in: generic errors, failed attempts logged, lockout after 5 failures, suspended accounts refused', async () => {
+  const e = env(); await registerAndVerify(e, T1);
+  const c = client(e, '2.2.2.2');
+  assert.equal((await c.post('/api/auth/login', { email: 'nobody@tvtc.edu.sa', password: PW })).j.error, (await c.post('/api/auth/login', { email: T1, password: 'Wrong-pass-1' })).j.error);
+  for (let i = 0; i < 4; i++) await c.post('/api/auth/login', { email: T1, password: 'Wrong-pass-1' });
+  assert.equal((await c.post('/api/auth/login', { email: T1, password: PW })).s, 429);       // locked even with the right password
+  const log = (await e.DB.prepare('SELECT COUNT(*) n FROM login_log WHERE ok=0 AND email=?').bind(T1).first()).n; assert.ok(log >= 5);
+  const e2 = env(); await registerAndVerify(e2, T1); const o = await ownerClient(e2);
+  const id = (await e2.DB.prepare('SELECT id FROM users WHERE email=?').bind(T1).first()).id;
+  const t = client(e2, '3.3.3.3'); assert.equal((await t.post('/api/auth/login', { email: T1, password: PW })).s, 200);
+  assert.equal((await o.post('/api/owner/users/update', { id, status: 'suspended' })).s, 200);
+  assert.equal((await t.req('/api/me')).s, 401);                                              // existing session ended
+  assert.equal((await t.post('/api/auth/login', { email: T1, password: PW })).j.code, 'suspended');
 });
-test('tickets: owner is the signed-in address; each trainee sees only their own', async () => {
-  const e = env(), r = await call(e, '/api/tickets', { method: 'POST', body: { ...ticket, email: 'spoof@x.org' } });
-  assert.equal(r.s, 201); assert.match(r.j.no, /^VL-\d{8}-[0-9A-F]{6}$/);
-  assert.equal(JSON.parse(e.VLAB.m.get('t:' + r.j.no)).email, TRAINEE);
-  const mine = await call(e, '/api/tickets/status', { method: 'POST', body: {} });
-  assert.equal(mine.j.items.length, 1); assert.ok(!('email' in mine.j.items[0]));
-  assert.equal((await call(e, '/api/tickets/status', { method: 'POST', body: {}, as: OTHER })).j.items.length, 0);
+test('sessions: HttpOnly/Secure/SameSite cookie, fresh id per sign-in, idle timeout, logout, logout everywhere', async () => {
+  const e = env(), c = await registerAndVerify(e, T1);
+  const r = await c.post('/api/auth/login', { email: T1, password: PW });
+  assert.match(r.h.get('set-cookie'), /^__Host-vlab_s=[0-9a-f]{64}; Path=\/; HttpOnly; SameSite=Strict; Max-Age=\d+; Secure$/);
+  const first = c.cookie; await c.post('/api/auth/login', { email: T1, password: PW }); assert.notEqual(c.cookie, first);
+  const other = client(e); other.cookie = first; assert.equal((await other.req('/api/me')).s, 200);   // older device still signed in
+  await e.DB.prepare('UPDATE settings SET value=\'5\' WHERE key=\'idle_minutes\'').run();
+  await e.DB.prepare('UPDATE sessions SET last_seen=? WHERE id=(SELECT id FROM sessions ORDER BY created_at LIMIT 1)').bind(Date.now() - 6 * 60e3).run();
+  assert.equal((await other.req('/api/me')).s, 401);                                          // idle too long
+  assert.equal((await c.req('/api/me')).s, 200);
+  const d = client(e, '4.4.4.4'); await d.post('/api/auth/login', { email: T1, password: PW });
+  assert.equal((await c.post('/api/auth/logout-all', {})).s, 200);
+  assert.equal((await d.req('/api/me')).s, 401); assert.equal(c.cookie, '');
+  const f = client(e, '5.5.5.5'); await f.post('/api/auth/login', { email: T1, password: PW }); await f.post('/api/auth/logout', {});
+  assert.equal((await f.req('/')).s, 302);
 });
-test('tickets: validation, honeypot and per-account rate limit', async () => {
-  const e = env();
-  assert.equal((await call(e, '/api/tickets', { method: 'POST', body: { ...ticket, title: '' } })).s, 400);
-  const hp = await call(e, '/api/tickets', { method: 'POST', body: { ...ticket, website: 'http://spam' } });
-  assert.equal(hp.s, 200); assert.equal([...e.VLAB.m.keys()].filter(k => k.startsWith('t:')).length, 0);
-  for (let i = 0; i < 5; i++) assert.equal((await call(e, '/api/tickets', { method: 'POST', body: ticket })).s, 201);
-  assert.equal((await call(e, '/api/tickets', { method: 'POST', body: ticket })).s, 429);
-  assert.equal((await call(e, '/api/tickets', { method: 'POST', body: ticket, as: OTHER })).s, 201);
+test('password recovery: no account disclosure, 30-minute single-use link, old sessions ended, earlier links void', async () => {
+  const e = env(), c = await registerAndVerify(e, T1); await c.post('/api/auth/login', { email: T1, password: PW });
+  const n0 = outbox.length;
+  assert.deepEqual((await client(e).post('/api/auth/forgot', { email: 'ghost@tvtc.edu.sa' })).j, { ok: true });
+  assert.equal(outbox.length, n0);
+  const x = client(e, '6.6.6.6'); await x.post('/api/auth/forgot', { email: T1 }); const old = linkIn(T1, /reset=([0-9a-f]{64})/);
+  await x.post('/api/auth/forgot', { email: T1 }); const tok = linkIn(T1, /reset=([0-9a-f]{64})/);
+  assert.equal((await x.post('/api/auth/reset', { token: tok, password: 'weak', confirm: 'weak' })).j.code, 'password');
+  assert.equal((await x.post('/api/auth/reset', { token: tok, password: PW2, confirm: PW2 })).s, 200);
+  assert.equal((await x.post('/api/auth/reset', { token: tok, password: PW2, confirm: PW2 })).j.code, 'badlink');
+  assert.equal((await x.post('/api/auth/reset', { token: old, password: PW2, confirm: PW2 })).j.code, 'badlink');
+  assert.equal((await c.req('/api/me')).s, 401);
+  assert.equal((await x.post('/api/auth/login', { email: T1, password: PW })).s, 401);
+  assert.equal((await x.post('/api/auth/login', { email: T1, password: PW2 })).s, 200);
+  await e.DB.prepare('UPDATE tokens SET expires_at=0').run(); await x.post('/api/auth/forgot', { email: T1 });
+  const fresh = linkIn(T1, /reset=([0-9a-f]{64})/); await e.DB.prepare('UPDATE tokens SET expires_at=1 WHERE used_at IS NULL').run();
+  assert.equal((await x.post('/api/auth/reset', { token: fresh, password: PW, confirm: PW })).j.code, 'badlink');
 });
-test('ticket e-mail goes to the supervisors when mail is configured', async () => {
-  sent = []; const e = env({ RESEND_API_KEY: 'r', MAIL_FROM: 'Lab <lab@x.org>' });
-  const r = await call(e, '/api/tickets', { method: 'POST', body: ticket });
-  assert.equal(r.j.mailed, true); assert.deepEqual(sent[0].body.to, [ADMIN2, ADMIN]); assert.match(sent[0].body.subject, /Meter shows nothing/);
+test('password change needs the current password and ends other sessions', async () => {
+  const e = env(), a = await registerAndVerify(e, T1); await a.post('/api/auth/login', { email: T1, password: PW });
+  const b = client(e, '7.7.7.7'); await b.post('/api/auth/login', { email: T1, password: PW });
+  assert.equal((await a.post('/api/auth/password', { current: 'Wrong-pass-9', password: PW2, confirm: PW2 })).j.code, 'current');
+  assert.equal((await a.post('/api/auth/password', { current: PW, password: PW2, confirm: PW2 })).s, 200);
+  assert.equal((await a.req('/api/me')).s, 200); assert.equal((await b.req('/api/me')).s, 401);
 });
-test('supervisors: list, update with audit log naming who acted; trainees refused', async () => {
-  const e = env(); await call(e, '/api/tickets', { method: 'POST', body: ticket });
-  assert.equal((await call(e, '/api/admin/tickets')).s, 403);
-  assert.equal((await call(e, '/api/admin/tickets/update', { method: 'POST', body: { no: 'x', status: 'solved' } })).s, 403);
-  const list = await call(e, '/api/admin/tickets', { as: ADMIN }); assert.equal(list.j.items.length, 1);
-  const no = list.j.items[0].no;
-  assert.equal((await call(e, '/api/admin/tickets/update', { method: 'POST', as: ADMIN, body: { no, status: 'hacked' } })).s, 400);
-  assert.equal((await call(e, '/api/admin/tickets/update', { method: 'POST', as: ADMIN2, body: { no, status: 'solved', reply: 'Turn the dial off OFF.' } })).s, 200);
-  const after = JSON.parse(e.VLAB.m.get('t:' + no)); assert.equal(after.status, 'solved'); assert.equal(after.replies[0].text, 'Turn the dial off OFF.');
-  const log = await call(e, '/api/admin/log', { as: ADMIN }); assert.ok(log.j.entries.some(x => x.ticket === no && x.to === 'solved' && x.replied && x.by === ADMIN2));
-  assert.equal((await call(e, '/api/tickets/status', { method: 'POST', body: {} })).j.items[0].replies[0].text, 'Turn the dial off OFF.');
+test('owners\' two-step verification (TOTP): setup, enable, sign-in needs the code, codes cannot be replayed', async () => {
+  const e = env(), o = await ownerClient(e);
+  const s = (await o.post('/api/auth/totp/setup', {})).j; assert.match(s.uri, /^otpauth:\/\/totp\//);
+  const step = Math.floor(Date.now() / 30000);
+  assert.equal((await o.post('/api/auth/totp/enable', { code: '000000' })).s, 400);
+  assert.equal((await o.post('/api/auth/totp/enable', { code: await totp(s.secret, step) })).s, 200);
+  const c = client(e, '8.8.8.8'), r = await c.post('/api/auth/login', { email: OWNER, password: PW });
+  assert.equal(r.j.mfa, true); assert.equal(c.cookie, '');
+  assert.equal((await c.post('/api/auth/mfa', { ticket: r.j.ticket, code: await totp(s.secret, step) })).s, 401);   // replay of the enabling code
+  const r2 = await c.post('/api/auth/login', { email: OWNER, password: PW });
+  assert.equal((await c.post('/api/auth/mfa', { ticket: r2.j.ticket, code: await totp(s.secret, step + 1) })).s, 200);
+  assert.equal((await c.req('/api/me')).j.user.role, 'owner');
+  const t = await registerAndVerify(e, T1); await t.post('/api/auth/login', { email: T1, password: PW });
+  assert.equal((await t.post('/api/auth/totp/setup', {})).s, 403);
 });
-test('AI: off without a key; with a key the request is checked and proxied', async () => {
-  assert.equal((await call(env(), '/api/ai', { method: 'POST', body: { messages: [{ role: 'user', content: 'hi' }] } })).s, 503);
-  sent = []; const e = env({ ANTHROPIC_API_KEY: 'secret-key' });
-  assert.equal((await call(e, '/api/ai', { method: 'POST', body: { messages: [{ role: 'system', content: 'x' }] } })).s, 400);
-  const r = await call(e, '/api/ai', { method: 'POST', body: { messages: [{ role: 'user', content: 'What is Ohm\'s law?' }] } });
-  assert.equal(r.j.text, 'answer'); assert.ok(!JSON.stringify(r.j).includes('secret-key'));
+test('cross-site requests are refused (custom header and origin)', async () => {
+  const e = env(), c = await registerAndVerify(e, T1); await c.post('/api/auth/login', { email: T1, password: PW });
+  assert.equal((await c.req('/api/tickets', { method: 'POST', body: { title: 'x', desc: 'y' }, headers: { 'x-vlab': '' } })).s, 403);
+  assert.equal((await c.req('/api/tickets', { method: 'POST', body: { title: 'x', desc: 'y' }, headers: { origin: 'https://evil.test' } })).s, 403);
+  assert.equal((await c.req('/api/tickets', { method: 'POST', body: { title: 'x', desc: 'y' } })).s, 201);
 });
-test('oversized and malformed bodies are refused', async () => {
-  const e = env();
-  assert.equal((await call(e, '/api/tickets', { method: 'POST', body: { ...ticket, desc: 'x'.repeat(9000) } })).s, 413);
-  const r = await worker.fetch(new Request('https://lab.test/api/tickets', { method: 'POST', body: '{bad', headers: { 'cf-access-jwt-assertion': token(TRAINEE) } }), e); assert.equal(r.status, 400);
+test('owners only: trainees and supervisors are refused and the attempt is audited', async () => {
+  const e = env(), t = await registerAndVerify(e, T1); await t.post('/api/auth/login', { email: T1, password: PW });
+  for (const p of ['/api/owner/overview', '/api/owner/users', '/api/owner/audit', '/api/owner/backup']) assert.equal((await t.req(p)).s, 403, p);
+  assert.equal((await t.post('/api/owner/users/update', { id: 1, status: 'suspended' })).s, 403);
+  assert.equal((await t.req('/owner')).s, 404);
+  assert.ok((await e.DB.prepare('SELECT COUNT(*) n FROM audit WHERE action=\'forbidden\' AND email=?').bind(T1).first()).n >= 5);
+});
+test('owner accounts are protected; roles, suspension, deletion with retention, sessions management', async () => {
+  const e = env(), o = await ownerClient(e), t = await registerAndVerify(e, T1); await t.post('/api/auth/login', { email: T1, password: PW });
+  for (const b of [{ id: 2, status: 'suspended' }, { id: 2, role: 'trainee' }, { id: 1, name: 'x y z' }]) assert.equal((await o.post('/api/owner/users/update', b)).j.code, 'protected');
+  assert.equal((await o.post('/api/owner/users/delete', { id: 2 })).j.code, 'protected');
+  const id = (await e.DB.prepare('SELECT id FROM users WHERE email=?').bind(T1).first()).id;
+  assert.equal((await o.post('/api/owner/users/update', { id, role: 'owner' })).j.code, 'role');
+  assert.equal((await o.post('/api/owner/users/update', { id, role: 'supervisor' })).s, 200);
+  assert.equal((await t.req('/api/me')).s, 401);                                              // role change ends sessions
+  await t.post('/api/auth/login', { email: T1, password: PW }); assert.equal((await t.req('/api/staff/tickets')).s, 200);
+  const ses = await o.req('/api/owner/sessions'); assert.ok(ses.j.items.some(x => x.email === T1));
+  assert.equal((await o.post('/api/owner/sessions/revoke-all', {})).j.ended >= 1, true);
+  assert.equal((await t.req('/api/me')).s, 401); assert.equal((await o.req('/api/me')).s, 200);
+  await t.post('/api/auth/login', { email: T1, password: PW }); await t.post('/api/tickets', { title: 'kept', desc: 'kept after deletion' });
+  await t.req('/api/projects', { method: 'PUT', body: { board: 'B1', name: 'P', data: { v: 2 } } });
+  assert.equal((await o.post('/api/owner/users/delete', { id })).s, 200);
+  const gone = await e.DB.prepare('SELECT email, status, pw_hash FROM users WHERE id=?').bind(id).first();
+  assert.deepEqual(gone, { email: `deleted-${id}@invalid`, status: 'deleted', pw_hash: null });
+  assert.equal((await e.DB.prepare('SELECT COUNT(*) n FROM tickets WHERE user_id=?').bind(id).first()).n, 1);
+  assert.equal((await e.DB.prepare('SELECT COUNT(*) n FROM projects WHERE user_id=?').bind(id).first()).n, 0);
+  assert.equal((await t.post('/api/auth/login', { email: T1, password: PW })).s, 401);
+});
+test('owners add users by invitation link; settings change the e-mail policy; maintenance mode', async () => {
+  const e = env(), o = await ownerClient(e);
+  assert.equal((await o.post('/api/owner/users/add', { name: 'Guest Teacher', email: 'teacher@school.edu.sa', role: 'supervisor' })).s, 201);
+  const tok = linkIn('teacher@school.edu.sa', /reset=([0-9a-f]{64})/); const g = client(e, '11.1.1.1');
+  assert.equal((await g.post('/api/auth/reset', { token: tok, password: PW, confirm: PW })).s, 200);
+  assert.equal((await g.post('/api/auth/login', { email: 'teacher@school.edu.sa', password: PW })).j.role, 'supervisor');
+  const c = client(e, '12.1.1.1'), reg = email => c.post('/api/auth/register', { name: 'New One', email, password: PW, confirm: PW, terms: true });
+  assert.equal((await reg('guest@partner.edu.sa')).j.code, 'email');
+  assert.equal((await o.post('/api/owner/settings', { allowed_emails: 'guest@partner.edu.sa' })).s, 200);
+  assert.equal((await reg('guest@partner.edu.sa')).j.ok, true);
+  assert.equal((await o.post('/api/owner/settings', { idle_minutes: '1' })).s, 400);
+  assert.equal((await o.post('/api/owner/settings', { registration_open: '0' })).s, 200);
+  assert.equal((await reg('441000005@tvtc.edu.sa')).j.code, 'closed');
+  await o.post('/api/owner/settings', { registration_open: '1' });
+  const tr = await registerAndVerify(e, T2); await tr.post('/api/auth/login', { email: T2, password: PW });
+  assert.equal((await o.post('/api/owner/settings', { maintenance: '1', maintenance_msg: 'صيانة حتى المساء' })).s, 200);
+  assert.equal((await tr.req('/api/me')).s, 503); assert.match((await tr.req('/')).text, /صيانة حتى المساء/);
+  assert.equal((await client(e, '13.1.1.1').post('/api/auth/login', { email: T2, password: PW })).j.code, 'maintenance');
+  assert.equal((await o.req('/api/me')).s, 200); assert.equal((await o.req('/')).s, 200);    // owners keep access
+});
+test('audit log: records actions without secrets, is append-only and verifies its chain', async () => {
+  const e = env(), o = await ownerClient(e); await registerAndVerify(e, T1);
+  const a = await o.req('/api/owner/audit');
+  const actions = a.j.items.map(x => x.action);
+  for (const x of ['reset_request', 'password_reset', 'login', 'register', 'verify_email']) assert.ok(actions.includes(x), x);
+  assert.ok(!JSON.stringify(a.j).includes(PW)); assert.equal(a.j.integrity.ok, true);
+  assert.throws(() => e.DB._db.exec('UPDATE audit SET result=\'x\''), /append-only/);
+  assert.throws(() => e.DB._db.exec('DELETE FROM audit'), /append-only/);
+  e.DB._db.exec('DROP TRIGGER audit_no_update'); e.DB._db.exec('UPDATE audit SET result=\'forged\' WHERE id=2');
+  const after = (await o.req('/api/owner/audit')).j.integrity; assert.equal(after.ok, false); assert.deepEqual(after.bad, [2]);
+  assert.ok((await o.req('/api/owner/overview')).j.alerts.some(x => x.includes('سجل التدقيق')));
+});
+test('tickets and projects: each user sees only their own; staff answer; owners view all projects', async () => {
+  const e = env(), o = await ownerClient(e);
+  const a = await registerAndVerify(e, T1); await a.post('/api/auth/login', { email: T1, password: PW });
+  const b = await registerAndVerify(e, T2, 'Trainee Two'); await b.post('/api/auth/login', { email: T2, password: PW });
+  const no = (await a.post('/api/tickets', { name: 'A', title: 'Meter', desc: 'no reading', board: 'B4', email: 'spoof@x.org' })).j.no;
+  assert.equal((await e.DB.prepare('SELECT email FROM tickets WHERE no=?').bind(no).first()).email, T1);
+  assert.equal((await b.req('/api/tickets/mine')).j.items.length, 0);
+  assert.equal((await b.req('/api/staff/tickets')).s, 403);
+  assert.equal((await o.post('/api/staff/tickets/update', { no, status: 'solved', reply: 'Turn the dial' })).s, 200);
+  assert.equal((await a.req('/api/tickets/mine')).j.items[0].replies[0].text, 'Turn the dial');
+  assert.equal((await a.req('/api/projects', { method: 'PUT', body: { board: 'B4', name: 'LED', data: { v: 2, comps: [] } } })).s, 200);
+  assert.equal((await a.req('/api/projects', { method: 'PUT', body: { board: 'B9', name: 'x', data: {} } })).s, 400);
+  assert.equal((await b.req('/api/projects')).j.items.length, 0);
+  assert.equal((await a.req('/api/projects')).j.items[0].name, 'LED');
+  const all = (await o.req('/api/owner/projects')).j.items; assert.equal(all.length, 1);
+  assert.deepEqual((await o.req(`/api/owner/project?user=${all[0].user_id}&board=B4&name=LED`)).j.data, { v: 2, comps: [] });
+  assert.equal((await a.req('/api/projects', { method: 'DELETE', body: { board: 'B4', name: 'LED' } })).s, 200);
+  assert.equal((await a.req('/api/projects')).j.items.length, 0);
+});
+test('owner dashboard data: overview, exports (CSV-injection safe), backup without secrets, error reports', async () => {
+  const e = env(), o = await ownerClient(e), t = await registerAndVerify(e, T1, '=HYPERLINK("x")');
+  await t.post('/api/auth/login', { email: T1, password: PW }); await t.post('/api/errors', { msg: 'TypeError: x', build: 'abc', board: 'B4' });
+  const ov = (await o.req('/api/owner/overview')).j;
+  assert.equal(ov.users.total, 3); assert.equal(ov.users.active, 3); assert.ok(ov.sessions >= 2); assert.equal(ov.errors24, 1); assert.equal(ov.system.audit.ok, true);
+  const users = (await o.req('/api/owner/export?what=users')).j.csv; assert.match(users, /"'=HYPERLINK/);
+  const bk = (await o.req('/api/owner/backup')).j; assert.equal(bk.users.length, 3);
+  assert.ok(!JSON.stringify(bk).includes('pbkdf2') && !('pw_hash' in bk.users[0]));
+  assert.equal((await o.req('/api/owner/errors')).j.items[0].msg, 'TypeError: x');
+  assert.equal((await o.req('/api/owner/logins?failed=1')).s, 200);
+});
+test('AI assistant: needs a session and a key; request checked; key never returned', async () => {
+  const e = env(), t = await registerAndVerify(e, T1); await t.post('/api/auth/login', { email: T1, password: PW });
+  assert.equal((await t.post('/api/ai', { messages: [{ role: 'user', content: 'hi' }] })).s, 503);
+  const e2 = env({ ANTHROPIC_API_KEY: 'secret-key' }), t2 = await registerAndVerify(e2, T1); await t2.post('/api/auth/login', { email: T1, password: PW });
+  assert.equal((await t2.post('/api/ai', { messages: [{ role: 'system', content: 'x' }] })).s, 400);
+  const r = await t2.post('/api/ai', { messages: [{ role: 'user', content: 'Ohm?' }] }); assert.equal(r.j.text, 'answer'); assert.ok(!r.text.includes('secret-key'));
+  assert.equal((await client(e2).post('/api/ai', { messages: [{ role: 'user', content: 'hi' }] })).s, 401);
+});
+test('without e-mail configured, sign-up and recovery say so instead of pretending', async () => {
+  const e = env({ RESEND_API_KEY: '' }), c = client(e);
+  assert.equal((await c.post('/api/auth/register', { name: 'Trainee', email: T1, password: PW, confirm: PW, terms: true })).j.code, 'mail');
+  assert.equal((await c.post('/api/auth/forgot', { email: OWNER })).j.code, 'mail');
+});
+test('daily clean-up removes expired sessions, links, counters and stale unverified sign-ups', async () => {
+  const e = env(), c = client(e);
+  await c.post('/api/auth/register', { name: 'Never Verified', email: T2, password: PW, confirm: PW, terms: true });
+  await e.DB.prepare('UPDATE users SET created_at=0 WHERE email=?').bind(T2).run();
+  await e.DB.prepare('UPDATE tokens SET expires_at=0').run();
+  await worker.scheduled({}, e);
+  assert.equal(await e.DB.prepare('SELECT id FROM users WHERE email=?').bind(T2).first(), null);
+  assert.equal((await e.DB.prepare('SELECT COUNT(*) n FROM users WHERE role=\'owner\'').first()).n, 2);
+});
+test('sign-up is rate limited per address after five valid requests', async () => {
+  const e = env(), c = client(e, '20.0.0.1');
+  for (let i = 0; i < 5; i++) assert.equal((await c.post('/api/auth/register', { name: 'Trainee', email: `44100010${i}@tvtc.edu.sa`, password: PW, confirm: PW, terms: true })).s, 200);
+  assert.equal((await c.post('/api/auth/register', { name: 'Trainee', email: '441000109@tvtc.edu.sa', password: PW, confirm: PW, terms: true })).j.code, 'rate_limited');
 });

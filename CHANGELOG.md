@@ -3,6 +3,27 @@
 Every defect found by tests or review is recorded here with how it was found and how it was fixed.
 New bugs are tracked in GitHub Issues; once fixed they are summarised here.
 
+## 2026-12-05 (4) — RAT 2026 phase 2: accounts and owners' dashboard
+
+### Added
+- Own accounts system on Cloudflare Worker + D1 (replaces Cloudflare Access): login page (logo, show/hide password,
+  Arabic/English), sign-up with college e-mail policy + 24 h single-use activation link, password recovery (30 min,
+  single use, no account disclosure, ends sessions), sessions (__Host- cookie, HttpOnly/Secure/SameSite=Strict, new id
+  per sign-in, configurable idle timeout, sign-out everywhere), lockout and rate limits, sign-in log.
+- Owners seeded at first deployment without passwords (set by recovery link); protected from suspension, demotion and
+  deletion; TOTP two-step verification.
+- Owners' dashboard: overview and alerts, users (add by invitation, suspend, re-activate, edit, roles, end sessions,
+  delete with retention), active sessions, sign-in log, append-only hash-chained audit log with integrity check,
+  tickets, project review, program errors, settings and maintenance mode, JSON backup, CSV export.
+- Lab: account menu, projects kept on the server and restored on any device, automatic error reports.
+- Terms of use and privacy page. Daily clean-up job. Deploy applies D1 migrations first.
+
+### Bugs found and fixed
+| # | Defect | Found by | Fix |
+|---|---|---|---|
+| 14 | Rejected sign-up attempts counted toward the 5-per-hour limit | Backend test | Request validated before it is counted |
+| 15 | Hidden anti-spam field placed at left:-9999px made right-to-left pages 10,000 px wide on phones | Visual check of the mobile sign-up page | Field hidden by clipping; overflow check added to the browser test |
+
 ## 2026-12-05 (3) — owners' requirements document (RAT 2026), first part
 
 ### Changed

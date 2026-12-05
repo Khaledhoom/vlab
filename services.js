@@ -1,11 +1,13 @@
 // ===== Platform services: AI assistant, tickets, downloads =====
 // Inside the artifact viewer the page uses its capabilities (sample, db, user, downloads). On the project's own website it talks to
-// the project's backend (worker/ — Cloudflare Worker) named in <meta name="vlab-api">; secrets live only there.
-const CAP = { sample: null, db: null, user: null, dl: null, uid: null, admin: false, api: false, mail: false, email: '' };
+// the project's backend (worker/ — Cloudflare Worker + D1) named in <meta name="vlab-api">; there every visitor is signed in
+// (the server sends unsigned visitors to /login), and secrets live only on the server.
+const CAP = { sample: null, db: null, user: null, dl: null, uid: null, admin: false, owner: false, api: false, mail: false, email: '', me: null };
 const API = (() => { const m = document.querySelector('meta[name="vlab-api"]'), u = m && m.content.trim(); if (u === 'self') return location.origin; return u && /^(https:\/\/[\w.-]+|http:\/\/(localhost|127\.0\.0\.1))(:\d+)?(\/[\w./-]*)?$/.test(u) ? u.replace(/\/$/, '') : ''; })();
 async function api(path, opt = {}) {
-  const r = await fetch(API + path, { ...opt, headers: { 'content-type': 'application/json' } });
+  const r = await fetch(API + path, { ...opt, credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-vlab': '1' } });
   const j = await r.json().catch(() => ({}));
+  if (r.status === 401 && CAP.api) { location.replace('/login'); }   // session ended (idle timeout, signed out elsewhere)
   if (!r.ok) throw Object.assign(new Error(j.error || String(r.status)), { code: j.code || r.status, text: j.error });
   return j;
 }
@@ -18,13 +20,16 @@ async function initCaps() {
     if (db && CAP.uid) watchMyTickets();
   } else if (API) {
     try {
-      const h = await api('/api/health'); Object.assign(CAP, { api: true, mail: !!h.mail, email: h.email || '', admin: !!h.admin });
-      if (h.ai) CAP.sample = async (messages, o) => { const r = await fetch(API + '/api/ai', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ messages }), signal: o.signal });
+      CAP.api = true;
+      const h = await api('/api/me'), u = h.user;
+      Object.assign(CAP, { me: u, mail: !!h.mail, email: u.email, admin: u.role === 'owner' || u.role === 'supervisor', owner: u.role === 'owner' });
+      if (h.ai) CAP.sample = async (messages, o) => { const r = await fetch(API + '/api/ai', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-vlab': '1' }, body: JSON.stringify({ messages }), signal: o.signal });
         const j = await r.json().catch(() => ({})); if (!r.ok) throw { code: j.code || (r.status === 429 ? 'rate_limited' : 'error'), text: j.error }; if (o.onText) o.onText({ text: j.text }); return { text: j.text }; };
-      pollMyTickets(); setInterval(pollMyTickets, 60000);
-    } catch (e) { CAP.api = false; }
+      pollMyTickets(); setInterval(pollMyTickets, 60000); pullProjects();
+    } catch (e) { if (e.code !== 401) toast(S.lang === 'ar' ? 'تعذّر الاتصال بالخادم؛ عملك يُحفظ في هذا المتصفح حتى يعود الاتصال.' : 'Server unreachable; your work is kept in this browser until it is back.'); }
   }
   $('#aiFab').style.display = CAP.sample ? 'flex' : 'none';
+  $('#acctBtn').style.display = CAP.api && CAP.me ? '' : 'none';
   renderHeader();
 }
 const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -146,7 +151,7 @@ function noteTickets(items) {
 }
 async function pollMyTickets() {          // website mode: the server returns the signed-in account's own tickets only
   if (!CAP.api) return;
-  try { const r = await api('/api/tickets/status', { method: 'POST', body: '{}' }); noteTickets(r.items || []); } catch (e) {}
+  try { const r = await api('/api/tickets/mine'); noteTickets(r.items || []); } catch (e) {}
 }
 function ticketNo() { const d = new Date(); return `VL-${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}-${Math.random().toString(36).slice(2, 7).toUpperCase()}`; }
 function support() {
@@ -156,10 +161,10 @@ function support() {
   modal(t('support'), `<form id="tkF" onsubmit="return submitTicket(event)"><div class="g2"><label>${ar ? 'الاسم' : 'Name'}<input name="name" required maxlength="80"></label><label>${ar ? 'البريد الإلكتروني' : 'E-mail'}<input name="email" type="email" required maxlength="120" ${CAP.email ? `value="${esc(CAP.email)}" readonly dir="ltr"` : ''}></label></div>
     <div class="g2"><label>${ar ? 'نوع الطلب' : 'Type'}<select name="type">${TICKET_TYPES[S.lang].map(x => `<option>${x}</option>`).join('')}</select></label><label>${ar ? 'القسم المتعلق' : 'Section'}<select name="section">${sections.map(x => `<option>${x}</option>`).join('')}</select></label></div>
     <label>${ar ? 'العنوان' : 'Title'}<input name="title" required maxlength="120"></label><label>${ar ? 'وصف المشكلة' : 'Description'}<textarea name="desc" required maxlength="3000" rows="4"></textarea></label>
-    <input name="website" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px" aria-hidden="true">
+    <input name="website" tabindex="-1" autocomplete="off" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)" aria-hidden="true">
     <button type="submit" class="on">${ic('mail')}${ar ? 'إرسال التذكرة' : 'Submit ticket'}</button></form><div id="tkOut"></div>
     <p class="hint">${live ? (ar ? `تُحفظ التذكرة في قاعدة بيانات البرنامج ويراها المشرف في «لوحة المشرف» ويغيّر حالتها ويرد عليها، وتصلك الحالة هنا${CAP.mail ? ' وعلى بريدك' : ''}. لا يرى أي متدرب تذاكر غيره.` : `Tickets are stored in the program database; supervisors see them in the Supervisor panel, update status and reply. You see the status here${CAP.mail ? ' and by e-mail' : ''}. Trainees never see each other\'s tickets.`) : (ar ? 'قاعدة البيانات غير متاحة في هذا العرض (تحتاج تسجيل دخول وصلاحية Contributor): سيُفتح تطبيق البريد بالرسالة.' : 'Database unavailable in this view (needs sign-in and Contributor access): your mail app will open instead.')}<br>${ar ? 'البريد المعتمد' : 'Official address'}: <b>${IDENT.email}</b></p>
-    ${mine ? `<h4>${ar ? 'تذاكري' : 'My tickets'}</h4>${mine}` : ''}${CAP.admin ? `<button onclick="adminPanel()">${ic('grid')}${ar ? 'لوحة المشرف' : 'Supervisor panel'}</button>` : ''}${CAP.api ? `<p class="hint">${ar ? 'مسجّل الدخول باسم' : 'Signed in as'} <b dir="ltr">${esc(CAP.email)}</b>${CAP.admin ? (ar ? ' (مشرف)' : ' (supervisor)') : ''} · <a href="/cdn-cgi/access/logout">${ar ? 'تسجيل الخروج' : 'Sign out'}</a></p>` : ''}`);
+    ${mine ? `<h4>${ar ? 'تذاكري' : 'My tickets'}</h4>${mine}` : ''}${CAP.admin ? `<button onclick="adminPanel()">${ic('grid')}${ar ? 'لوحة المشرف' : 'Supervisor panel'}</button>` : ''}${CAP.api ? `<p class="hint">${ar ? 'مسجّل الدخول باسم' : 'Signed in as'} <b dir="ltr">${esc(CAP.email)}</b> · <a href="#" onclick="account();return false">${ar ? 'حسابي' : 'My account'}</a></p>` : ''}`);
 }
 let lastTicketAt = 0;
 async function submitTicket(ev) {
@@ -192,7 +197,7 @@ let ADM = { docs: [], q: '', st: 'all' };
 async function adminPanel() {
   if (CAP.api) {
     if (!CAP.admin) return toast(S.lang === 'ar' ? 'لوحة المشرف للمشرفين فقط' : 'Supervisors only');
-    try { const r = await api('/api/admin/tickets'); ADM.docs = [{ uid: 'api', items: r.items || [] }]; renderAdmin(); }
+    try { const r = await api('/api/staff/tickets'); ADM.docs = [{ uid: 'api', items: r.items || [] }]; renderAdmin(); }
     catch (e) { toast(e.text || 'error'); }
     return;
   }
@@ -203,13 +208,13 @@ async function adminPanel() {
 }
 async function adminLog() {
   const ar = S.lang === 'ar';
-  try { const r = await api('/api/admin/log'); modal(ar ? 'سجل إجراءات المشرف' : 'Supervisor action log', `<table class="st"><tr><th>${ar ? 'الوقت' : 'Time'}</th><th>${ar ? 'المشرف' : 'By'}</th><th>${ar ? 'التذكرة' : 'Ticket'}</th><th>${ar ? 'من' : 'From'}</th><th>${ar ? 'إلى' : 'To'}</th><th>${ar ? 'رد' : 'Reply'}</th></tr>${(r.entries || []).map(x => `<tr><td>${new Date(x.t).toLocaleString()}</td><td dir="ltr">${esc(x.by || '—')}</td><td>${esc(x.ticket)}</td><td>${esc(x.from)}</td><td>${esc(x.to)}</td><td>${x.replied ? '✓' : ''}</td></tr>`).join('')}</table><button onclick="adminPanel()">${ar ? 'رجوع' : 'Back'}</button>`); }
+  try { const r = await api('/api/staff/log'); modal(ar ? 'سجل إجراءات المشرف' : 'Supervisor action log', `<table class="st"><tr><th>${ar ? 'الوقت' : 'Time'}</th><th>${ar ? 'المشرف' : 'By'}</th><th>${ar ? 'التذكرة' : 'Ticket'}</th><th>${ar ? 'التغيير' : 'Change'}</th></tr>${(r.entries || []).map(x => `<tr><td>${new Date(x.t).toLocaleString()}</td><td dir="ltr">${esc(x.email || '—')}</td><td>${esc(x.target)}</td><td>${esc(x.detail)}</td></tr>`).join('')}</table><button onclick="adminPanel()">${ar ? 'رجوع' : 'Back'}</button>`); }
   catch (e) { toast(e.text || 'error'); }
 }
 function renderAdmin() {
   const ar = S.lang === 'ar', q = ADM.q.toLowerCase();
   const rows = ADM.docs.flatMap(d => d.items.map((it, i) => ({ ...it, uid: d.uid, i }))).filter(x => (ADM.st === 'all' || x.status === ADM.st) && (!q || (x.no + x.name + x.title + x.email).toLowerCase().includes(q))).sort((a, b) => b.t - a.t);
-  modal(ar ? 'لوحة المشرف — التذاكر' : 'Supervisor — tickets', `<div class="row"><input placeholder="${ar ? 'بحث برقم التذكرة أو الاسم' : 'Search number or name'}" value="${esc(ADM.q)}" onchange="ADM.q=this.value;renderAdmin()" style="flex:1"><select onchange="ADM.st=this.value;renderAdmin()"><option value="all">${ar ? 'كل الحالات' : 'All'}</option>${Object.entries(TK_STATUS).map(([k, v]) => `<option value="${k}" ${ADM.st === k ? 'selected' : ''}>${L(v)}</option>`).join('')}</select><button onclick="adminCSV()">${ic('down')}CSV</button>${CAP.api ? `<button onclick="adminLog()">${ic('clock')}${ar ? 'السجل' : 'Log'}</button><a class="btnlink" href="/cdn-cgi/access/logout">${ar ? 'تسجيل الخروج' : 'Sign out'}</a>` : ''}</div>
+  modal(ar ? 'لوحة المشرف — التذاكر' : 'Supervisor — tickets', `<div class="row"><input placeholder="${ar ? 'بحث برقم التذكرة أو الاسم' : 'Search number or name'}" value="${esc(ADM.q)}" onchange="ADM.q=this.value;renderAdmin()" style="flex:1"><select onchange="ADM.st=this.value;renderAdmin()"><option value="all">${ar ? 'كل الحالات' : 'All'}</option>${Object.entries(TK_STATUS).map(([k, v]) => `<option value="${k}" ${ADM.st === k ? 'selected' : ''}>${L(v)}</option>`).join('')}</select><button onclick="adminCSV()">${ic('down')}CSV</button>${CAP.api ? `<button onclick="adminLog()">${ic('clock')}${ar ? 'السجل' : 'Log'}</button>${CAP.owner ? `<a class="btnlink" href="/owner">${ar ? 'لوحة المالكين' : 'Owners\' dashboard'}</a>` : ''}` : ''}</div>
     <p class="hint">${rows.length} ${ar ? 'تذكرة' : 'tickets'}</p>` + rows.map(x => `<div class="tk"><div class="tkh"><b>${esc(x.no)}</b><span class="st-${esc(x.status)}">${esc(L(TK_STATUS[x.status]))}</span></div>
     <div><b>${esc(x.title)}</b> · ${esc(x.type)} · ${esc(x.section || '')} · ${esc(x.board)}</div><div class="hint">${esc(x.name)} — ${esc(x.email)} — ${new Date(x.t).toLocaleString()}</div><p>${esc(x.desc)}</p>
     ${(x.replies || []).map(r => `<div class="tkr">${esc(r.text)}<small>${new Date(r.t).toLocaleString()}</small></div>`).join('')}
@@ -217,7 +222,7 @@ function renderAdmin() {
 }
 async function adminSave(uid, i) {
   const st = $(`#st_${uid}_${i}`).value, rp = $(`#rp_${uid}_${i}`).value.trim().slice(0, 2000);
-  if (CAP.api) { const it = ADM.docs[0].items[i]; try { await api('/api/admin/tickets/update', { method: 'POST', body: JSON.stringify({ no: it.no, status: st, reply: rp }) }); toast('✓ ' + it.no); adminPanel(); } catch (e) { toast(e.text || 'error'); } return; }
+  if (CAP.api) { const it = ADM.docs[0].items[i]; try { await api('/api/staff/tickets/update', { method: 'POST', body: JSON.stringify({ no: it.no, status: st, reply: rp }) }); toast('✓ ' + it.no); adminPanel(); } catch (e) { toast(e.text || 'error'); } return; }
   const ref = CAP.db.doc('tickets/' + uid), snap = await ref.get(); if (!snap.exists) return;
   const items = JSON.parse(JSON.stringify(snap.data().items || [])); const it = items[i]; if (!it) return;
   const before = it.status; it.status = st; if (rp) it.replies = [...(it.replies || []), { text: rp, t: Date.now() }];
@@ -231,3 +236,47 @@ function adminCSV() {
   const rows = ADM.docs.flatMap(d => d.items).map(x => [x.no, new Date(x.t).toISOString(), x.name, x.email, x.type, x.section, x.board, x.status, x.title, x.desc].map(q).join(','));
   saveFile('tickets.csv', '﻿no,date,name,email,type,section,board,status,title,description\n' + rows.join('\n'), 'CSV');
 }
+
+// ---------- account (own website): who is signed in, password, sign-out, owners' dashboard ----------
+const ROLE_NAME = { owner: { ar: 'مالك', en: 'Owner' }, supervisor: { ar: 'مشرف', en: 'Supervisor' }, trainee: { ar: 'متدرب', en: 'Trainee' } };
+function account() {
+  if (!CAP.me) return; const ar = S.lang === 'ar', u = CAP.me;
+  modal(ar ? 'حسابي' : 'My account', `<p><b>${esc(u.name)}</b><br><span dir="ltr">${esc(u.email)}</span> · ${L(ROLE_NAME[u.role])}</p>
+    <div class="row">${CAP.owner ? `<a class="btnlink" href="/owner">${ic('grid')}${ar ? 'لوحة المالكين' : 'Owners\' dashboard'}</a>` : ''}${CAP.admin ? `<button onclick="adminPanel()">${ic('mail')}${ar ? 'لوحة التذاكر' : 'Tickets panel'}</button>` : ''}</div>
+    <h4>${ar ? 'تغيير كلمة المرور' : 'Change password'}</h4><form onsubmit="return pwChange(event)"><label>${ar ? 'الحالية' : 'Current'}<input name="current" type="password" required autocomplete="current-password" dir="ltr"></label>
+    <label>${ar ? 'الجديدة (10 أحرف على الأقل، حروف وأرقام)' : 'New (10+ characters, letters and digits)'}<input name="password" type="password" required autocomplete="new-password" dir="ltr"></label>
+    <label>${ar ? 'تأكيد الجديدة' : 'Confirm new'}<input name="confirm" type="password" required autocomplete="new-password" dir="ltr"></label><button class="on" type="submit">${ic('check')}${ar ? 'حفظ' : 'Save'}</button></form>
+    <div class="row" style="margin-top:12px"><button onclick="signOut(false)">${ar ? 'تسجيل الخروج' : 'Sign out'}</button><button style="background:#5a1d20;border-color:#8b2c30" onclick="signOut(true)">${ar ? 'الخروج من جميع الأجهزة' : 'Sign out of all devices'}</button></div>
+    <p class="hint">${ar ? `تنتهي الجلسة تلقائيًا بعد خمول؛ عملك محفوظ.` : 'The session ends automatically after inactivity; your work is saved.'}</p>`);
+}
+async function pwChange(ev) {
+  ev.preventDefault(); const o = Object.fromEntries(new FormData(ev.target).entries()), ar = S.lang === 'ar';
+  if (o.password !== o.confirm) { toast(ar ? 'تأكيد كلمة المرور لا يطابق' : 'Passwords do not match'); return false; }
+  try { await api('/api/auth/password', { method: 'POST', body: JSON.stringify(o) }); closeModal(); toast(ar ? '✓ تم تغيير كلمة المرور وإنهاء جلساتك الأخرى' : '✓ Password changed; other sessions ended'); }
+  catch (e) { toast((e.text || 'error').split(' — ')[ar ? 0 : 1] || e.text); }
+  return false;
+}
+async function signOut(all) {
+  if (all && !confirm(S.lang === 'ar' ? 'الخروج من جميع أجهزتك بما فيها هذا؟' : 'Sign out of every device, including this one?')) return;
+  saveNow(); await pushProjects(); try { await api(all ? '/api/auth/logout-all' : '/api/auth/logout', { method: 'POST', body: '{}' }); } catch (e) {} location.replace('/login');
+}
+// ---------- projects kept on the server too (own website): a copy of every saved project, restored on any device ----------
+const pushQ = new Map(); let pushTimer = null;
+function queueProject(board, name, data) { if (!CAP.api) return; pushQ.set(board + '\u0000' + name, { board, name, data }); clearTimeout(pushTimer); pushTimer = setTimeout(pushProjects, 8000); }
+async function pushProjects() {
+  clearTimeout(pushTimer); const items = [...pushQ.values()]; pushQ.clear();
+  for (const it of items) { try { await api('/api/projects', { method: 'PUT', body: JSON.stringify(it) }); } catch (e) { if (e.code !== 401) pushQ.set(it.board + '\u0000' + it.name, it); } }
+}
+async function pullProjects() {
+  try {
+    const r = await api('/api/projects'); let n = 0;
+    for (const p of r.items || []) {
+      const list = store.get(`${p.board}:list`, []);
+      if (!list.includes(p.name) && sanitizeProject(p.data, p.board)) { store.set(`${p.board}:p:${p.name}`, sanitizeProject(p.data, p.board)); store.set(`${p.board}:list`, [...list, p.name]); n++; }
+    }
+    if (n) toast(S.lang === 'ar' ? `استُرجع ${n} مشروع محفوظ في حسابك` : `${n} project(s) restored from your account`);
+  } catch (e) {}
+}
+function dropProject(board, name) { if (CAP.api) api('/api/projects', { method: 'DELETE', body: JSON.stringify({ board, name }) }).catch(() => {}); }
+let errSent = 0;
+function reportError(msg) { if (!CAP.api || Date.now() - errSent < 30000) return; errSent = Date.now(); api('/api/errors', { method: 'POST', body: JSON.stringify({ msg, build: IDENT.build, board: S.board }) }).catch(() => {}); }

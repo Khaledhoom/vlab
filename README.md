@@ -25,8 +25,9 @@ python3 tools/run_tests.py --report docs/TEST_REPORT.md   # all suites; needs No
 Suites without their tool are reported as **SKIPPED**, never as passed.
 
 ## Build and host
-`python3 build.py` → `dist/index.html` (one self-contained page). Private hosting for college accounts only (`<number>@tvtc.edu.sa`, one-time code by Cloudflare Access) with tickets,
-supervisor panel and e-mail on one free Cloudflare Worker: see [`README_AR.md`](README_AR.md).
+`python3 build.py` → `dist/` (the lab as one self-contained page, plus login, owners' dashboard and terms pages). The website —
+accounts with college e-mail verification, password sign-in and recovery, sessions, owners' dashboard, audit log — runs on one
+Cloudflare Worker with a D1 database: see [`README_AR.md`](README_AR.md).
 
 ## Honest limits
 The instruments are educational simulations built from published specifications (display counts, ranges, input

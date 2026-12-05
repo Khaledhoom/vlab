@@ -66,3 +66,15 @@ engine.js (محرك MNA + نيوتن + تكامل شبه منحرف + noncon) ·
 - نُفّذ: الشعار الرسمي كاملًا (assets/tvtc_logo.png، قص الحواف فقط)، زرّا «تفريغ البورد بالكامل» (يحذف العناصر والأسلاك والمجسات ويُبقي الإعدادات) و«إعادة ضبط البورد» (كل شيء للافتراضي) في app.js boardActionDlg/doBoardAction مع حفظ نسخة saveNow(true) وتراجع بخطوة، اسم المساعد «المتدرب الآلي – AI Engineering Assistant»، إزالة روابط GitHub من الواجهة (الأخطاء عبر التذاكر مع رقم الإصدار وآخر خطأ).
 - المرحلة التالية المقررة: نظام حسابات خاص على Cloudflare Worker + D1 (SQL باستعلامات مُعدّة): تسجيل ببريد جامعي + تحقق بالبريد، دخول بكلمة مرور (PBKDF2-SHA256 600k — يحتاج Workers Paid 5$/شهر لأن الخطة المجانية 10ms CPU)، استعادة برمز لمرة واحدة، جلسات HttpOnly/Secure/SameSite مع خمول قابل للتعديل وخروج من كل الأجهزة، TOTP للمالكين، لوحة مالكين (مستخدمون، جلسات، سجل دخول، سجل تدقيق بسلسلة تجزئة، وضع صيانة، النطاقات المسموحة)، ثم مركز الشروحات، ثم أوامر المتدرب الآلي بتأكيد. يحل محل Cloudflare Access.
 - يحتاج من المالكين: نطاق خاص باسمهما + حساب Cloudflare باسمهما + Resend على النطاق (للتحقق والاستعادة).
+
+## 2026-12-05 (مساءً) — المرحلة الثانية من RAT 2026: الحسابات ولوحة المالكين (اكتملت ومختبرة)
+- الخادم: worker/src/{index,core,auth,app_api,owner}.js على Cloudflare Worker + D1 (worker/migrations/0001_accounts.sql). حلّ محل Cloudflare Access.
+- الصفحات: site/{login,owner,terms}.html + site/common.css، يبنيها build.py إلى dist/ مع المعمل (index.html). الخادم: «/» و«/index.html» تتطلب جلسة، «/owner» للمالك فقط، «/login» «/terms» «/verify?token» عامة، وغيرها 404.
+- كلمات المرور: PBKDF2-SHA256 بـ 6 مراحل × 100k = 600k (حد Workers 100k لكل استدعاء)، يتطلب Workers Paid. الاختبارات تستخدم PW_STAGES/PW_ITER صغيرة.
+- المالكان مزروعان في الهجرة بلا كلمة مرور؛ يضعانها عبر «نسيت كلمة المرور». لا يمكن سحب صلاحيتهما أو إيقافهما أو حذفهما (target() في owner.js). TOTP لهما.
+- سجل التدقيق: جدول audit مع triggers تمنع UPDATE/DELETE + سلسلة SHA-256 (auditIntegrity).
+- CSRF: ترويسة x-vlab: 1 + Origin مطابق + SameSite=Strict. CSP بدون مصادر خارجية (unsafe-inline لازم للمعمل).
+- الاختبار: worker/test/worker.test.js (19) على d1_shim.mjs (node:sqlite + الهجرة الحقيقية)، e2e/smoke.py وضع api (41 فحصًا عبر الواجهة: دخول/تسجيل/تفعيل/مالك/تعليق/رد/خروج)، e2e/local_api.mjs يلتقط البريد في /__test/outbox. المجموع 211/211.
+- النشر: CI يطبق «d1 migrations apply vlab --remote» ثم deploy، ولا ينشر ما دامت قيم REPLACE_WITH في wrangler.toml.
+- ينتظر من المالكين: نطاق باسمهما، Cloudflare Workers Paid + D1، Resend على النطاق (README_AR.md خطوات 1–7).
+- التالي: إدارة المحتوى من لوحة المالكين، مركز الشروحات الهندسية، أوامر المتدرب الآلي بتأكيد، باقي الوثيقة (مقطوعة عند §9.4).

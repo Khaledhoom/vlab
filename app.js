@@ -9,7 +9,7 @@ const IDENT = {
 };
 const TX = {
   ar: { lib: 'المكتبة', parts: 'العناصر', wires: 'الأسلاك', power: 'التغذية', exps: 'التجارب', inst: 'أجهزة القياس', run: 'تشغيل', stop: 'إيقاف',
-    newP: 'مشروع جديد', openP: 'فتح', guide: 'دليل الاستخدام', analysis: 'مركز التحليل', exportP: 'تصدير', spice: 'تصدير Netlist SPICE', importP: 'استيراد', clear: 'تفريغ البورد بالكامل', reset: 'إعادة ضبط البورد', hist: 'الإصدارات', report: 'تقرير', check: 'فحص الدائرة', about: 'عن المشروع', support: 'الدعم والشكاوى',
+    newP: 'مشروع جديد', openP: 'فتح', guide: 'دليل الاستخدام', analysis: 'مركز التحليل', exportP: 'تصدير', spice: 'تصدير Netlist SPICE', importP: 'استيراد', clear: 'تفريغ البورد بالكامل', reset: 'إعادة ضبط البورد', hist: 'الإصدارات', report: 'تقرير', check: 'فحص الدائرة', about: 'عن المشروع', support: 'الدعم والشكاوى', acct: 'حسابي',
     focus: 'وضع التركيز', mains: 'مفتاح الشبكة MAINS', on: 'تشغيل', off: 'إطفاء', search: 'بحث عن عنصر…',
     pickPin: 'اضغط على الثقب لطرف', wireA: 'اختر نقطة بداية السلك', wireB: 'اختر نقطة نهاية السلك', probeAt: 'اختر الثقب لمجس', simOff: 'المحاكاة متوقفة', simOn: 'المحاكاة تعمل',
     t: 'زمن المحاكاة', warn: 'تنبيهات', none: 'لا توجد', rotate: 'تدوير', del: 'حذف', props: 'خصائص العنصر', nothing: 'لم يُحدد عنصر. اسحب عنصرًا من المكتبة أو اضغط عليه ثم اضغط على ثقوب البورد.',
@@ -18,7 +18,7 @@ const TX = {
     tip: 'الطرف', clip: 'مشبك الأرضي', autoset: 'ضبط تلقائي', save: 'حفظ صورة', csv: 'CSV', closed: 'مغلق', open: 'مفتوح', toggle: 'تبديل',
     projName: 'اسم المشروع:', askAI: 'اسأل المتدرب الآلي', aiTitle: 'المتدرب الآلي', aiShare: 'مشاركة حالة الدائرة', aiTeach: 'وضع تعليمي خطوة بخطوة', aiPh: 'اكتب سؤالك الهندسي…', file: 'ملف', saveNow: 'حفظ الآن', more: 'المزيد', lang: 'English', saved: 'محفوظ تلقائيًا', close: 'إغلاق', print: 'طباعة / حفظ PDF' },
   en: { lib: 'Library', parts: 'Components', wires: 'Wires', power: 'Power', exps: 'Experiments', inst: 'Instruments', run: 'Run', stop: 'Stop',
-    newP: 'New project', openP: 'Open', guide: 'User guide', analysis: 'Analysis centre', exportP: 'Export', spice: 'Export SPICE netlist', importP: 'Import', clear: 'Clear Entire Board', reset: 'Reset Board', hist: 'Versions', report: 'Report', check: 'Check circuit', about: 'About', support: 'Support',
+    newP: 'New project', openP: 'Open', guide: 'User guide', analysis: 'Analysis centre', exportP: 'Export', spice: 'Export SPICE netlist', importP: 'Import', clear: 'Clear Entire Board', reset: 'Reset Board', hist: 'Versions', report: 'Report', check: 'Check circuit', about: 'About', support: 'Support', acct: 'My account',
     focus: 'Focus mode', mains: 'MAINS switch', on: 'On', off: 'Off', search: 'Search component…',
     pickPin: 'Tap the socket for pin', wireA: 'Pick the wire start point', wireB: 'Pick the wire end point', probeAt: 'Pick the socket for probe', simOff: 'Simulation stopped', simOn: 'Simulation running',
     t: 'Sim time', warn: 'Warnings', none: 'none', rotate: 'Rotate', del: 'Delete', props: 'Properties', nothing: 'Nothing selected. Drag a part from the library, or tap it and then tap board sockets.',
@@ -32,7 +32,7 @@ const ICONS = {
   folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>', plus: '<path d="M12 5v14M5 12h14"/>', minus: '<path d="M5 12h14"/>',
   save: '<path d="M5 3h11l3 3v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v5h8V3M7 21v-7h10v7"/>', help: '<circle cx="12" cy="12" r="9"/><path d="M9.6 9.2a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.6"/><path d="M12 17h.01"/>', chart: '<path d="M4 19V5M4 19h16"/><path d="m7 15 4-5 3 3 5-7"/>', clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   up: '<path d="M12 16V4m-5 5 5-5 5 5"/><path d="M4 20h16"/>', down: '<path d="M12 4v12m-5-5 5 5 5-5"/><path d="M4 20h16"/>', doc: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/>',
-  trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>', check: '<path d="M9 12l2 2 4-4"/><circle cx="12" cy="12" r="9"/>', mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6"/>', trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>', check: '<path d="M9 12l2 2 4-4"/><circle cx="12" cy="12" r="9"/>', mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>', focus: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>', expand: '<path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/>',
   x: '<path d="M6 6l12 12M18 6 6 18"/>', fit: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><rect x="8" y="8" width="8" height="8" rx="1"/>', rotate: '<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>',
   grid: '<rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/>',
@@ -49,7 +49,7 @@ function fullScr() { try { (document.fullscreenElement ? document.exitFullscreen
 function importDlg() { modal(t('importP'), `<label>${S.lang === 'ar' ? 'ملف .json' : '.json file'}<input type="file" accept=".json" onchange="importProject(this.files[0]);closeModal()"></label><label>${S.lang === 'ar' ? 'أو الصق نص المشروع' : 'or paste project text'}<textarea id="impT" rows="6" style="direction:ltr"></textarea></label><button class="on" onclick="importText($('#impT').value);closeModal()">${ic('down')}${t('importP')}</button>`); }
 function moreMenu() {
   const b = (f, i, k) => `<button class="lst" onclick="closeModal();${f}">${ic(i)}${t(k)}</button>`;
-  modal(t('more'), b('guide()', 'help', 'guide') + b('analysisCenter()', 'chart', 'analysis') + b('newProject()', 'plus', 'newP') + b('openProject()', 'folder', 'openP') + b('showHistory()', 'clock', 'hist') + b('exportProject()', 'up', 'exportP') + b('exportSpice()', 'up', 'spice') + b('importDlg()', 'down', 'importP') + b('report()', 'doc', 'report') + b('doctorPanel()', 'check', 'check') + b('support()', 'mail', 'support') + b('about()', 'info', 'about') + b('toggleLang()', 'menu', 'lang') + b('clearBoard()', 'trash', 'clear') + b('resetBoard()', 'undo', 'reset'));
+  modal(t('more'), b('guide()', 'help', 'guide') + b('analysisCenter()', 'chart', 'analysis') + b('newProject()', 'plus', 'newP') + b('openProject()', 'folder', 'openP') + b('showHistory()', 'clock', 'hist') + b('exportProject()', 'up', 'exportP') + b('exportSpice()', 'up', 'spice') + b('importDlg()', 'down', 'importP') + b('report()', 'doc', 'report') + b('doctorPanel()', 'check', 'check') + b('support()', 'mail', 'support') + (CAP.api ? b('account()', 'user', 'acct') : '') + b('about()', 'info', 'about') + b('toggleLang()', 'menu', 'lang') + b('clearBoard()', 'trash', 'clear') + b('resetBoard()', 'undo', 'reset'));
 }
 const WIRE_COLORS = [['#d32f2f', 'أحمر', 'Red'], ['#1e5bd6', 'أزرق', 'Blue'], ['#1b1b1b', 'أسود', 'Black'], ['#f2c200', 'أصفر', 'Yellow'], ['#1f9d3a', 'أخضر', 'Green'], ['#f4f4f4', 'أبيض', 'White'], ['#f07c00', 'برتقالي', 'Orange'], ['#7b3fbf', 'بنفسجي', 'Purple']];
 const S = { lang: 'ar', board: 'B1', P: null, names: {}, mode: { k: 'select' }, sel: null, undo: [], redo: [], running: false, last: null, view: null, sockets: [], sockMap: {}, dirty: false };
@@ -137,7 +137,7 @@ let saveTimer = null;
 function saveNow(keepVersion) {          // keepVersion === true stores a version now (before clearing a board)
   clearTimeout(saveTimer); saveTimer = null;
   const b = S.board, n = S.names[b], data = S.P;
-  const ok = store.set(`${b}:p:${n}`, data);
+  const ok = store.set(`${b}:p:${n}`, data); queueProject(b, n, data);
   const list = store.get(`${b}:list`, []); if (!list.includes(n)) { list.push(n); store.set(`${b}:list`, list); }
   const h = store.get(`${b}:h:${n}`, []);
   if (keepVersion === true || !h.length || Date.now() - h[h.length - 1].t > 30000) { h.push({ t: Date.now(), d: data }); while (h.length > 15) h.shift(); store.set(`${b}:h:${n}`, h); }
@@ -189,8 +189,8 @@ let lastAppMsg = '';
 function appError(msg) {
   lastAppMsg = String(msg || '').slice(0, 300);
   if (Date.now() - lastAppErr < 4000) return; lastAppErr = Date.now(); const ar = S.lang === 'ar';
-  toast(ar ? `حدث خطأ غير متوقع في البرنامج — جرّب ↶ تراجع عن آخر خطوة، أو أوقف المحاكاة وشغّلها، أو أعد تحميل الصفحة (عملك محفوظ). إن تكرر سجّله من «الدعم ← GitHub Issues» (يُرفق نص الخطأ تلقائيًا).` : `Unexpected program error — try ↶ undo, stop and run again, or reload (your work is saved). If it repeats, log it from Support → GitHub Issues (the error text is attached).`);
-  console.error('[vlab]', msg);
+  toast(ar ? `حدث خطأ غير متوقع في البرنامج — جرّب ↶ تراجع عن آخر خطوة، أو أوقف المحاكاة وشغّلها، أو أعد تحميل الصفحة (عملك محفوظ). إن تكرر أرسل تذكرة من «الدعم» (يُرفق نص الخطأ ورقم الإصدار تلقائيًا).` : `Unexpected program error — try ↶ undo, stop and run again, or reload (your work is saved). If it repeats, send a ticket from Support (the error text and build are attached).`);
+  console.error('[vlab]', msg); reportError(lastAppMsg);
 }
 addEventListener('error', e => appError(e.message));
 addEventListener('unhandledrejection', e => appError(String(e.reason && e.reason.message || e.reason)));
@@ -717,7 +717,7 @@ function openProject() {
 }
 function deleteProject(i) {                 // the open project cannot be deleted; others are removed with their saved versions
   const list = store.get(`${S.board}:list`, []), n = list[i]; if (n == null || n === S.names[S.board]) return;
-  store.set(`${S.board}:list`, list.filter((_, k) => k !== i)); try { localStorage.removeItem(`vlab:${S.board}:p:${n}`); localStorage.removeItem(`vlab:${S.board}:h:${n}`); } catch (e) {}
+  store.set(`${S.board}:list`, list.filter((_, k) => k !== i)); dropProject(S.board, n); try { localStorage.removeItem(`vlab:${S.board}:p:${n}`); localStorage.removeItem(`vlab:${S.board}:h:${n}`); } catch (e) {}
   toast(S.lang === 'ar' ? `حُذف المشروع «${n}»` : `Deleted project “${n}”`); openProject();
 }
 function openNamed(n) { saveNow(); S.names[S.board] = n; S.P = loadProject(S.board, n); S.undo = []; S.redo = []; S.sel = null; closeModal(); renderDyn(); renderAll(); sendNet(); }

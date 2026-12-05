@@ -1,6 +1,6 @@
 # Third-party components and material — المكونات الخارجية
 
-The page delivered to users (`dist/index.html`) contains **no third-party code, fonts, images or videos**, except the
+The pages delivered to users (`dist/index.html`, `login.html`, `owner.html`, `terms.html`) contain **no third-party code, fonts, images or videos**, except the
 TVTC logo. Everything else in it (simulation engine, boards, instruments, parts, guide texts) was written for this project.
 
 | Component | Where | Source / version | Licence | Use |
@@ -10,7 +10,7 @@ TVTC logo. Everything else in it (simulation engine, boards, instruments, parts,
 | ngspice | Test machines only (not shipped) | ngspice-42, https://ngspice.sourceforge.io | BSD-3-Clause (core) | Independent cross-check of the engine in tests |
 | Playwright + Chromium | Test machines only (not shipped) | https://playwright.dev | Apache-2.0 (Chromium: BSD-3-Clause) | Browser tests |
 | Node.js, Python | Build/test machines only | — | MIT / PSF | Build and tests |
-| Cloudflare Workers, KV, Access; Resend; Anthropic API | Hosting services (accounts of the owners) | — | Service terms of each provider | Hosting, storage, e-mail, AI Engineering Assistant — optional, enabled only with the owners' accounts |
+| Cloudflare Workers (Paid), D1, Registrar; Resend; Anthropic API | Hosting services (accounts of the owners) | — | Service terms of each provider | Hosting, storage, e-mail, AI Engineering Assistant — optional, enabled only with the owners' accounts |
 
 Instrument names (Fluke 117, UNI-T UT139A, Tektronix TDS 2002B) identify the real instruments the simulation refers
 to; they are trademarks of their owners and no logo or artwork of theirs is used.

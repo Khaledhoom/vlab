@@ -1,21 +1,21 @@
 # Test report — Virtual Engineering Lab
 
-- Date: 2026-12-05 11:18 UTC
-- Commit: `65d8ecf`
-- Result: **ALL PASSED** — 179/179 checks passed
+- Date: 2026-12-05 11:40 UTC
+- Commit: `01c8eb2`
+- Result: **ALL PASSED** — 211/211 checks passed
 - Environment: Node v22.23.5, Python 3.13.18, ngspice present
 
 | Suite | Result | Checks | Time | What it proves |
 |---|---|---|---|---|
-| Engine vs theory | PASS | 25/25 | 2.0 s | Ohm/KVL/KCL, RC/RL/RLC, diodes, rectifiers, BJT, power — against closed-form results |
-| Devices vs theory | PASS | 33/33 | 0.3 s | op-amps, logic, 555, regulators, relay, motor, lamp, sensors |
-| Instrument read-outs | PASS | 27/27 | 0.1 s | multimeter display logic and oscilloscope automatic measurements |
-| Cross-validation with ngspice | PASS | 18/18 | 1.7 s | same circuits solved by the independent ngspice simulator |
-| Website backend | PASS | 9/9 | 0.3 s | college-account gate (signed Access token), own tickets only, supervisors, audit log, AI proxy, limits |
-| Browser: lab | PASS | 10/10 | 4.7 s | circuit on Board 4, Fluke 117 reading, no page errors |
-| Browser: circuit doctor | PASS | 21/21 | 45.9 s | 20 deliberate wiring/measurement faults + one correct circuit |
-| Browser: import validation | PASS | 17/17 | 2.4 s | hostile/broken project files, engineering limits, round-trip |
-| Browser: private site | PASS | 19/19 | 15.3 s | college sign-in → lab → ticket → other trainee blind → supervisor reply, against the real Worker code |
+| Engine vs theory | PASS | 25/25 | 1.7 s | Ohm/KVL/KCL, RC/RL/RLC, diodes, rectifiers, BJT, power — against closed-form results |
+| Devices vs theory | PASS | 33/33 | 0.2 s | op-amps, logic, 555, regulators, relay, motor, lamp, sensors |
+| Instrument read-outs | PASS | 27/27 | 0.0 s | multimeter display logic and oscilloscope automatic measurements |
+| Cross-validation with ngspice | PASS | 18/18 | 1.6 s | same circuits solved by the independent ngspice simulator |
+| Website backend | PASS | 19/19 | 0.4 s | accounts on the real D1 schema: sign-up policy, verification, sign-in, lockout, sessions, recovery, 2-step, CSRF, owners only, protected owners, audit chain, tickets, projects, backup |
+| Browser: lab | PASS | 10/10 | 4.4 s | circuit on Board 4, Fluke 117 reading, no page errors |
+| Browser: circuit doctor | PASS | 21/21 | 44.9 s | 20 deliberate wiring/measurement faults + one correct circuit |
+| Browser: import validation | PASS | 17/17 | 2.5 s | hostile/broken project files, engineering limits, round-trip |
+| Browser: private site | PASS | 41/41 | 32.3 s | login page → sign-up → activation link → lab → ticket → server project → owner recovery link → dashboard → suspend/re-activate → reply → sign-out |
 
 ## Engine vs ngspice (independent reference)
 

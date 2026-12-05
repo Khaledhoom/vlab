@@ -84,6 +84,13 @@ const GUIDE = [
     <li><b>التقرير</b>: صورة الدائرة والعناصر والقياسات والتنبيهات، مع خانات قابلة للكتابة لاسم التجربة والاستنتاج.</li>
     <li>إذا لم يُتح التنزيل في نافذة العرض تظهر البيانات في مربع نسخ.</li></ul>`],
     en: ['Projects and files', `<ul><li>Each board autosaves. File menu: new, open, versions (restore), export/import (.vlab.json), reset board.</li><li><b>Export SPICE netlist</b>: a .cir file for ngspice or LTspice to verify the lab’s results independently.</li><li><b>Report</b>: circuit picture, parts, readings and warnings, with editable title and conclusion.</li><li>Where downloads are blocked, data is shown in a copy box.</li></ul>`] },
+  { id: 'account', ar: ['الحساب والدخول (على موقع المشروع)', `<ul>
+    <li><b>الدخول</b>: بالبريد الجامعي (رقمك@tvtc.edu.sa) وكلمة المرور. أول مرة: «إنشاء حساب جديد» ثم افتح رابط التفعيل الذي يصل إلى بريدك خلال 24 ساعة.</li>
+    <li><b>نسيت كلمة المرور؟</b> من صفحة الدخول: يصلك رابط صالح 30 دقيقة لمرة واحدة؛ بعد تعيين كلمة جديدة تنتهي جلساتك القديمة.</li>
+    <li><b>حسابي</b> (زر في الأعلى): تغيير كلمة المرور، تسجيل الخروج، أو الخروج من جميع الأجهزة. تنتهي الجلسة تلقائيًا بعد خمول، وعملك محفوظ.</li>
+    <li><b>مشاريعك</b> تُحفظ في حسابك أيضًا، فتجدها عند الدخول من جهاز آخر.</li>
+    <li><b>المالكون</b>: «لوحة المالكين» لإدارة المستخدمين والجلسات والسجلات والإعدادات والنسخ الاحتياطي.</li></ul>`],
+    en: ['Account and sign-in (project website)', `<ul><li><b>Sign in</b> with your college e-mail (ID@tvtc.edu.sa) and password. First time: “Create a new account”, then open the activation link sent to your mailbox within 24 hours.</li><li><b>Forgot password?</b> on the sign-in page sends a 30-minute single-use link; setting a new password ends your old sessions.</li><li><b>My account</b> (top button): change password, sign out, or sign out of all devices. Sessions end after inactivity; your work is saved.</li><li><b>Your projects</b> are also kept in your account and appear when you sign in on another device.</li><li><b>Owners</b>: the owners' dashboard manages users, sessions, logs, settings and backups.</li></ul>`] },
   { id: 'help', ar: ['التجارب والمتدرب الآلي والدعم', `<ul>
     <li>تبويب <b>التجارب</b>: أدلة تجارب بخطوات وقوانين.</li>
     <li><b>المتدرب الآلي</b> (الزر العائم): يشرح البرنامج والدوائر، ويقرأ دائرتك وقراءاتها عند موافقتك، ولا يعدّل الدائرة بنفسه.</li>

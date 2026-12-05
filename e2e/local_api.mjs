@@ -1,24 +1,20 @@
-// Runs the private site Worker (worker/src/index.js) on this machine — built page from dist/, in-memory KV — for
-// end-to-end tests in CI. Cloudflare Access is played by this file: the cookie "e2e_user=<e-mail>" stands for a
-// completed one-time-code sign-in, and the request reaches the Worker with a signed Access token for that address.
+// Runs the site Worker (worker/src/index.js) on this machine for end-to-end tests: built pages from dist/, the real D1
+// migration schema on in-memory SQLite, and a captured mailbox readable at /__test/outbox (this harness only).
 // usage: node e2e/local_api.mjs <port>
 import http from 'node:http';
 import fs from 'node:fs';
 import worker from '../worker/src/index.js';
-import { TEAM, AUD, CERTS, token, isCerts } from '../worker/test/access_stub.mjs';
-const port = +(process.argv[2] || 8787), page = fs.readFileSync(new URL('../dist/index.html', import.meta.url));
-const m = new Map();
-const VLAB = { async get(k) { return m.has(k) ? m.get(k) : null; }, async put(k, v) { m.set(k, v); },
-  async list({ prefix }) { return { keys: [...m.keys()].filter(k => k.startsWith(prefix)).map(name => ({ name })), list_complete: true }; } };
-const ASSETS = { fetch: async () => new Response(page, { headers: { 'content-type': 'text/html; charset=utf-8' } }) };
-const env = { VLAB, ASSETS, ACCESS_TEAM: TEAM, ACCESS_AUD: AUD, ADMIN_EMAILS: '446223482@tvtc.edu.sa,446248065@tvtc.edu.sa' };
+import { d1 } from '../worker/test/d1_shim.mjs';
+const port = +(process.argv[2] || 8787), outbox = [];
+const ASSETS = { fetch: async r => { const f = new URL('../dist' + new URL(r.url).pathname, import.meta.url);
+  return fs.existsSync(f) ? new Response(fs.readFileSync(f), { headers: { 'content-type': 'text/html; charset=utf-8' } }) : new Response('missing', { status: 404 }); } };
+const env = { DB: d1(), ASSETS, DEV_HTTP: '1', RESEND_API_KEY: 'test', MAIL_FROM: 'Lab <no-reply@lab.test>', SITE_URL: `http://127.0.0.1:${port}`, PW_STAGES: '2', PW_ITER: '2000' };
 const realFetch = globalThis.fetch;
-globalThis.fetch = (url, init) => isCerts(url) ? Promise.resolve(new Response(JSON.stringify(CERTS))) : realFetch(url, init);
+globalThis.fetch = (url, init) => String(url).startsWith('https://api.resend.com/') ? (outbox.push(JSON.parse(init.body)), Promise.resolve(new Response('{"id":"t"}'))) : realFetch(url, init);
 http.createServer(async (req, res) => {
+  if (req.url === '/__test/outbox') { res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify(outbox)); }
   const chunks = []; for await (const c of req) chunks.push(c);
-  const user = /(?:^|;\s*)e2e_user=([^;]+)/.exec(req.headers.cookie || ''), headers = { ...req.headers };
-  if (user) headers['cf-access-jwt-assertion'] = token(decodeURIComponent(user[1]));
-  const r = await worker.fetch(new Request(`http://127.0.0.1:${port}${req.url}`, { method: req.method, headers, body: ['GET', 'HEAD'].includes(req.method) ? undefined : Buffer.concat(chunks) }), env);
+  const r = await worker.fetch(new Request(`http://127.0.0.1:${port}${req.url}`, { method: req.method, headers: req.headers, body: ['GET', 'HEAD'].includes(req.method) ? undefined : Buffer.concat(chunks), redirect: 'manual' }), env);
   const h = {}; r.headers.forEach((v, k) => { h[k] = v; });
   res.writeHead(r.status, h); res.end(Buffer.from(await r.arrayBuffer()));
 }).listen(port, '127.0.0.1', () => console.log('site ready'));

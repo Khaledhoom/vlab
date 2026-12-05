@@ -1,6 +1,4 @@
-# The Virtual Engineering Lab as a private website on one Cloudflare Worker (free plan), behind Cloudflare Access.
-# Setup (README_AR.md): create the KV namespace and paste its id below; create the Access application (e-mail one-time
-# code, policy: e-mails ending in @tvtc.edu.sa) and copy its team name and AUD tag below; GitHub Actions builds and deploys.
+# The Virtual Engineering Lab: one Cloudflare Worker (pages + API) with a D1 database. Setup: README_AR.md.
 name = "vlab"
 main = "src/index.js"
 compatibility_date = "2026-11-01"
@@ -10,13 +8,16 @@ directory = "../dist"
 binding = "ASSETS"
 run_worker_first = true
 
-[[kv_namespaces]]
-binding = "VLAB"
-id = "REPLACE_WITH_KV_NAMESPACE_ID"
+[[d1_databases]]
+binding = "DB"
+database_name = "vlab"
+database_id = "REPLACE_WITH_D1_DATABASE_ID"
+migrations_dir = "migrations"
+
+[triggers]
+crons = ["17 3 * * *"]          # daily clean-up of expired sessions, links and old logs
 
 [vars]
-ACCESS_TEAM = "REPLACE_WITH_ACCESS_TEAM_NAME"
-ACCESS_AUD = "REPLACE_WITH_ACCESS_AUD_TAG"
-ADMIN_EMAILS = "446223482@tvtc.edu.sa,446248065@tvtc.edu.sa"
-MAIL_FROM = ""
+SITE_URL = "REPLACE_WITH_https://your-domain"
+MAIL_FROM = "REPLACE_WITH_Lab <no-reply@your-domain>"
 AI_MODEL = "claude-sonnet-5-5"

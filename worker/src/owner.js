@@ -1,0 +1,164 @@
+// Owners' dashboard API. Every route here requires role "owner"; any other caller is refused and the attempt is audited.
+// Owner accounts are protected: nobody can suspend, delete, demote or edit them through the API.
+import { now, clean, normEmail, fail, audit, auditIntegrity, revokeUser, newToken, sendMail, mailReady, siteURL, settings } from './core.js';
+import { emailAllowed } from './auth.js';
+
+const ROLES = ['supervisor', 'trainee'];
+const SETTINGS = { allowed_domains: v => /^[a-z0-9.-]+(,[a-z0-9.-]+)*$/.test(v), allowed_emails: v => v === '' || /^[^,\s]+@[^,\s]+(,[^,\s]+@[^,\s]+)*$/.test(v),
+  digits_only: v => v === '0' || v === '1', registration_open: v => v === '0' || v === '1', maintenance: v => v === '0' || v === '1',
+  idle_minutes: v => /^\d+$/.test(v) && +v >= 5 && +v <= 1440, maintenance_msg: v => v.length >= 3 && v.length <= 300 };
+const csv = rows => rows.length ? [Object.keys(rows[0]).join(','), ...rows.map(r => Object.values(r).map(v => `"${String(v == null ? '' : v).replace(/"/g, '""').replace(/^([=+\-@])/, "'$1")}"`).join(','))].join('\n') : '';
+
+async function target(env, id) {
+  const u = await env.DB.prepare('SELECT id, email, name, role, status FROM users WHERE id=?').bind(+id || 0).first();
+  if (!u || u.status === 'deleted') fail(404, 'المستخدم غير موجود — User not found');
+  if (u.role === 'owner') fail(403, 'حساب مالك محمي ولا يمكن تعديله أو إيقافه أو حذفه — Owner accounts are protected', 'protected');
+  return u;
+}
+
+export async function ownerRoutes(req, env, ctx, p, b, url) {
+  if (ctx.user.role !== 'owner') { await audit(env, ctx, 'forbidden', p, 'denied'); fail(403, 'للمالكين فقط — Owners only', 'forbidden'); }
+  const m = req.method, day = now() - 864e5;
+  const one = (sql, ...a) => env.DB.prepare(sql).bind(...a).first();
+  const all = async (sql, ...a) => (await env.DB.prepare(sql).bind(...a).all()).results;
+
+  if (m === 'GET' && p === '/api/owner/overview') {
+    const t0 = Date.now();
+    const users = await one(`SELECT COUNT(*) total, SUM(status='active') active, SUM(status='suspended') suspended, SUM(status='pending') pending,
+      SUM(created_at > ?) new7 FROM users WHERE status<>'deleted'`, now() - 7 * 864e5);
+    const dbMs = Date.now() - t0;
+    const sessions = await one('SELECT COUNT(*) n FROM sessions WHERE revoked=0 AND expires_at>?', now());
+    const fails = await one('SELECT COUNT(*) n FROM login_log WHERE ok=0 AND t>?', day);
+    const forbidden = await one('SELECT COUNT(*) n FROM audit WHERE action=\'forbidden\' AND t>?', day);
+    const errors = await one('SELECT COUNT(*) n FROM errors WHERE t>?', day);
+    const tickets = await one('SELECT COUNT(*) n FROM tickets WHERE status NOT IN (\'solved\', \'closed\')');
+    const rows = await one('SELECT (SELECT COUNT(*) FROM users) + (SELECT COUNT(*) FROM projects) + (SELECT COUNT(*) FROM tickets) + (SELECT COUNT(*) FROM audit) + (SELECT COUNT(*) FROM login_log) n');
+    const bytes = await one('SELECT COALESCE(SUM(LENGTH(data)), 0) n FROM projects');
+    const recent = await all('SELECT u.name, u.email, l.t, l.ip FROM login_log l LEFT JOIN users u ON u.id=l.user_id WHERE l.ok=1 ORDER BY l.id DESC LIMIT 10');
+    const st = await settings(env), integrity = await auditIntegrity(env);
+    const alerts = [];
+    if (fails.n >= 20) alerts.push(`${fails.n} محاولة دخول فاشلة خلال 24 ساعة`);
+    if (forbidden.n) alerts.push(`${forbidden.n} محاولة وصول غير مصرح بها خلال 24 ساعة`);
+    if (!integrity.ok) alerts.push(`سجل التدقيق: ${integrity.bad.length} صف لا يطابق سلسلة التحقق`);
+    return [200, { users, sessions: sessions.n, failed24: fails.n, forbidden24: forbidden.n, errors24: errors.n, openTickets: tickets.n, recent, alerts,
+      system: { db: { ok: true, ms: dbMs, rows: rows.n, projectBytes: bytes.n }, mail: mailReady(env), ai: !!env.ANTHROPIC_API_KEY, maintenance: st.maintenance === '1',
+        backup: 'D1 Time Travel (استرجاع إلى أي لحظة خلال آخر 30 يومًا على الخطة المدفوعة، 7 أيام على المجانية) + نسخة JSON قابلة للتنزيل', audit: integrity,
+        simulation: 'يعمل في متصفح كل مستخدم (Web Worker)؛ نتائج اختبارات المحرك في تقرير الأتمتة' } }];
+  }
+  if (m === 'GET' && p === '/api/owner/users') {
+    const q = `%${clean(url.searchParams.get('q'), 80)}%`, s = url.searchParams.get('status') || '';
+    const rows = await all(`SELECT u.id, u.email, u.name, u.role, u.status, u.created_at, u.last_login, u.verified_at, u.totp_on,
+      (SELECT COUNT(*) FROM sessions s WHERE s.user_id=u.id AND s.revoked=0 AND s.expires_at>?) sessions,
+      (SELECT COUNT(*) FROM login_log l WHERE l.user_id=u.id AND l.ok=0 AND l.t>?) failed24
+      FROM users u WHERE u.status<>'deleted' AND (u.email LIKE ? OR u.name LIKE ?) AND (?='' OR u.status=?) ORDER BY u.role='owner' DESC, u.created_at DESC LIMIT 500`, now(), day, q, q, s, s);
+    return [200, { items: rows }];
+  }
+  if (m === 'POST' && p === '/api/owner/users/add') {
+    const name = clean(b.name, 80), email = normEmail(b.email), role = ROLES.includes(b.role) ? b.role : 'trainee';
+    if (name.length < 3 || !emailAllowed({ ...(await settings(env)), digits_only: '0', allowed_domains: email.split('@')[1] || '' }, email)) fail(400, 'اسم أو بريد غير صالح — Invalid name or e-mail', 'invalid');
+    if (await one('SELECT id FROM users WHERE email=?', email)) fail(409, 'البريد مسجل مسبقًا — E-mail already registered', 'exists');
+    const r = await env.DB.prepare('INSERT INTO users (email, name, role, status, created_at, verified_at) VALUES (?, ?, ?, \'active\', ?, ?)').bind(email, name, role, now(), now()).run();
+    const tok = await newToken(env, r.meta.last_row_id, 'reset', 72 * 3600e3);
+    const mailed = await sendMail(env, [email], 'دعوة إلى المعمل الهندسي الافتراضي — Invitation', `مرحبًا ${name}،\n\nأُنشئ لك حساب في المعمل الهندسي الافتراضي المتكامل. اختر كلمة مرورك من الرابط التالي (صالح 72 ساعة ولمرة واحدة):\n${siteURL(env, req)}/login?reset=${tok}\n\nCopyright © RAKAN 2026 — All Rights Reserved.`);
+    await audit(env, ctx, 'user_add', email, 'ok', `role=${role}`);
+    return [201, { id: r.meta.last_row_id, mailed }];
+  }
+  if (m === 'POST' && p === '/api/owner/users/update') {
+    const u = await target(env, b.id), changes = [];
+    if (b.name !== undefined) { const n = clean(b.name, 80); if (n.length < 3) fail(400, 'اسم غير صالح'); await env.DB.prepare('UPDATE users SET name=? WHERE id=?').bind(n, u.id).run(); changes.push('name'); }
+    if (b.email !== undefined) {
+      const e = normEmail(b.email);
+      if (!emailAllowed(await settings(env), e)) fail(400, 'البريد خارج السياسة المعتمدة — E-mail outside the policy', 'email');
+      if (await one('SELECT id FROM users WHERE email=? AND id<>?', e, u.id)) fail(409, 'البريد مستخدم — E-mail in use', 'exists');
+      await env.DB.prepare('UPDATE users SET email=? WHERE id=?').bind(e, u.id).run(); changes.push(`email ${u.email} → ${e}`);
+    }
+    if (b.role !== undefined) {
+      if (!ROLES.includes(b.role)) fail(400, 'دور غير صالح — Invalid role (owner cannot be granted)', 'role');
+      await env.DB.prepare('UPDATE users SET role=? WHERE id=?').bind(b.role, u.id).run(); await revokeUser(env, u.id); changes.push(`role ${u.role} → ${b.role}`);
+    }
+    if (b.status !== undefined) {
+      if (!['active', 'suspended'].includes(b.status)) fail(400, 'حالة غير صالحة — Invalid status', 'status');
+      await env.DB.prepare('UPDATE users SET status=?, verified_at=COALESCE(verified_at, ?) WHERE id=?').bind(b.status, now(), u.id).run();
+      if (b.status === 'suspended') await revokeUser(env, u.id);
+      changes.push(`status ${u.status} → ${b.status}`);
+    }
+    await audit(env, ctx, 'user_update', u.email, 'ok', changes.join('; '));
+    return [200, { ok: true }];
+  }
+  if (m === 'POST' && p === '/api/owner/users/delete') {     // retention policy: identity removed, tickets and audit kept, projects deleted
+    const u = await target(env, b.id);
+    await revokeUser(env, u.id);
+    await env.DB.prepare('DELETE FROM projects WHERE user_id=?').bind(u.id).run();
+    await env.DB.prepare('UPDATE users SET status=\'deleted\', email=?, name=\'(محذوف)\', pw_hash=NULL, totp_secret=NULL, totp_on=0 WHERE id=?').bind(`deleted-${u.id}@invalid`, u.id).run();
+    await audit(env, ctx, 'user_delete', u.email, 'ok', 'identity removed; tickets and audit kept');
+    return [200, { ok: true }];
+  }
+  if (m === 'POST' && p === '/api/owner/users/logout') {
+    const u = await env.DB.prepare('SELECT id, email FROM users WHERE id=?').bind(+b.id || 0).first();
+    if (!u) fail(404, 'المستخدم غير موجود');
+    await revokeUser(env, u.id, ctx.sid);
+    await audit(env, ctx, 'sessions_end_user', u.email, 'ok');
+    return [200, { ok: true }];
+  }
+  if (m === 'GET' && p === '/api/owner/sessions') {
+    return [200, { items: await all(`SELECT s.id, s.created_at, s.last_seen, s.ip, s.ua, u.name, u.email, u.role FROM sessions s JOIN users u ON u.id=s.user_id
+      WHERE s.revoked=0 AND s.expires_at>? ORDER BY s.last_seen DESC LIMIT 500`, now()), current: ctx.sid }];
+  }
+  if (m === 'POST' && p === '/api/owner/sessions/revoke') {
+    const r = await env.DB.prepare('UPDATE sessions SET revoked=1 WHERE id=?').bind(clean(b.id, 64)).run();
+    await audit(env, ctx, 'session_end', clean(b.id, 12), r.meta.changes ? 'ok' : 'not_found');
+    return [200, { ok: true }];
+  }
+  if (m === 'POST' && p === '/api/owner/sessions/revoke-all') {
+    const r = await env.DB.prepare('UPDATE sessions SET revoked=1 WHERE revoked=0 AND id<>?').bind(ctx.sid).run();
+    await audit(env, ctx, 'sessions_end_all', '*', 'ok', `${r.meta.changes} sessions`);
+    return [200, { ok: true, ended: r.meta.changes }];
+  }
+  if (m === 'GET' && p === '/api/owner/logins') {
+    const failed = url.searchParams.get('failed') === '1';
+    return [200, { items: await all(`SELECT t, email, ok, reason, ip, ua FROM login_log ${failed ? 'WHERE ok=0' : ''} ORDER BY id DESC LIMIT 500`) }];
+  }
+  if (m === 'GET' && p === '/api/owner/audit') {
+    return [200, { items: await all('SELECT id, t, email, action, target, result, detail, ip, session FROM audit ORDER BY id DESC LIMIT 1000'), integrity: await auditIntegrity(env) }];
+  }
+  if (m === 'GET' && p === '/api/owner/errors') return [200, { items: await all('SELECT e.t, e.build, e.board, e.msg, u.email FROM errors e LEFT JOIN users u ON u.id=e.user_id ORDER BY e.id DESC LIMIT 300') }];
+  if (m === 'GET' && p === '/api/owner/projects') {
+    return [200, { items: await all('SELECT p.user_id, u.name, u.email, p.board, p.name project, p.updated_at, LENGTH(p.data) bytes FROM projects p JOIN users u ON u.id=p.user_id ORDER BY p.updated_at DESC LIMIT 1000') }];
+  }
+  if (m === 'GET' && p === '/api/owner/project') {
+    const r = await one('SELECT data FROM projects WHERE user_id=? AND board=? AND name=?', +url.searchParams.get('user') || 0, clean(url.searchParams.get('board'), 4), clean(url.searchParams.get('name'), 40));
+    if (!r) fail(404, 'المشروع غير موجود');
+    await audit(env, ctx, 'project_view', `${url.searchParams.get('user')}/${url.searchParams.get('board')}/${url.searchParams.get('name')}`, 'ok');
+    return [200, { data: JSON.parse(r.data) }];
+  }
+  if (p === '/api/owner/settings') {
+    if (m === 'GET') return [200, { settings: await settings(env) }];
+    const changed = [];
+    for (const [k, ok] of Object.entries(SETTINGS)) if (b[k] !== undefined) {
+      const v = k === 'maintenance_msg' ? clean(b[k], 300) : clean(b[k], 1000).toLowerCase().replace(/\s+/g, '');
+      if (!ok(v)) fail(400, `قيمة غير صالحة: ${k} — Invalid value`, 'invalid');
+      await env.DB.prepare('UPDATE settings SET value=? WHERE key=?').bind(v, k).run(); changed.push(`${k}=${v.slice(0, 60)}`);
+    }
+    await audit(env, ctx, 'settings_change', changed.map(c => c.split('=')[0]).join(','), 'ok', changed.join('; '));
+    return [200, { ok: true }];
+  }
+  if (m === 'GET' && p === '/api/owner/export') {
+    const what = url.searchParams.get('what'), q = {
+      users: 'SELECT id, email, name, role, status, created_at, verified_at, last_login FROM users WHERE status<>\'deleted\'',
+      logins: 'SELECT t, email, ok, reason, ip FROM login_log ORDER BY id DESC LIMIT 20000',
+      audit: 'SELECT id, t, email, action, target, result, detail, ip, session, hash FROM audit ORDER BY id',
+      tickets: 'SELECT no, t, email, name, type, section, title, status FROM tickets ORDER BY t' }[what];
+    if (!q) fail(400, 'نوع تصدير غير معروف');
+    await audit(env, ctx, 'export', what, 'ok');
+    return [200, { csv: csv(await all(q)), name: `vlab_${what}_${new Date().toISOString().slice(0, 10)}.csv` }];
+  }
+  if (m === 'GET' && p === '/api/owner/backup') {               // password hashes, 2-step secrets, sessions and tokens are never exported
+    const data = { created: new Date().toISOString(), settings: await settings(env),
+      users: await all('SELECT id, email, name, role, status, created_at, verified_at, last_login FROM users'),
+      tickets: await all('SELECT * FROM tickets'), projects: await all('SELECT user_id, board, name, data, updated_at FROM projects'),
+      audit: await all('SELECT * FROM audit ORDER BY id') };
+    await audit(env, ctx, 'backup_download', 'all', 'ok');
+    return [200, data];
+  }
+  return null;
+}
