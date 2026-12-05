@@ -1,5 +1,5 @@
 // ===== Platform services: AI assistant, tickets, downloads =====
-// Inside Claude the page uses its capabilities (sample, db, user, downloads). On the project's own website it talks to
+// Inside the artifact viewer the page uses its capabilities (sample, db, user, downloads). On the project's own website it talks to
 // the project's backend (worker/ — Cloudflare Worker) named in <meta name="vlab-api">; secrets live only there.
 const CAP = { sample: null, db: null, user: null, dl: null, uid: null, admin: false, api: false, mail: false };
 const API = (() => { const m = document.querySelector('meta[name="vlab-api"]'), u = m && m.content.trim(); if (u === 'self') return location.origin; return u && /^(https:\/\/[\w.-]+|http:\/\/(localhost|127\.0\.0\.1))(:\d+)?(\/[\w./-]*)?$/.test(u) ? u.replace(/\/$/, '') : ''; })();
@@ -76,8 +76,9 @@ Scope: CH1 tip ${sc.ch[0].tip || '-'} clip ${sc.ch[0].clip || '-'}, CH2 tip ${sc
 Simulated values (mean over last window):\n${live}
 Warnings: ${(S.warnings || []).join(' | ') || 'none'}`;
 }
-const AI_RULES = `You are "المساعد الهندسي الذكي / AI Engineering Assistant", built into the Virtual Electrical and Electronics Engineering Laboratory used by trainees.
+const AI_RULES = `You are "المتدرب الآلي / AI Trainee", the assistant built into the Virtual Electrical and Electronics Engineering Laboratory used by trainees.
 Rules:
+- Your name is المتدرب الآلي (AI Trainee). Do not name the AI model or the company behind it; if asked who you are, say you are the lab's built-in assistant, المتدرب الآلي.
 - Reply in the language of the trainee's question (Arabic by default), clearly, using correct engineering units.
 - Base answers on the PROGRAM KNOWLEDGE below and established electrical-engineering principles. Never invent part specifications, pin orders or board details that are not in the knowledge; for items marked unverified say they need confirmation. If you do not have reliable information, say so plainly.
 - Always label numbers as one of: calculated (theory), simulated (from the program's simulation values), or approximate.
@@ -100,7 +101,7 @@ function aiRenderMsgs() {
   if (!AI.hist.length) {
     const qs = ar ? ['لماذا لا تعمل دائرتي؟', 'افحص توصيلات الدائرة الحالية', 'ما الفرق بين دايود السيليكون والجرمانيوم؟', 'كيف أنفذ مقوم نصف الموجة خطوة بخطوة؟', 'كيف أقيس التيار بالملتيميتر؟', 'لماذا لا تظهر الموجة على الأوسيلسكوب؟']
       : ['Why is my circuit not working?', 'Check my current wiring', 'Silicon vs germanium diode?', 'Half-wave rectifier step by step', 'How do I measure current?', 'Why is there no waveform on the scope?'];
-    box.innerHTML = `<div class="aiHello"><b>${ar ? 'المساعد الهندسي الذكي' : 'AI Engineering Assistant'}</b><p>${ar ? 'أعرف أقسام البرنامج وعناصره وأجهزته، وأستطيع قراءة دائرتك الحالية وقياساتها إذا سمحت بذلك.' : 'I know the program, its parts and instruments, and can read your current circuit and readings if you allow it.'}</p></div>` + qs.map(q => `<button class="aiQ" onclick="aiAsk(this.textContent)">${esc(q)}</button>`).join('');
+    box.innerHTML = `<div class="aiHello"><b>${ar ? 'المتدرب الآلي' : 'AI Trainee'}</b><p>${ar ? 'أعرف أقسام البرنامج وعناصره وأجهزته، وأستطيع قراءة دائرتك الحالية وقياساتها إذا سمحت بذلك.' : 'I know the program, its parts and instruments, and can read your current circuit and readings if you allow it.'}</p></div>` + qs.map(q => `<button class="aiQ" onclick="aiAsk(this.textContent)">${esc(q)}</button>`).join('');
     return;
   }
   box.innerHTML = AI.hist.map(m => `<div class="aiM ${m.role}">${m.role === 'user' ? esc(m.content) : aiFmt(m.content)}</div>`).join('');
@@ -119,7 +120,7 @@ async function aiAsk(q) {
     const r = await CAP.sample(msgs, { cache: false, signal: AI.ctrl.signal, onText: ({ text }) => { ans.content = text; aiRenderMsgs(); } });
     ans.content = r.text + (r.truncated ? (ar ? '\n…(اختُصر الرد)' : '\n…(truncated)') : '');
   } catch (e) {
-    ans.content = e && e.code === 'rate_limited' ? (ar ? 'تم تجاوز حد الطلبات مؤقتًا، حاول بعد قليل.' : 'Rate limited — try again shortly.') : e && e.code === 'not_granted' ? (ar ? 'لم يُسمح للمساعد بالعمل في هذا العرض.' : 'The assistant is not permitted in this view.') : (e && e.text) || (ar ? 'تعذّر الوصول إلى المساعد الآن.' : 'The assistant could not be reached.');
+    ans.content = e && e.code === 'rate_limited' ? (ar ? 'تم تجاوز حد الطلبات مؤقتًا، حاول بعد قليل.' : 'Rate limited — try again shortly.') : e && e.code === 'not_granted' ? (ar ? 'لم يُسمح للمتدرب الآلي بالعمل في هذا العرض.' : 'The assistant is not permitted in this view.') : (e && e.text) || (ar ? 'تعذّر الوصول إلى المتدرب الآلي الآن.' : 'The assistant could not be reached.');
   }
   AI.busy = false; AI.ctrl = null; aiRenderMsgs();
 }
@@ -151,7 +152,7 @@ async function pollMyTickets() {          // website mode: each ticket is read b
 function ticketNo() { const d = new Date(); return `VL-${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}-${Math.random().toString(36).slice(2, 7).toUpperCase()}`; }
 function support() {
   const ar = S.lang === 'ar', live = (CAP.db && CAP.uid) || CAP.api;
-  const sections = ar ? ['البورد', 'المحاكاة', 'أجهزة القياس', 'العناصر', 'التغذية', 'الأوسيلسكوب', 'المساعد الذكي', 'الحفظ والمشاريع', 'أخرى'] : ['Board', 'Simulation', 'Instruments', 'Components', 'Power', 'Oscilloscope', 'AI assistant', 'Projects', 'Other'];
+  const sections = ar ? ['البورد', 'المحاكاة', 'أجهزة القياس', 'العناصر', 'التغذية', 'الأوسيلسكوب', 'المتدرب الآلي', 'الحفظ والمشاريع', 'أخرى'] : ['Board', 'Simulation', 'Instruments', 'Components', 'Power', 'Oscilloscope', 'AI Trainee', 'Projects', 'Other'];
   const mine = myTickets.slice().reverse().map(x => `<div class="tk"><div class="tkh"><b>${esc(x.no)}</b><span class="st-${esc(x.status)}">${esc(L(TK_STATUS[x.status]))}</span></div><div>${esc(x.title)}</div>${(x.replies || []).map(r => `<div class="tkr">${esc(r.text)}<small>${new Date(r.t).toLocaleString()}</small></div>`).join('')}</div>`).join('');
   modal(t('support'), `<form id="tkF" onsubmit="return submitTicket(event)"><div class="g2"><label>${ar ? 'الاسم' : 'Name'}<input name="name" required maxlength="80"></label><label>${ar ? 'البريد الإلكتروني' : 'E-mail'}<input name="email" type="email" required maxlength="120"></label></div>
     <div class="g2"><label>${ar ? 'نوع الطلب' : 'Type'}<select name="type">${TICKET_TYPES[S.lang].map(x => `<option>${x}</option>`).join('')}</select></label><label>${ar ? 'القسم المتعلق' : 'Section'}<select name="section">${sections.map(x => `<option>${x}</option>`).join('')}</select></label></div>

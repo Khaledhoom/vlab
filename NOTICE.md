@@ -13,8 +13,8 @@ interact with a modified version over a network must offer those users the compl
 
 Prepared for TVTC — Applied Technology College in Riyadh. Trainees: راكان بن علي معيدي، علي حمدي، تركي القحطاني.
 Fluke, UNI-T, Tektronix and TVTC are names of their respective owners, used only to identify the real instruments
-and the institution the simulation refers to. The official TVTC logo is not included; it is added only from the
-official file supplied by the institution.
+and the institution the simulation refers to. The TVTC emblem (assets/tvtc_emblem.png) is the institution's mark,
+used as supplied by the owner, only cropped and given a transparent background; it is not covered by the AGPL.
 
 ---
 البرنامج مفتوح المصدر برخصة GNU AGPL-3.0، وحقوق المؤلف لخالد (Khaledhoom). يجب إبقاء اسم المالك وإشعار الحقوق في

@@ -83,11 +83,11 @@ const GUIDE = [
     <li><b>التقرير</b>: صورة الدائرة والعناصر والقياسات والتنبيهات، مع خانات قابلة للكتابة لاسم التجربة والاستنتاج.</li>
     <li>إذا لم يُتح التنزيل في نافذة العرض تظهر البيانات في مربع نسخ.</li></ul>`],
     en: ['Projects and files', `<ul><li>Each board autosaves. File menu: new, open, versions (restore), export/import (.vlab.json), reset board.</li><li><b>Export SPICE netlist</b>: a .cir file for ngspice or LTspice to verify the lab’s results independently.</li><li><b>Report</b>: circuit picture, parts, readings and warnings, with editable title and conclusion.</li><li>Where downloads are blocked, data is shown in a copy box.</li></ul>`] },
-  { id: 'help', ar: ['التجارب والمساعد والدعم', `<ul>
+  { id: 'help', ar: ['التجارب والمتدرب الآلي والدعم', `<ul>
     <li>تبويب <b>التجارب</b>: أدلة تجارب بخطوات وقوانين.</li>
-    <li><b>المساعد الذكي</b> (الزر العائم): يشرح البرنامج والدوائر، ويقرأ دائرتك وقراءاتها عند موافقتك، ولا يعدّل الدائرة بنفسه.</li>
+    <li><b>المتدرب الآلي</b> (الزر العائم): يشرح البرنامج والدوائر، ويقرأ دائرتك وقراءاتها عند موافقتك، ولا يعدّل الدائرة بنفسه.</li>
     <li><b>الدعم والشكاوى</b>: أرسل تذكرة برقم متابعة؛ لا يرى التذكرة إلا صاحبها والمشرف.</li></ul>`],
-    en: ['Experiments, assistant, support', `<ul><li><b>Experiments</b> tab: guided experiments with steps and formulas.</li><li><b>AI assistant</b> (floating button): explains the program and circuits, reads your circuit with consent, never edits it.</li><li><b>Support</b>: submit a ticket with a tracking number; only you and the supervisor see it.</li></ul>`] },
+    en: ['Experiments, AI Trainee, support', `<ul><li><b>Experiments</b> tab: guided experiments with steps and formulas.</li><li><b>AI Trainee</b> (floating button): explains the program and circuits, reads your circuit with consent, never edits it.</li><li><b>Support</b>: submit a ticket with a tracking number; only you and the supervisor see it.</li></ul>`] },
   { id: 'keys', ar: ['اختصارات لوحة المفاتيح', `<table class="st"><tr><td>مسافة</td><td>تشغيل / إيقاف</td></tr><tr><td>R</td><td>تدوير العنصر المحدد</td></tr><tr><td>Delete</td><td>حذف المحدد</td></tr><tr><td>Esc</td><td>إلغاء الوضع الحالي / إغلاق النافذة</td></tr><tr><td>Ctrl+Z / Ctrl+Y</td><td>تراجع / إعادة</td></tr><tr><td>Ctrl+S</td><td>حفظ فوري</td></tr></table>`],
     en: ['Keyboard shortcuts', `<table class="st"><tr><td>Space</td><td>Run / stop</td></tr><tr><td>R</td><td>Rotate selection</td></tr><tr><td>Delete</td><td>Delete selection</td></tr><tr><td>Esc</td><td>Cancel mode / close dialog</td></tr><tr><td>Ctrl+Z / Ctrl+Y</td><td>Undo / redo</td></tr><tr><td>Ctrl+S</td><td>Save now</td></tr></table>`] },
   { id: 'trouble', ar: ['حل المشكلات', `<table class="st">

@@ -25,6 +25,7 @@ python3 tools/run_tests.py --report docs/TEST_REPORT.md   # all suites; needs No
 Suites without their tool are reported as **SKIPPED**, never as passed.
 
 ## Build and host
+Live page: **https://khaledhoom.github.io/vlab/** (updated automatically after every green run).
 `python3 build.py` → `dist/index.html` (one self-contained page). Private invitation-only hosting with tickets,
 supervisor panel and e-mail on one free Cloudflare Worker: see [`README_AR.md`](README_AR.md).
 

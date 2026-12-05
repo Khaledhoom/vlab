@@ -79,7 +79,7 @@ footer .copy{margin-inline-start:auto;color:var(--mut);font-size:11.5px;white-sp
 #app{display:grid;grid-template-rows:auto 1fr auto;height:100vh;height:100dvh}
 header{display:flex;align-items:center;gap:14px;padding:8px 14px;background:linear-gradient(180deg,#161b22,#12161c);border-bottom:1px solid var(--line)}
 .brand{display:flex;align-items:center;gap:11px}
-.logo{width:44px;height:44px;border:1.5px dashed #4d5b6b;border-radius:10px;display:flex;align-items:center;justify-content:center;text-align:center;font-size:9px;line-height:1.15;color:var(--dim);flex:none}
+.logo{width:44px;height:44px;background:#fff;border-radius:10px;display:flex;align-items:center;justify-content:center;padding:4px;box-sizing:border-box;flex:none}.logo img,.logoSlot img{max-width:100%;max-height:100%;display:block}
 .ident #hApp{font-weight:700;font-size:16px;letter-spacing:-.1px}.ident small{display:block;color:var(--mut);font-size:11.5px;line-height:1.35}
 .seg{display:inline-flex;background:#0f1318;border:1px solid var(--line);border-radius:10px;padding:3px;gap:2px}
 .seg button{white-space:nowrap;border:0;background:transparent;min-height:30px;padding:4px 10px;border-radius:7px;font-weight:600;color:var(--mut)}
@@ -99,7 +99,7 @@ main{display:grid;grid-template-columns:292px minmax(0,1fr) 372px;min-height:0}
 #projName{color:var(--ink)!important}
 </style>
 <header>
-  <div class="brand"><div class="logo" title="شعار المؤسسة الرسمي — يُضاف من الملف الرسمي">TVTC<br>شعار</div>
+  <div class="brand"><div class="logo"><img src="__LOGO__" alt="TVTC"></div>
   <div class="ident"><div id="hApp"></div><small id="hOrg"></small><small id="hCollege"></small></div></div>
   <div class="sp"></div>
   <div class="seg" id="boardSeg"><button class="bsel" data-b="B1" onclick="switchBoard('B1')"><span class="chip" style="background:#2f63b5"></span>Board 1</button><button class="bsel" data-b="B2" onclick="switchBoard('B2')"><span class="chip" style="background:#eef0ee;box-shadow:inset 0 0 0 2px #4a6b96"></span>Board 2</button><button class="bsel" data-b="B3" onclick="switchBoard('B3')"><span class="chip" style="background:#f5f6f6;box-shadow:inset 0 0 0 2px #8a96a3"></span>Board 3</button><button class="bsel" data-b="B4" onclick="switchBoard('B4')"><span class="chip" style="background:#262b32;box-shadow:inset 0 0 0 2px #f4f3ee"></span>Board 4</button></div>
@@ -261,7 +261,7 @@ footer .dot{width:7px;height:7px;border-radius:50%;background:#555;display:inlin
 .mbox h3{font-size:17px}.mbox label{display:block;margin:8px 0;color:var(--mut);font-size:13px}.mbox input,.mbox select,.mbox textarea{width:100%;margin-top:4px;color:var(--ink)}
 .lst{display:flex;width:100%;justify-content:flex-start;margin:4px 0}
 .st{border-collapse:collapse;width:100%;font-size:13px}.st td,.st th{border-bottom:1px solid var(--line);padding:7px 8px;vertical-align:top;text-align:start}
-.logoSlot{width:84px;height:84px;border:1.5px dashed #4d5b6b;border-radius:12px;display:flex;align-items:center;justify-content:center;text-align:center;font-size:11px;color:var(--dim);flex:none}
+.logoSlot{width:84px;height:84px;background:#fff;border-radius:12px;display:flex;align-items:center;justify-content:center;padding:8px;box-sizing:border-box;flex:none}
 .btnlink{display:inline-flex;gap:8px;align-items:center;background:var(--acc2);color:#fff;padding:9px 14px;border-radius:9px;text-decoration:none;font-weight:600}
 .diag{padding-inline-start:18px}.diag li{margin:6px 0}
 #toast{position:fixed;bottom:44px;left:50%;transform:translate(-50%,8px);background:#1d232c;border:1px solid var(--line2);padding:9px 16px;border-radius:999px;opacity:0;transition:.25s;pointer-events:none;z-index:60;box-shadow:0 12px 30px rgba(0,0,0,.5)}#toast.show{opacity:1;transform:translate(-50%,0)}

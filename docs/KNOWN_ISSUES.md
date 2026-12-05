@@ -10,4 +10,3 @@
 | Reports | Printable report; direct PDF file export not yet implemented | Planned |
 | Projects | Saved in the browser of the device used; no cross-device accounts yet | Planned |
 | Hosting | Private site, e-mail and website AI assistant need the owner's Cloudflare / Resend / Anthropic accounts | Waiting for accounts |
-| Branding | Official TVTC logo not included until the official file is supplied | Waiting for file |
