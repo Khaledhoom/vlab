@@ -1,5 +1,4 @@
 dist/
-site/
 node_modules/
 __pycache__/
 .wrangler/

@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>تسجيل الدخول — المعمل الهندسي الافتراضي المتكامل</title>
+<style>/*COMMON*/
+main{max-width:430px;margin:0 auto;padding:28px 16px}.head{text-align:center;margin-bottom:16px}.head h1{font-size:20px;margin:12px 0 2px}.head small{color:#8b97a6}
+.pw{position:relative}.pw input{padding-inline-end:76px}.pw button{position:absolute;inset-inline-end:5px;top:5px;padding:4px 10px;font-size:13px}
+.links{display:flex;justify-content:space-between;margin-top:12px;font-size:14px;flex-wrap:wrap;gap:6px}.chk{display:flex;gap:8px;align-items:flex-start;margin-top:12px}.chk input{width:auto;margin-top:5px}
+.hp{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}button.pri{width:100%;margin-top:16px;padding:11px}
+.lang{position:absolute;top:12px;inset-inline-start:12px}
+</style></head>
+<body><button class="lang" id="lang" type="button">English</button>
+<main><div class="head"><div class="logo"><img src="__LOGO__" alt="TVTC"></div><h1 data-t="app"></h1><small data-t="sub"></small></div>
+<div class="card"><h2 id="title" style="margin:0 0 6px;font-size:18px"></h2><div id="msg" role="alert" aria-live="polite"></div>
+<form id="f" novalidate></form></div>
+<p class="copy" dir="ltr">Copyright © RAKAN 2026<br>All Rights Reserved.</p>
+<p class="copy"><a href="/terms" data-t="terms"></a> · <span data-t="indep"></span></p></main>
+<script>
+const T = {
+  ar: { app: 'المعمل الهندسي الافتراضي المتكامل', sub: 'Virtual Electrical and Electronics Engineering Laboratory', login: 'تسجيل الدخول', register: 'إنشاء حساب جديد', forgot: 'نسيت كلمة المرور؟', reset: 'تعيين كلمة مرور جديدة', mfa: 'التحقق بخطوتين',
+    email: 'البريد الإلكتروني الجامعي', pw: 'كلمة المرور', pw2: 'تأكيد كلمة المرور', name: 'الاسم الكامل', show: 'إظهار', hide: 'إخفاء', go: 'دخول', create: 'إنشاء الحساب', send: 'إرسال رابط الاستعادة', save: 'حفظ كلمة المرور', verify: 'تحقق',
+    code: 'رمز التطبيق (6 أرقام)', toLogin: 'لديك حساب؟ تسجيل الدخول', toReg: 'إنشاء حساب جديد', agree: 'أوافق على <a href="/terms" target="_blank">شروط الاستخدام وسياسة الخصوصية</a>', resend: 'لم يصلك رابط التفعيل؟ إعادة الإرسال',
+    rules: '10 أحرف على الأقل، حروف وأرقام، ولا تحتوي رقمك الجامعي.', emailHint: 'رقمك@tvtc.edu.sa', terms: 'الشروط والخصوصية', indep: 'مشروع مستقل؛ الشعار لا يعني اعتماد المؤسسة',
+    sentReg: 'إذا كانت البيانات صحيحة فقد أرسلنا رابط التفعيل إلى بريدك الجامعي. افتحه خلال 24 ساعة ثم سجّل الدخول.', sentForgot: 'إذا كان البريد مسجلًا فستصلك رسالة برابط صالح 30 دقيقة.', sentResend: 'إذا كان الحساب بانتظار التفعيل فقد أعدنا إرسال الرابط.',
+    verified: 'تم تفعيل حسابك. سجّل الدخول الآن.', badlink: 'الرابط غير صالح أو منتهي أو استُخدم من قبل. اطلب رابطًا جديدًا.', resetOk: 'تم تعيين كلمة المرور وإنهاء الجلسات القديمة. سجّل الدخول بكلمتك الجديدة.',
+    need: 'أكمل الحقول المطلوبة.', mismatch: 'تأكيد كلمة المرور لا يطابق.', net: 'تعذّر الاتصال بالخادم. تحقق من الإنترنت وحاول مجددًا.', closed: 'التسجيل مغلق حاليًا.', mfaInfo: 'افتح تطبيق المصادقة واكتب الرمز الظاهر لحساب VLab.' },
+  en: { app: 'Virtual Electrical and Electronics Engineering Laboratory', sub: 'المعمل الهندسي الافتراضي المتكامل', login: 'Sign in', register: 'Create a new account', forgot: 'Forgot password?', reset: 'Set a new password', mfa: 'Two-step verification',
+    email: 'College e-mail', pw: 'Password', pw2: 'Confirm password', name: 'Full name', show: 'Show', hide: 'Hide', go: 'Sign in', create: 'Create account', send: 'Send reset link', save: 'Save password', verify: 'Verify',
+    code: 'App code (6 digits)', toLogin: 'Have an account? Sign in', toReg: 'Create a new account', agree: 'I accept the <a href="/terms" target="_blank">terms of use and privacy policy</a>', resend: 'No activation e-mail? Send it again',
+    rules: 'At least 10 characters, letters and digits, not containing your college ID.', emailHint: 'yourID@tvtc.edu.sa', terms: 'Terms and privacy', indep: 'Independent project; the logo does not imply TVTC endorsement',
+    sentReg: 'If the details are valid, an activation link was sent to your college mailbox. Open it within 24 hours, then sign in.', sentForgot: 'If the e-mail is registered you will receive a link valid for 30 minutes.', sentResend: 'If the account is waiting for activation the link was sent again.',
+    verified: 'Your account is active. Sign in now.', badlink: 'The link is invalid, expired or already used. Ask for a new one.', resetOk: 'Password set and old sessions ended. Sign in with the new password.',
+    need: 'Fill in the required fields.', mismatch: 'Passwords do not match.', net: 'Could not reach the server. Check the connection and try again.', closed: 'Registration is closed.', mfaInfo: 'Open your authenticator app and type the code shown for VLab.' } };
+let L = (() => { try { return localStorage.getItem('vlab_lang') === 'en' ? 'en' : 'ar'; } catch (e) { return 'ar'; } })();
+const q = new URLSearchParams(location.search), $ = s => document.querySelector(s), f = $('#f');
+const t = k => T[L][k];
+let mode = q.get('reset') ? 'reset' : 'login', ticket = '', regOpen = true;
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function say(kind, text) { $('#msg').innerHTML = text ? `<div class="msg ${kind}">${esc(text)}</div>` : ''; }
+const field = (n, type, label, extra = '') => type === 'password'
+  ? `<label for="${n}">${t(label)}</label><div class="pw"><input id="${n}" name="${n}" type="password" required ${extra}><button type="button" class="eye" data-for="${n}" aria-label="${t('show')}">${t('show')}</button></div>`
+  : `<label for="${n}">${t(label)}</label><input id="${n}" name="${n}" type="${type}" required ${extra}>`;
+const hp = '<div class="hp" aria-hidden="true"><input name="website" tabindex="-1" autocomplete="off"></div>';
+function render() {
+  document.documentElement.lang = L; document.documentElement.dir = L === 'ar' ? 'rtl' : 'ltr';
+  document.querySelectorAll('[data-t]').forEach(e => e.textContent = t(e.dataset.t)); $('#lang').textContent = L === 'ar' ? 'English' : 'العربية';
+  const link = (m, k) => `<a href="#" data-mode="${m}">${t(k)}</a>`;
+  $('#title').textContent = t(mode);
+  f.innerHTML = {
+    login: field('email', 'email', 'email', `autocomplete="username" dir="ltr" placeholder="${t('emailHint')}"`) + field('password', 'password', 'pw', 'autocomplete="current-password" dir="ltr"') +
+      `<button class="pri" type="submit">${t('go')}</button><div class="links">${regOpen ? link('register', 'toReg') : ''}${link('forgot', 'forgot')}</div><div class="links">${link('resend', 'resend')}</div>`,
+    register: field('name', 'text', 'name', 'autocomplete="name" maxlength="80"') + field('email', 'email', 'email', `autocomplete="email" dir="ltr" placeholder="${t('emailHint')}"`) +
+      field('password', 'password', 'pw', 'autocomplete="new-password" dir="ltr"') + `<div class="hint">${t('rules')}</div>` + field('confirm', 'password', 'pw2', 'autocomplete="new-password" dir="ltr"') +
+      `<div class="chk"><input id="terms" name="terms" type="checkbox"><label for="terms" style="margin:0">${t('agree')}</label></div>${hp}<button class="pri" type="submit">${t('create')}</button><div class="links">${link('login', 'toLogin')}</div>`,
+    forgot: field('email', 'email', 'email', `autocomplete="username" dir="ltr" placeholder="${t('emailHint')}"`) + `<button class="pri" type="submit">${t('send')}</button><div class="links">${link('login', 'toLogin')}</div>`,
+    resend: field('email', 'email', 'email', `autocomplete="username" dir="ltr" placeholder="${t('emailHint')}"`) + `<button class="pri" type="submit">${t('resend')}</button><div class="links">${link('login', 'toLogin')}</div>`,
+    reset: field('password', 'password', 'pw', 'autocomplete="new-password" dir="ltr"') + `<div class="hint">${t('rules')}</div>` + field('confirm', 'password', 'pw2', 'autocomplete="new-password" dir="ltr"') + `<button class="pri" type="submit">${t('save')}</button><div class="links">${link('login', 'toLogin')}</div>`,
+    mfa: `<p class="hint">${t('mfaInfo')}</p>` + field('code', 'text', 'code', 'inputmode="numeric" autocomplete="one-time-code" maxlength="6" dir="ltr"') + `<button class="pri" type="submit">${t('verify')}</button><div class="links">${link('login', 'toLogin')}</div>`
+  }[mode];
+  if (mode === 'resend') $('#title').textContent = t('resend');
+  const first = f.querySelector('input:not([type=checkbox]):not([tabindex])'); if (first) first.focus();
+}
+document.addEventListener('click', e => {
+  const a = e.target.closest('[data-mode]'); if (a) { e.preventDefault(); mode = a.dataset.mode; say(); render(); return; }
+  const eye = e.target.closest('.eye'); if (eye) { const i = document.getElementById(eye.dataset.for), show = i.type === 'password'; i.type = show ? 'text' : 'password'; eye.textContent = show ? t('hide') : t('show'); eye.setAttribute('aria-label', eye.textContent); }
+});
+$('#lang').addEventListener('click', () => { L = L === 'ar' ? 'en' : 'ar'; try { localStorage.setItem('vlab_lang', L); } catch (e) {} render(); });
+async function post(path, body) {
+  const r = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json', 'x-vlab': '1' }, body: JSON.stringify(body), credentials: 'same-origin' });
+  const j = await r.json().catch(() => ({})); return { ok: r.ok, j };
+}
+const errText = j => { const e = j.error || ''; const i = e.indexOf(' — '); return i > 0 ? (L === 'ar' ? e.slice(0, i) : e.slice(i + 3)) : e; };
+f.addEventListener('submit', async e => {
+  e.preventDefault(); const d = Object.fromEntries(new FormData(f).entries()), btn = f.querySelector('button.pri');
+  const req = { login: ['email', 'password'], register: ['name', 'email', 'password', 'confirm'], forgot: ['email'], resend: ['email'], reset: ['password', 'confirm'], mfa: ['code'] }[mode];
+  if (req.some(k => !String(d[k] || '').trim())) return say('err', t('need'));
+  if ((mode === 'register' || mode === 'reset') && d.password !== d.confirm) return say('err', t('mismatch'));
+  btn.disabled = true; say();
+  try {
+    if (mode === 'login') { const r = await post('/api/auth/login', { email: d.email, password: d.password });
+      if (r.ok && r.j.mfa) { ticket = r.j.ticket; mode = 'mfa'; render(); return; }
+      if (r.ok) { location.replace('/'); return; } say('err', errText(r.j)); }
+    else if (mode === 'mfa') { const r = await post('/api/auth/mfa', { ticket, code: d.code.trim() }); if (r.ok) { location.replace('/'); return; } mode = 'login'; render(); say('err', errText(r.j)); }
+    else if (mode === 'register') { const r = await post('/api/auth/register', { name: d.name, email: d.email, password: d.password, confirm: d.confirm, terms: !!f.terms.checked, website: d.website || '' });
+      if (r.ok) { mode = 'login'; render(); say('ok', t('sentReg')); } else say('err', errText(r.j)); }
+    else if (mode === 'forgot' || mode === 'resend') { const r = await post(mode === 'forgot' ? '/api/auth/forgot' : '/api/auth/resend', { email: d.email });
+      if (r.ok) { const k = mode === 'forgot' ? 'sentForgot' : 'sentResend'; mode = 'login'; render(); say('ok', t(k)); } else say('err', errText(r.j)); }
+    else if (mode === 'reset') { const r = await post('/api/auth/reset', { token: q.get('reset'), password: d.password, confirm: d.confirm });
+      if (r.ok) { history.replaceState(null, '', '/login'); mode = 'login'; render(); say('ok', t('resetOk')); } else say('err', errText(r.j)); }
+  } catch (x) { say('err', t('net')); }
+  const b2 = f.querySelector('button.pri'); if (b2) b2.disabled = false;
+});
+fetch('/api/public/config').then(r => r.json()).then(c => { regOpen = !!c.registration_open; if (!regOpen && mode === 'register') mode = 'login'; render(); }).catch(() => {});
+render();
+if (q.get('m') === 'verified') say('ok', t('verified')); else if (q.get('m') === 'badlink') say('err', t('badlink'));
+</script></body></html>

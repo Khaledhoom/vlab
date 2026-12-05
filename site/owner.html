@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
+<title>لوحة المالكين — المعمل الهندسي الافتراضي المتكامل</title>
+<style>/*COMMON*/
+header{display:flex;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid #2a3441;background:#141a21;flex-wrap:wrap}header .logo img{height:44px}header h1{font-size:17px;margin:0}
+nav{display:flex;gap:4px;flex-wrap:wrap;padding:10px 16px;border-bottom:1px solid #2a3441}nav button{background:transparent;border-color:transparent}nav button.on{background:#202833;border-color:#344152}
+main{padding:16px;max-width:1300px;margin:0 auto}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}.stat{background:#171d25;border:1px solid #2a3441;border-radius:12px;padding:12px}.stat b{display:block;font-size:24px}
+table{width:100%;border-collapse:collapse;font-size:13.5px}th,td{border-bottom:1px solid #2a3441;padding:7px 6px;text-align:start;vertical-align:top}th{color:#8b97a6;font-weight:600}
+.tw{overflow:auto}.pill{display:inline-block;padding:1px 8px;border-radius:20px;font-size:12px;background:#202833}.pill.ok{background:#12301f;color:#9be3b8}.pill.bad{background:#3a1619;color:#ffb4b6}.pill.warn{background:#3a2e12;color:#ffd98a}
+td button{padding:4px 8px;font-size:12.5px;margin:1px}.tools{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}.tools input,.tools select{width:auto;min-width:180px}
+section h2{font-size:16px;margin:18px 0 8px}code{direction:ltr;unicode-bidi:embed}
+</style></head>
+<body><header><div class="logo"><img src="__LOGO__" alt="TVTC"></div><div><h1>لوحة المالكين</h1><small class="hint">المعمل الهندسي الافتراضي المتكامل</small></div><div class="sp"></div>
+<span id="who" class="hint"></span><a href="/"><button>العودة إلى المعمل</button></a><button id="logout">تسجيل الخروج</button></header>
+<nav id="tabs"></nav><main><div id="msg" role="alert"></div><div id="view"></div>
+<p class="copy" dir="ltr">Copyright © RAKAN 2026 — All Rights Reserved.</p></main>
+<script>
+const $ = s => document.querySelector(s), view = $('#view');
+const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const dt = t => t ? new Date(t).toLocaleString('ar-SA-u-nu-latn') : '—';
+const say = (k, s) => { $('#msg').innerHTML = s ? `<div class="msg ${k}">${esc(s)}</div>` : ''; if (s) scrollTo(0, 0); };
+async function api(path, body, method) {
+  const r = await fetch(path, { method: method || (body ? 'POST' : 'GET'), headers: { 'content-type': 'application/json', 'x-vlab': '1' }, body: body ? JSON.stringify(body) : undefined, credentials: 'same-origin' });
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 401) { location.replace('/login'); throw new Error('auth'); }
+  if (!r.ok) throw new Error((j.error || r.status + '').split(' — ')[0]);
+  return j;
+}
+const download = (name, text, type) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; document.body.appendChild(a); a.click(); a.remove(); };
+const ROLE = { owner: 'مالك', supervisor: 'مشرف', trainee: 'متدرب' }, STAT = { active: 'نشط', suspended: 'موقوف', pending: 'بانتظار التفعيل' };
+const TABS = { overview: 'نظرة عامة', users: 'المستخدمون', sessions: 'الجلسات النشطة', logins: 'سجل الدخول', audit: 'سجل التدقيق', tickets: 'التذاكر', projects: 'المشاريع', errors: 'الأخطاء البرمجية', settings: 'الإعدادات والصيانة', backup: 'النسخ الاحتياطي والتصدير', security: 'أماني' };
+let tab = location.hash.slice(1) in TABS ? location.hash.slice(1) : 'overview', me = null;
+$('#tabs').innerHTML = Object.entries(TABS).map(([k, v]) => `<button data-tab="${k}">${v}</button>`).join('');
+const R = {
+  async overview() {
+    const o = await api('/api/owner/overview'), s = o.system;
+    return `${o.alerts.length ? o.alerts.map(a => `<div class="msg err">⚠ ${esc(a)}</div>`).join('') : '<div class="msg ok">لا توجد تنبيهات أمنية.</div>'}
+    <div class="grid">${[['الحسابات', o.users.total], ['النشطون', o.users.active], ['الموقوفون', o.users.suspended], ['بانتظار التفعيل', o.users.pending], ['جدد خلال 7 أيام', o.users.new7], ['الجلسات النشطة', o.sessions],
+      ['دخول فاشل (24 س)', o.failed24], ['وصول مرفوض (24 س)', o.forbidden24], ['أخطاء برمجية (24 س)', o.errors24], ['تذاكر مفتوحة', o.openTickets]].map(([k, v]) => `<div class="stat"><span class="hint">${k}</span><b>${esc(v || 0)}</b></div>`).join('')}</div>
+    <section><h2>حالة النظام</h2><table>
+      <tr><td>قاعدة البيانات</td><td><span class="pill ok">تعمل</span> زمن الاستعلام ${s.db.ms} ms · ${s.db.rows} صفًا · المشاريع ${(s.db.projectBytes / 1024).toFixed(1)} KB</td></tr>
+      <tr><td>البريد الإلكتروني</td><td>${s.mail ? '<span class="pill ok">مهيأ</span>' : '<span class="pill bad">غير مهيأ — التسجيل والاستعادة متوقفان</span>'}</td></tr>
+      <tr><td>المتدرب الآلي</td><td>${s.ai ? '<span class="pill ok">مفعّل</span>' : '<span class="pill warn">غير مفعّل (لا يوجد مفتاح)</span>'}</td></tr>
+      <tr><td>وضع الصيانة</td><td>${s.maintenance ? '<span class="pill warn">مفعّل</span>' : '<span class="pill ok">متوقف</span>'}</td></tr>
+      <tr><td>سجل التدقيق</td><td>${s.audit.ok ? `<span class="pill ok">سليم</span> ${s.audit.rows} صفًا` : `<span class="pill bad">${s.audit.bad.length} صف لا يطابق</span>`}</td></tr>
+      <tr><td>النسخ الاحتياطي</td><td>${esc(s.backup)}</td></tr><tr><td>محرك المحاكاة</td><td>${esc(s.simulation)}</td></tr></table></section>
+    <section><h2>آخر عمليات الدخول</h2><div class="tw"><table><tr><th>المستخدم</th><th>الوقت</th><th>IP</th></tr>${o.recent.map(r => `<tr><td>${esc(r.name)}<br><small dir="ltr">${esc(r.email)}</small></td><td>${dt(r.t)}</td><td dir="ltr">${esc(r.ip)}</td></tr>`).join('')}</table></div></section>`;
+  },
+  async users() {
+    const p = new URLSearchParams({ q: R.q || '', status: R.st || '' }), j = await api('/api/owner/users?' + p);
+    return `<div class="tools"><input id="uq" placeholder="بحث بالاسم أو البريد" value="${esc(R.q || '')}"><select id="ust"><option value="">كل الحالات</option>${Object.entries(STAT).map(([k, v]) => `<option value="${k}" ${R.st === k ? 'selected' : ''}>${v}</option>`).join('')}</select><button data-act="usearch">بحث</button></div>
+    <div class="tw"><table><tr><th>الاسم والبريد</th><th>الدور</th><th>الحالة</th><th>أُنشئ</th><th>آخر دخول</th><th>جلسات</th><th>فشل 24س</th><th>إجراءات</th></tr>
+    ${j.items.map(u => `<tr><td>${esc(u.name)}<br><small dir="ltr">${esc(u.email)}</small>${u.totp_on ? ' <span class="pill ok">2FA</span>' : ''}</td><td>${u.role === 'owner' ? '<span class="pill ok">مالك</span>' : `<select data-role="${u.id}">${['trainee', 'supervisor'].map(r => `<option value="${r}" ${u.role === r ? 'selected' : ''}>${ROLE[r]}</option>`).join('')}</select>`}</td>
+      <td><span class="pill ${u.status === 'active' ? 'ok' : u.status === 'suspended' ? 'bad' : 'warn'}">${STAT[u.status]}</span></td><td>${dt(u.created_at)}</td><td>${dt(u.last_login)}</td><td>${u.sessions}</td><td>${u.failed24}</td>
+      <td>${u.role === 'owner' ? '<small class="hint">محمي</small>' : `${u.status === 'suspended' ? `<button data-act="status" data-id="${u.id}" data-v="active">إعادة تفعيل</button>` : `<button data-act="status" data-id="${u.id}" data-v="suspended">إيقاف</button>`}${u.status === 'pending' ? `<button data-act="status" data-id="${u.id}" data-v="active">تفعيل يدوي</button>` : ''}
+        <button data-act="edit" data-id="${u.id}" data-name="${esc(u.name)}" data-email="${esc(u.email)}">تعديل</button><button data-act="ulogout" data-id="${u.id}">إنهاء جلساته</button><button class="danger" data-act="udel" data-id="${u.id}" data-email="${esc(u.email)}">حذف</button>`}</td></tr>`).join('')}</table></div>
+    <section><h2>إضافة مستخدم (يصله رابط لاختيار كلمة المرور، صالح 72 ساعة)</h2><div class="tools"><input id="an" placeholder="الاسم الكامل"><input id="ae" placeholder="البريد" dir="ltr"><select id="ar"><option value="trainee">متدرب</option><option value="supervisor">مشرف</option></select><button class="pri" style="width:auto;margin:0" data-act="uadd">إضافة</button></div></section>`;
+  },
+  async sessions() {
+    const j = await api('/api/owner/sessions');
+    return `<div class="tools"><button class="danger" data-act="revokeall">إنهاء جميع الجلسات (عدا جلستي)</button></div><div class="tw"><table><tr><th>المستخدم</th><th>بدأت</th><th>آخر نشاط</th><th>IP</th><th>الجهاز/المتصفح</th><th></th></tr>
+    ${j.items.map(s => `<tr><td>${esc(s.name)} <span class="pill">${ROLE[s.role]}</span><br><small dir="ltr">${esc(s.email)}</small></td><td>${dt(s.created_at)}</td><td>${dt(s.last_seen)}</td><td dir="ltr">${esc(s.ip)}</td><td><small dir="ltr">${esc(s.ua)}</small></td>
+      <td>${s.id === j.current ? '<span class="pill ok">جلستك</span>' : `<button data-act="revoke" data-id="${s.id}">إنهاء</button>`}</td></tr>`).join('')}</table></div>`;
+  },
+  async logins() {
+    const j = await api('/api/owner/logins' + (R.failed ? '?failed=1' : ''));
+    return `<div class="tools"><button data-act="lfilter">${R.failed ? 'عرض الكل' : 'المحاولات الفاشلة فقط'}</button></div><div class="tw"><table><tr><th>الوقت</th><th>البريد</th><th>النتيجة</th><th>السبب</th><th>IP</th><th>المتصفح</th></tr>
+    ${j.items.map(l => `<tr><td>${dt(l.t)}</td><td dir="ltr">${esc(l.email)}</td><td>${l.ok ? '<span class="pill ok">نجاح</span>' : '<span class="pill bad">فشل</span>'}</td><td>${esc(l.reason)}</td><td dir="ltr">${esc(l.ip)}</td><td><small dir="ltr">${esc(l.ua)}</small></td></tr>`).join('')}</table></div>`;
+  },
+  async audit() {
+    const j = await api('/api/owner/audit');
+    return `${j.integrity.ok ? `<div class="msg ok">سلسلة التحقق سليمة: ${j.integrity.rows} صفًا، كل صف يطابق بصمته ويرتبط بما قبله. السجل غير قابل للتعديل أو الحذف من داخل الموقع.</div>` : `<div class="msg err">تحذير: الصفوف ${esc(j.integrity.bad.join(', '))} لا تطابق سلسلة التحقق — قد يكون السجل عُدّل خارج الموقع.</div>`}
+    <div class="tw"><table><tr><th>#</th><th>الوقت</th><th>المستخدم</th><th>العملية</th><th>الهدف</th><th>النتيجة</th><th>التفاصيل</th><th>IP</th><th>الجلسة</th></tr>
+    ${j.items.map(a => `<tr><td>${a.id}</td><td>${dt(a.t)}</td><td dir="ltr">${esc(a.email)}</td><td><code>${esc(a.action)}</code></td><td dir="ltr">${esc(a.target)}</td><td><span class="pill ${a.result === 'ok' ? 'ok' : a.result === 'denied' ? 'bad' : ''}">${esc(a.result)}</span></td><td>${esc(a.detail)}</td><td dir="ltr">${esc(a.ip)}</td><td dir="ltr">${esc(a.session)}</td></tr>`).join('')}</table></div>`;
+  },
+  async tickets() {
+    const j = await api('/api/staff/tickets'), S = { new: 'جديدة', review: 'قيد المراجعة', work: 'قيد المعالجة', info: 'بانتظار معلومات', solved: 'تم الحل', closed: 'مغلقة' };
+    return `<div class="tw"><table><tr><th>الرقم</th><th>المرسل</th><th>النوع/القسم</th><th>العنوان والوصف</th><th>الحالة والرد</th></tr>
+    ${j.items.map(t => `<tr><td dir="ltr">${esc(t.no)}<br><small>${dt(t.t)}</small></td><td>${esc(t.name)}<br><small dir="ltr">${esc(t.email)}</small></td><td>${esc(t.type)}<br><small>${esc(t.section)} ${esc(t.board)}</small></td>
+      <td><b>${esc(t.title)}</b><br><small style="white-space:pre-wrap">${esc(t.desc)}</small>${(t.replies || []).map(r => `<div class="msg info">${esc(r.text)} <small>— ${esc(r.by || '')} ${dt(r.t)}</small></div>`).join('')}</td>
+      <td><select id="ts_${esc(t.no)}">${Object.entries(S).map(([k, v]) => `<option value="${k}" ${t.status === k ? 'selected' : ''}>${v}</option>`).join('')}</select><textarea id="tr_${esc(t.no)}" rows="2" placeholder="رد على المرسل"></textarea><button data-act="tsave" data-no="${esc(t.no)}">حفظ</button></td></tr>`).join('')}</table></div>`;
+  },
+  async projects() {
+    const j = await api('/api/owner/projects');
+    return `<div class="tw"><table><tr><th>المستخدم</th><th>البورد</th><th>المشروع</th><th>آخر تعديل</th><th>الحجم</th><th></th></tr>${j.items.map(p => `<tr><td>${esc(p.name)}<br><small dir="ltr">${esc(p.email)}</small></td><td>${esc(p.board)}</td><td>${esc(p.project)}</td><td>${dt(p.updated_at)}</td><td>${(p.bytes / 1024).toFixed(1)} KB</td>
+      <td><button data-act="pview" data-u="${p.user_id}" data-b="${esc(p.board)}" data-n="${esc(p.project)}">مراجعة</button></td></tr>`).join('')}</table></div><div id="pdetail"></div>`;
+  },
+  async errors() {
+    const j = await api('/api/owner/errors');
+    return j.items.length ? `<div class="tw"><table><tr><th>الوقت</th><th>المستخدم</th><th>الإصدار</th><th>البورد</th><th>الخطأ</th></tr>${j.items.map(e => `<tr><td>${dt(e.t)}</td><td dir="ltr">${esc(e.email)}</td><td dir="ltr">${esc(e.build)}</td><td>${esc(e.board)}</td><td dir="ltr"><code>${esc(e.msg)}</code></td></tr>`).join('')}</table></div>` : '<div class="msg ok">لم يُسجَّل أي خطأ برمجي.</div>';
+  },
+  async settings() {
+    const s = (await api('/api/owner/settings')).settings;
+    return `<div class="card"><h2 style="margin-top:0">سياسة البريد والتسجيل</h2>
+    <label>النطاقات المسموحة (مفصولة بفواصل)</label><input id="s_allowed_domains" dir="ltr" value="${esc(s.allowed_domains)}">
+    <label>عناوين إضافية مسموحة (مفصولة بفواصل)</label><input id="s_allowed_emails" dir="ltr" value="${esc(s.allowed_emails)}">
+    <label>الجزء قبل @ أرقام فقط (رقم المتدرب)</label><select id="s_digits_only"><option value="1" ${s.digits_only === '1' ? 'selected' : ''}>نعم</option><option value="0" ${s.digits_only === '0' ? 'selected' : ''}>لا</option></select>
+    <label>إنشاء الحسابات الجديدة</label><select id="s_registration_open"><option value="1" ${s.registration_open === '1' ? 'selected' : ''}>مفتوح</option><option value="0" ${s.registration_open === '0' ? 'selected' : ''}>مغلق</option></select>
+    <label>انتهاء الجلسة بعد خمول (دقائق، 5–1440)</label><input id="s_idle_minutes" type="number" min="5" max="1440" value="${esc(s.idle_minutes)}">
+    <h2>وضع الصيانة</h2><label>الحالة</label><select id="s_maintenance"><option value="0" ${s.maintenance === '0' ? 'selected' : ''}>متوقف</option><option value="1" ${s.maintenance === '1' ? 'selected' : ''}>مفعّل (المالكون فقط يدخلون)</option></select>
+    <label>رسالة الصيانة</label><input id="s_maintenance_msg" value="${esc(s.maintenance_msg)}">
+    <button class="pri" style="width:auto" data-act="ssave">حفظ الإعدادات</button>
+    <p class="hint">إعدادات النطاق الفعلي (DNS والاستضافة) تبقى في حساب المالكين لدى مزود النطاق وCloudflare.</p></div>`;
+  },
+  async backup() {
+    return `<div class="card"><h2 style="margin-top:0">نسخة احتياطية</h2><p>تنزيل نسخة JSON كاملة: الإعدادات، المستخدمون (بدون كلمات المرور وأسرار التحقق بخطوتين)، التذاكر، المشاريع، سجل التدقيق.</p>
+    <button data-act="backup">تنزيل النسخة الاحتياطية</button>
+    <p class="hint">إضافة إلى ذلك تحفظ Cloudflare D1 قاعدة البيانات تلقائيًا (Time Travel)، ويمكن استرجاعها إلى أي لحظة خلال آخر 30 يومًا على الخطة المدفوعة، أو 7 أيام على المجانية، بالأمر: <code>wrangler d1 time-travel restore vlab --timestamp=…</code></p>
+    <h2>تصدير CSV</h2><div class="tools">${[['users', 'المستخدمون'], ['logins', 'سجل الدخول'], ['audit', 'سجل التدقيق'], ['tickets', 'التذاكر']].map(([k, v]) => `<button data-act="export" data-what="${k}">${v}</button>`).join('')}</div></div>`;
+  },
+  async security() {
+    return `<div class="card"><h2 style="margin-top:0">التحقق بخطوتين</h2>${me.totp_on ? `<p><span class="pill ok">مفعّل</span> يُطلب رمز تطبيق المصادقة عند كل دخول.</p><label>لإيقافه اكتب رمزًا حاليًا</label><input id="tcode" inputmode="numeric" maxlength="6" dir="ltr"><button class="danger" data-act="totpoff">إيقاف التحقق بخطوتين</button>`
+      : `<p><span class="pill warn">غير مفعّل</span> ننصح بشدة بتفعيله لحسابات المالكين.</p><button data-act="totpsetup">بدء التفعيل</button><div id="tsetup"></div>`}
+    <h2>تغيير كلمة المرور</h2><label>الحالية</label><input id="pc" type="password" dir="ltr" autocomplete="current-password"><label>الجديدة (10 أحرف على الأقل، حروف وأرقام)</label><input id="pn" type="password" dir="ltr" autocomplete="new-password"><label>تأكيد الجديدة</label><input id="pn2" type="password" dir="ltr" autocomplete="new-password">
+    <button data-act="pwchange">تغيير كلمة المرور (تنتهي جلساتي الأخرى)</button>
+    <h2>الأجهزة</h2><button class="danger" data-act="logoutall">تسجيل الخروج من جميع أجهزتي</button></div>`;
+  }
+};
+async function show(k) {
+  tab = k; history.replaceState(null, '', '#' + k); document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === k));
+  view.innerHTML = '<p class="hint">جارٍ التحميل…</p>';
+  try { view.innerHTML = await R[k](); } catch (e) { if (e.message !== 'auth') view.innerHTML = `<div class="msg err">${esc(e.message)}</div>`; }
+}
+const val = id => document.getElementById(id).value;
+const run = async (fn, okMsg, reload = true) => { try { await fn(); say('ok', okMsg); if (reload) await show(tab); } catch (e) { say('err', e.message); } };
+document.addEventListener('change', e => { const r = e.target.dataset.role; if (r) run(() => api('/api/owner/users/update', { id: +r, role: e.target.value }), 'تم تغيير الدور، وانتهت جلسات المستخدم ليعيد الدخول بالصلاحية الجديدة.'); });
+document.addEventListener('click', async e => {
+  const tb = e.target.closest('[data-tab]'); if (tb) { say(); return show(tb.dataset.tab); }
+  const b = e.target.closest('[data-act]'); if (!b) return; const d = b.dataset;
+  switch (d.act) {
+    case 'usearch': R.q = val('uq'); R.st = val('ust'); return show('users');
+    case 'status': if (d.v === 'suspended' && !confirm('إيقاف هذا الحساب وإنهاء جلساته؟')) return; return run(() => api('/api/owner/users/update', { id: +d.id, status: d.v }), d.v === 'active' ? 'تم تفعيل الحساب.' : 'تم إيقاف الحساب وإنهاء جلساته.');
+    case 'edit': { const name = prompt('الاسم الكامل', d.name); if (name === null) return; const email = prompt('البريد الإلكتروني', d.email); if (email === null) return;
+      const body = { id: +d.id }; if (name !== d.name) body.name = name; if (email !== d.email) body.email = email; return run(() => api('/api/owner/users/update', body), 'تم حفظ التعديل.'); }
+    case 'ulogout': return run(() => api('/api/owner/users/logout', { id: +d.id }), 'انتهت جميع جلسات المستخدم.');
+    case 'udel': if (!confirm(`حذف الحساب ${d.email}؟ تُزال هويته وتُحذف مشاريعه، وتبقى تذاكره وسجل التدقيق. لا يمكن التراجع.`)) return; return run(() => api('/api/owner/users/delete', { id: +d.id }), 'تم حذف الحساب وفق سياسة الاحتفاظ.');
+    case 'uadd': return run(async () => { const r = await api('/api/owner/users/add', { name: val('an'), email: val('ae'), role: val('ar') }); if (!r.mailed) throw new Error('أُنشئ الحساب لكن البريد غير مهيأ، فلم تُرسل الدعوة. هيّئ البريد ثم استخدم «نسيت كلمة المرور» للمستخدم.'); }, 'أُضيف المستخدم وأُرسل إليه رابط اختيار كلمة المرور.');
+    case 'revoke': return run(() => api('/api/owner/sessions/revoke', { id: d.id }), 'انتهت الجلسة.');
+    case 'revokeall': if (!confirm('إنهاء جميع الجلسات لكل المستخدمين عدا جلستك؟')) return; return run(async () => { const r = await api('/api/owner/sessions/revoke-all', {}); say('ok', `انتهت ${r.ended} جلسة.`); }, 'تم.');
+    case 'lfilter': R.failed = !R.failed; return show('logins');
+    case 'tsave': return run(() => api('/api/staff/tickets/update', { no: d.no, status: document.getElementById('ts_' + d.no).value, reply: document.getElementById('tr_' + d.no).value }), 'تم حفظ التذكرة.');
+    case 'pview': try { const j = await api(`/api/owner/project?user=${d.u}&board=${encodeURIComponent(d.b)}&name=${encodeURIComponent(d.n)}`), p = j.data || {};
+      $('#pdetail').innerHTML = `<section><h2>مراجعة: ${esc(d.n)} (${esc(d.b)})</h2><p>${(p.comps || []).length} عنصر، ${(p.wires || []).length} سلك.</p><div class="tw"><table><tr><th>المعرف</th><th>النوع</th><th>النقاط</th><th>القيم</th></tr>${(p.comps || []).map(c => `<tr><td>${esc(c.id)}</td><td>${esc(c.type)}</td><td dir="ltr">${esc((c.pins || []).join(', '))}</td><td dir="ltr"><small>${esc(JSON.stringify(c.p || {}))}</small></td></tr>`).join('')}</table></div>
+        <button data-act="pdl" data-n="${esc(d.n)}">تنزيل ملف المشروع</button></section>`; $('#pdetail').dataset.json = JSON.stringify(p); } catch (x) { say('err', x.message); } return;
+    case 'pdl': return download(`${d.n}.vlab.json`, $('#pdetail').dataset.json, 'application/json');
+    case 'ssave': { const body = {}; ['allowed_domains', 'allowed_emails', 'digits_only', 'registration_open', 'idle_minutes', 'maintenance', 'maintenance_msg'].forEach(k => body[k] = String(val('s_' + k)));
+      if (body.maintenance === '1' && !confirm('تفعيل وضع الصيانة يمنع غير المالكين من الدخول ويوقف جلساتهم مؤقتًا. متابعة؟')) return; return run(() => api('/api/owner/settings', body), 'حُفظت الإعدادات وسُجلت في سجل التدقيق.'); }
+    case 'backup': try { const j = await api('/api/owner/backup'); download(`vlab_backup_${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(j, null, 1), 'application/json'); say('ok', 'تم تنزيل النسخة الاحتياطية.'); } catch (x) { say('err', x.message); } return;
+    case 'export': try { const j = await api('/api/owner/export?what=' + d.what); download(j.name, '﻿' + j.csv, 'text/csv'); } catch (x) { say('err', x.message); } return;
+    case 'totpsetup': try { const j = await api('/api/auth/totp/setup', {}); $('#tsetup').innerHTML = `<div class="msg info">1) افتح تطبيق مصادقة (Google Authenticator أو Microsoft Authenticator أو غيرهما) وأضف حسابًا بالمفتاح:<br><code style="font-size:16px;letter-spacing:2px">${esc(j.secret.match(/.{1,4}/g).join(' '))}</code><br>أو على الجوال: <a href="${esc(j.uri)}">فتح في التطبيق</a><br>2) اكتب الرمز الظاهر في التطبيق:</div><input id="tcode" inputmode="numeric" maxlength="6" dir="ltr"><button class="pri" style="width:auto" data-act="totpon">تأكيد التفعيل</button>`; } catch (x) { say('err', x.message); } return;
+    case 'totpon': return run(async () => { await api('/api/auth/totp/enable', { code: val('tcode') }); me.totp_on = 1; }, 'تم تفعيل التحقق بخطوتين.');
+    case 'totpoff': return run(async () => { await api('/api/auth/totp/disable', { code: val('tcode') }); me.totp_on = 0; }, 'تم إيقاف التحقق بخطوتين.');
+    case 'pwchange': if (val('pn') !== val('pn2')) return say('err', 'تأكيد كلمة المرور لا يطابق.'); return run(() => api('/api/auth/password', { current: val('pc'), password: val('pn'), confirm: val('pn2') }), 'تم تغيير كلمة المرور وإنهاء جلساتك الأخرى.');
+    case 'logoutall': if (!confirm('تسجيل الخروج من جميع أجهزتك بما فيها هذا؟')) return; await api('/api/auth/logout-all', {}).catch(() => {}); return location.replace('/login');
+  }
+});
+$('#logout').addEventListener('click', async () => { await api('/api/auth/logout', {}).catch(() => {}); location.replace('/login'); });
+api('/api/me').then(j => { me = j.user; $('#who').textContent = `${me.name} · ${me.email}`; show(tab); }).catch(() => {});
+</script></body></html>
