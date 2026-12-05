@@ -2,7 +2,7 @@
 // recovery by one-time link, sessions, password change, two-step setup. Responses never reveal whether an e-mail is
 // registered, except after the correct password has been given.
 import { now, sha256, b32, clean, normEmail, EMAIL_RE, list, fail, hashPw, checkPw, pwProblem, totpCheck, limited, over,
-  newSession, sessionCookie, revokeUser, newToken, useToken, audit, sendMail, mailReady, siteURL } from './core.js';
+  newSession, sessionCookie, revokeUser, newToken, useToken, audit, sendMail, mailReady, siteURL, isManager, activeUsers } from './core.js';
 
 const GENERIC_LOGIN = 'البريد أو كلمة المرور غير صحيحة — Wrong e-mail or password';
 export function emailAllowed(st, email) {
@@ -74,7 +74,8 @@ export async function authRoutes(req, env, ctx, p, b) {
     }
     if (u.status === 'pending') { await logLogin(env, ctx, email, u.id, false, 'pending'); fail(403, 'الحساب غير مفعّل: افتح رابط التحقق المرسل إلى بريدك — Account not verified yet', 'pending'); }
     if (u.status === 'suspended') { await logLogin(env, ctx, email, u.id, false, 'suspended'); fail(403, 'الحساب موقوف؛ راجع المالكين — Account suspended', 'suspended'); }
-    if (st.maintenance === '1' && u.role !== 'owner') { await logLogin(env, ctx, email, u.id, false, 'maintenance'); fail(503, st.maintenance_msg, 'maintenance'); }
+    if (st.maintenance === '1' && !isManager(u)) { await logLogin(env, ctx, email, u.id, false, 'maintenance'); fail(503, st.maintenance_msg, 'maintenance'); }
+    if (!isManager(u) && await activeUsers(env, u.id) >= (+st.max_active_users || 60)) { await logLogin(env, ctx, email, u.id, false, 'capacity'); fail(503, `المعمل ممتلئ حاليًا (${+st.max_active_users || 60} مستخدمًا في الوقت نفسه). حاول بعد دقائق — The lab is full right now, try again in a few minutes`, 'capacity'); }
     if (u.totp_on) return [200, { mfa: true, ticket: await newToken(env, u.id, 'mfa', 5 * 60e3) }];
     return done(env, req, ctx, u);
   }
@@ -136,7 +137,7 @@ export async function authRoutes(req, env, ctx, p, b) {
     return [200, { ok: true }];
   }
   if (p === '/api/auth/totp/setup' || p === '/api/auth/totp/enable' || p === '/api/auth/totp/disable') {
-    if (ctx.user.role !== 'owner') fail(403, 'للمالكين فقط — Owners only', 'forbidden');
+    if (!isManager(ctx.user)) fail(403, 'للمالكين والمديرين فقط — Owners and admins only', 'forbidden');
     if (p.endsWith('setup')) {
       if (ctx.user.totp_on) fail(400, 'التحقق بخطوتين مفعّل بالفعل — Already on', 'invalid');
       const secret = b32(crypto.getRandomValues(new Uint8Array(20)));
@@ -153,7 +154,13 @@ export async function authRoutes(req, env, ctx, p, b) {
   return null;
 }
 async function done(env, req, ctx, u) {
-  const cookie = await newSession(env, u, req);                               // a fresh session id at every sign-in
+  const { cookie, sid } = await newSession(env, u, req);                      // a fresh session id at every sign-in
+  const cap = +ctx.st.max_active_users || 60;
+  if (!isManager(u) && await activeUsers(env) > cap) {                         // second check: many people pressing at the same instant
+    await env.DB.prepare('UPDATE sessions SET revoked=1 WHERE id=?').bind(sid).run();
+    await logLogin(env, ctx, u.email, u.id, false, 'capacity');
+    fail(503, `المعمل ممتلئ حاليًا (${cap} مستخدمًا في الوقت نفسه). حاول بعد دقائق — The lab is full right now, try again in a few minutes`, 'capacity');
+  }
   await logLogin(env, ctx, u.email, u.id, true, '');
   await audit(env, { ...ctx, user: u }, 'login', u.email, 'ok');
   return [200, { ok: true, role: u.role }, cookie];

@@ -3,6 +3,23 @@
 Every defect found by tests or review is recorded here with how it was found and how it was fixed.
 New bugs are tracked in GitHub Issues; once fixed they are summarised here.
 
+## 2026-12-05 (6) — full review; admin accounts; 60 simultaneous users
+
+### Review
+- Every source file syntax-checked; no unreferenced functions or constants; no leftovers of the invitation-link,
+  Cloudflare Access, KV or AGPL stages in code or user-facing text.
+
+### Added
+- Admin role (مدير): dashboard, users (except owners and other admins), sessions, tickets, content and settings, 2-step;
+  cannot grant admin or owner. Owners grant and revoke it.
+- ADMIN_SEED Worker secret: first passwords for owners and new admin accounts before e-mail is configured; applied once
+  per value, weak entries skipped, audited without passwords, never creates an owner.
+- Simultaneous-user limit (default 60, owners' settings 1–1000; owners/admins exempt): checked before and after the
+  session is created so a crowd pressing at once can never exceed it; dashboard shows "connected now / limit" and
+  alerts at 90 %.
+- Load test (e2e/load60.mjs) in the test suite: 60 simultaneous sign-ins with production hashing, 310 concurrent work
+  requests, a 70-person rush admits exactly 60.
+
 ## 2026-12-05 (5) — RAT 2026 remaining items
 
 ### Added

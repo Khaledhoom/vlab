@@ -97,7 +97,7 @@ export async function newSession(env, user, req) {
   await env.DB.prepare('INSERT INTO sessions (id, user_id, created_at, last_seen, expires_at, ip, ua) VALUES (?, ?, ?, ?, ?, ?, ?)')
     .bind(await sha256(token), user.id, t, t, t + 7 * 864e5, ip(req), clean(req.headers.get('user-agent'), 200)).run();
   await env.DB.prepare('UPDATE users SET last_login=? WHERE id=?').bind(t, user.id).run();
-  return sessionCookie(env, token, 7 * 86400);
+  return { cookie: sessionCookie(env, token, 7 * 86400), sid: await sha256(token) };
 }
 export async function session(env, req, st) {                   // → { user, sid } or null; enforces idle timeout
   const m = new RegExp(`(?:^|;\\s*)${cookieName(env).replace(/[$]/g, '\\$&')}=([0-9a-f]{64})`).exec(req.headers.get('cookie') || '');
@@ -111,6 +111,13 @@ export async function session(env, req, st) {                   // → { user, s
   return { sid, user: { id: r.id, email: r.email, name: r.name, role: r.role, totp_on: r.totp_on } };
 }
 export const revokeUser = (env, uid, exceptSid = '') => env.DB.prepare('UPDATE sessions SET revoked=1 WHERE user_id=? AND id<>? AND revoked=0').bind(uid, exceptSid).run();
+export const isManager = u => !!u && (u.role === 'owner' || u.role === 'admin');
+export const ACTIVE_WINDOW = 5 * 60e3;              // an open lab page talks to the server every minute
+export async function activeUsers(env, exceptUid = 0) {  // distinct trainees/supervisors with a live session in the last 5 minutes
+  const r = await env.DB.prepare(`SELECT COUNT(DISTINCT s.user_id) n FROM sessions s JOIN users u ON u.id=s.user_id
+    WHERE s.revoked=0 AND s.expires_at>? AND s.last_seen>? AND u.role IN ('trainee', 'supervisor') AND s.user_id<>?`).bind(now(), now() - ACTIVE_WINDOW, exceptUid).first();
+  return r.n;
+}
 export const ip = req => clean(req.headers.get('cf-connecting-ip') || 'local', 64);
 
 // ---------- one-time tokens ----------

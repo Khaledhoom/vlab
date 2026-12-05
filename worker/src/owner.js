@@ -1,9 +1,9 @@
 // Owners' dashboard API. Every route here requires role "owner"; any other caller is refused and the attempt is audited.
 // Owner accounts are protected: nobody can suspend, delete, demote or edit them through the API.
-import { now, clean, normEmail, fail, audit, auditIntegrity, revokeUser, newToken, sendMail, mailReady, siteURL, settings } from './core.js';
+import { now, clean, normEmail, fail, audit, auditIntegrity, revokeUser, newToken, sendMail, mailReady, siteURL, settings, isManager, activeUsers } from './core.js';
 import { emailAllowed } from './auth.js';
 
-const ROLES = ['supervisor', 'trainee'];
+const ROLES = { owner: ['admin', 'supervisor', 'trainee'], admin: ['supervisor', 'trainee'] };   // roles each manager may grant; nobody grants owner
 const HTTPS = v => typeof v === 'string' && v.length <= 500 && /^https:\/\/[^\s"'<>]{4,}$/.test(v);
 const STR = (v, a, b) => typeof v === 'string' && v.trim().length >= a && v.length <= b;
 const IDS = v => Array.isArray(v) && v.length <= 200 && v.every(x => typeof x === 'string' && /^\w{1,30}$/.test(x));
@@ -16,24 +16,27 @@ export const CONTENT_RULES = {                 // what the owners may store; any
   announcement: v => v && typeof v === 'object' && typeof v.on === 'boolean' && typeof v.text === 'string' && v.text.length <= 500 && Object.keys(v).length === 2 };
 const SETTINGS = { allowed_domains: v => /^[a-z0-9.-]+(,[a-z0-9.-]+)*$/.test(v), allowed_emails: v => v === '' || /^[^,\s]+@[^,\s]+(,[^,\s]+@[^,\s]+)*$/.test(v),
   digits_only: v => v === '0' || v === '1', registration_open: v => v === '0' || v === '1', maintenance: v => v === '0' || v === '1',
-  idle_minutes: v => /^\d+$/.test(v) && +v >= 5 && +v <= 1440, maintenance_msg: v => v.length >= 3 && v.length <= 300 };
+  idle_minutes: v => /^\d+$/.test(v) && +v >= 5 && +v <= 1440, max_active_users: v => /^\d+$/.test(v) && +v >= 1 && +v <= 1000, maintenance_msg: v => v.length >= 3 && v.length <= 300 };
 const csv = rows => rows.length ? [Object.keys(rows[0]).join(','), ...rows.map(r => Object.values(r).map(v => `"${String(v == null ? '' : v).replace(/"/g, '""').replace(/^([=+\-@])/, "'$1")}"`).join(','))].join('\n') : '';
 
-async function target(env, id) {
+async function target(env, id, by) {
   const u = await env.DB.prepare('SELECT id, email, name, role, status FROM users WHERE id=?').bind(+id || 0).first();
   if (!u || u.status === 'deleted') fail(404, 'المستخدم غير موجود — User not found');
   if (u.role === 'owner') fail(403, 'حساب مالك محمي ولا يمكن تعديله أو إيقافه أو حذفه — Owner accounts are protected', 'protected');
+  if (u.role === 'admin' && by.role !== 'owner') fail(403, 'حسابات المديرين يديرها المالكون فقط — Only owners manage admin accounts', 'protected');
   return u;
 }
 
 export async function ownerRoutes(req, env, ctx, p, b, url) {
-  if (ctx.user.role !== 'owner') { await audit(env, ctx, 'forbidden', p, 'denied'); fail(403, 'للمالكين فقط — Owners only', 'forbidden'); }
+  if (!isManager(ctx.user)) { await audit(env, ctx, 'forbidden', p, 'denied'); fail(403, 'للمالكين والمديرين فقط — Owners and admins only', 'forbidden'); }
+  const grant = ROLES[ctx.user.role];
   const m = req.method, day = now() - 864e5;
   const one = (sql, ...a) => env.DB.prepare(sql).bind(...a).first();
   const all = async (sql, ...a) => (await env.DB.prepare(sql).bind(...a).all()).results;
 
   if (m === 'GET' && p === '/api/owner/overview') {
     const t0 = Date.now();
+    const active = await activeUsers(env), cap = +(await settings(env)).max_active_users || 60;
     const users = await one(`SELECT COUNT(*) total, SUM(status='active') active, SUM(status='suspended') suspended, SUM(status='pending') pending,
       SUM(created_at > ?) new7 FROM users WHERE status<>'deleted'`, now() - 7 * 864e5);
     const dbMs = Date.now() - t0;
@@ -50,7 +53,8 @@ export async function ownerRoutes(req, env, ctx, p, b, url) {
     if (fails.n >= 20) alerts.push(`${fails.n} محاولة دخول فاشلة خلال 24 ساعة`);
     if (forbidden.n) alerts.push(`${forbidden.n} محاولة وصول غير مصرح بها خلال 24 ساعة`);
     if (!integrity.ok) alerts.push(`سجل التدقيق: ${integrity.bad.length} صف لا يطابق سلسلة التحقق`);
-    return [200, { users, sessions: sessions.n, failed24: fails.n, forbidden24: forbidden.n, errors24: errors.n, openTickets: tickets.n, recent, alerts,
+    if (active >= cap * 0.9) alerts.push(`المستخدمون المتزامنون ${active} من ${cap} — قريب من الحد`);
+    return [200, { users, active, cap, sessions: sessions.n, failed24: fails.n, forbidden24: forbidden.n, errors24: errors.n, openTickets: tickets.n, recent, alerts,
       system: { db: { ok: true, ms: dbMs, rows: rows.n, projectBytes: bytes.n }, mail: mailReady(env), ai: !!env.ANTHROPIC_API_KEY, maintenance: st.maintenance === '1',
         backup: 'D1 Time Travel (استرجاع إلى أي لحظة خلال آخر 30 يومًا على الخطة المدفوعة، 7 أيام على المجانية) + نسخة JSON قابلة للتنزيل', audit: integrity,
         simulation: 'يعمل في متصفح كل مستخدم (Web Worker)؛ نتائج اختبارات المحرك في تقرير الأتمتة' } }];
@@ -64,7 +68,7 @@ export async function ownerRoutes(req, env, ctx, p, b, url) {
     return [200, { items: rows }];
   }
   if (m === 'POST' && p === '/api/owner/users/add') {
-    const name = clean(b.name, 80), email = normEmail(b.email), role = ROLES.includes(b.role) ? b.role : 'trainee';
+    const name = clean(b.name, 80), email = normEmail(b.email), role = grant.includes(b.role) ? b.role : 'trainee';
     if (name.length < 3 || !emailAllowed({ ...(await settings(env)), digits_only: '0', allowed_domains: email.split('@')[1] || '' }, email)) fail(400, 'اسم أو بريد غير صالح — Invalid name or e-mail', 'invalid');
     if (await one('SELECT id FROM users WHERE email=?', email)) fail(409, 'البريد مسجل مسبقًا — E-mail already registered', 'exists');
     const r = await env.DB.prepare('INSERT INTO users (email, name, role, status, created_at, verified_at) VALUES (?, ?, ?, \'active\', ?, ?)').bind(email, name, role, now(), now()).run();
@@ -74,7 +78,7 @@ export async function ownerRoutes(req, env, ctx, p, b, url) {
     return [201, { id: r.meta.last_row_id, mailed }];
   }
   if (m === 'POST' && p === '/api/owner/users/update') {
-    const u = await target(env, b.id), changes = [];
+    const u = await target(env, b.id, ctx.user), changes = [];
     if (b.name !== undefined) { const n = clean(b.name, 80); if (n.length < 3) fail(400, 'اسم غير صالح'); await env.DB.prepare('UPDATE users SET name=? WHERE id=?').bind(n, u.id).run(); changes.push('name'); }
     if (b.email !== undefined) {
       const e = normEmail(b.email);
@@ -83,7 +87,7 @@ export async function ownerRoutes(req, env, ctx, p, b, url) {
       await env.DB.prepare('UPDATE users SET email=? WHERE id=?').bind(e, u.id).run(); changes.push(`email ${u.email} → ${e}`);
     }
     if (b.role !== undefined) {
-      if (!ROLES.includes(b.role)) fail(400, 'دور غير صالح — Invalid role (owner cannot be granted)', 'role');
+      if (!grant.includes(b.role)) fail(400, 'دور غير صالح لك منحه — You cannot grant this role', 'role');
       await env.DB.prepare('UPDATE users SET role=? WHERE id=?').bind(b.role, u.id).run(); await revokeUser(env, u.id); changes.push(`role ${u.role} → ${b.role}`);
     }
     if (b.status !== undefined) {
@@ -96,7 +100,7 @@ export async function ownerRoutes(req, env, ctx, p, b, url) {
     return [200, { ok: true }];
   }
   if (m === 'POST' && p === '/api/owner/users/delete') {     // retention policy: identity removed, tickets and audit kept, projects deleted
-    const u = await target(env, b.id);
+    const u = await target(env, b.id, ctx.user);
     await revokeUser(env, u.id);
     await env.DB.prepare('DELETE FROM projects WHERE user_id=?').bind(u.id).run();
     await env.DB.prepare('UPDATE users SET status=\'deleted\', email=?, name=\'(محذوف)\', pw_hash=NULL, totp_secret=NULL, totp_on=0 WHERE id=?').bind(`deleted-${u.id}@invalid`, u.id).run();

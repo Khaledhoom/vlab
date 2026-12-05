@@ -1,22 +1,23 @@
 # Test report — Virtual Engineering Lab
 
-- Date: 2026-12-05 12:15 UTC
-- Commit: `b13fd22`
-- Result: **ALL PASSED** — 254/254 checks passed
+- Date: 2026-12-05 12:28 UTC
+- Commit: `23d6284`
+- Result: **ALL PASSED** — 265/265 checks passed
 - Environment: Node v22.23.5, Python 3.13.18, ngspice present
 
 | Suite | Result | Checks | Time | What it proves |
 |---|---|---|---|---|
-| Engine vs theory | PASS | 25/25 | 1.6 s | Ohm/KVL/KCL, RC/RL/RLC, diodes, rectifiers, BJT, power — against closed-form results |
-| Devices vs theory | PASS | 33/33 | 0.2 s | op-amps, logic, 555, regulators, relay, motor, lamp, sensors |
-| Instrument read-outs | PASS | 27/27 | 0.0 s | multimeter display logic and oscilloscope automatic measurements |
-| Cross-validation with ngspice | PASS | 18/18 | 1.5 s | same circuits solved by the independent ngspice simulator |
-| Website backend | PASS | 20/20 | 0.5 s | accounts on the real D1 schema: sign-up policy, verification, sign-in, lockout, sessions, recovery, 2-step, CSRF, owners only, protected owners, audit chain, tickets, projects, backup, content |
-| Browser: lab | PASS | 10/10 | 4.8 s | circuit on Board 4, Fluke 117 reading, no page errors |
-| Browser: circuit doctor | PASS | 21/21 | 46.4 s | 20 deliberate wiring/measurement faults + one correct circuit |
-| Browser: experiments & tutorials | PASS | 39/39 | 81.1 s | all 26 library experiments built on Board 4 and matched to theory by simulation; tutorials centre, experiment pages, assistant commands |
-| Browser: import validation | PASS | 17/17 | 2.7 s | hostile/broken project files, engineering limits, round-trip |
-| Browser: private site | PASS | 44/44 | 35.9 s | login page → sign-up → activation link → lab → ticket → server project → owner recovery link → dashboard → suspend/re-activate → reply → owner content (video, hidden part, announcement) → sign-out |
+| Engine vs theory | PASS | 25/25 | 1.7 s | Ohm/KVL/KCL, RC/RL/RLC, diodes, rectifiers, BJT, power — against closed-form results |
+| Devices vs theory | PASS | 33/33 | 0.3 s | op-amps, logic, 555, regulators, relay, motor, lamp, sensors |
+| Instrument read-outs | PASS | 27/27 | 0.1 s | multimeter display logic and oscilloscope automatic measurements |
+| Cross-validation with ngspice | PASS | 18/18 | 2.1 s | same circuits solved by the independent ngspice simulator |
+| Website backend | PASS | 23/23 | 0.6 s | accounts on the real D1 schema: sign-up policy, verification, sign-in, lockout, sessions, recovery, 2-step, CSRF, owners only, protected owners, audit chain, tickets, projects, backup, content |
+| Load: 60 simultaneous users | PASS | 8/8 | 12.3 s | 60 sign-ins at once with production password hashing, 60 users working together, a 70-person rush never exceeds 60, owners still enter |
+| Browser: lab | PASS | 10/10 | 5.3 s | circuit on Board 4, Fluke 117 reading, no page errors |
+| Browser: circuit doctor | PASS | 21/21 | 44.6 s | 20 deliberate wiring/measurement faults + one correct circuit |
+| Browser: experiments & tutorials | PASS | 39/39 | 79.6 s | all 26 library experiments built on Board 4 and matched to theory by simulation; tutorials centre, experiment pages, assistant commands |
+| Browser: import validation | PASS | 17/17 | 2.4 s | hostile/broken project files, engineering limits, round-trip |
+| Browser: private site | PASS | 44/44 | 35.1 s | login page → sign-up → activation link → lab → ticket → server project → owner recovery link → dashboard → suspend/re-activate → reply → owner content (video, hidden part, announcement) → sign-out |
 
 ## Engine vs ngspice (independent reference)
 

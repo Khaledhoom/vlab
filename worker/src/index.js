@@ -6,7 +6,9 @@
 //   ASSETS — built pages (index.html lab, login.html, owner.html, terms.html)   DB — D1 database (migrations/)
 //   SITE_URL — https://<your domain> (links in e-mails)   MAIL_FROM, RESEND_API_KEY (secret) — e-mail
 //   ANTHROPIC_API_KEY (secret, optional), AI_MODEL — AI Engineering Assistant   PW_STAGES/PW_ITER — password hashing work
-import { now, ip, clean, settings, session, audit, HttpError } from './core.js';
+//   ADMIN_SEED (secret, optional) — JSON list of {email, name, password}: creates missing ones as admins, sets a first
+//     password for existing owners; once per secret value. Delete the secret after the first sign-in.
+import { now, ip, clean, settings, session, audit, HttpError, isManager, sha256, hashPw, pwProblem, normEmail, EMAIL_RE } from './core.js';
 import { authRoutes, verifyLink } from './auth.js';
 import { appRoutes } from './app_api.js';
 import { ownerRoutes } from './owner.js';
@@ -33,6 +35,27 @@ async function body(req) {
   try { const b = JSON.parse(t || '{}'); return b && typeof b === 'object' ? b : {}; } catch { throw new HttpError(400, 'JSON غير صالح — Invalid JSON'); }
 }
 
+// ADMIN_SEED: applied once per secret value (its fingerprint is kept in settings). A listed address that does not exist
+// becomes an active admin (never an owner); a password is set only where the account has none yet.
+async function applySeed(env, st) {
+  if (!env.ADMIN_SEED) return;
+  const h = await sha256(env.ADMIN_SEED); if (h === st.seed_hash) return;
+  let list = []; try { list = JSON.parse(env.ADMIN_SEED); } catch { list = []; }
+  const done = [];
+  for (const a of Array.isArray(list) ? list.slice(0, 20) : []) {
+    const email = normEmail(a && a.email), name = clean(a && a.name, 80) || email;
+    if (!EMAIL_RE.test(email) || pwProblem(a.password, email)) { done.push(`${email || '?'}: skipped (invalid e-mail or weak password)`); continue; }
+    const u = await env.DB.prepare('SELECT id, role, pw_hash FROM users WHERE email=?').bind(email).first();
+    if (!u) {
+      await env.DB.prepare('INSERT INTO users (email, name, role, status, pw_hash, created_at, verified_at, pw_changed) VALUES (?, ?, \'admin\', \'active\', ?, ?, ?, ?)')
+        .bind(email, name, await hashPw(env, a.password), now(), now(), now()).run(); done.push(`${email}: created as admin`);
+    } else if (!u.pw_hash) { await env.DB.prepare('UPDATE users SET pw_hash=?, pw_changed=? WHERE id=?').bind(await hashPw(env, a.password), now(), u.id).run(); done.push(`${email}: password set`); }
+    else done.push(`${email}: unchanged (already has a password)`);
+  }
+  await env.DB.prepare('UPDATE settings SET value=? WHERE key=\'seed_hash\'').bind(h).run(); st.seed_hash = h;
+  await audit(env, { ip: 'server' }, 'seed_accounts', `${done.length} entries`, 'ok', done.join('; '));
+}
+
 async function api(req, env, ctx, url) {
   const p = url.pathname;
   if (req.method !== 'GET') {                                     // cross-site request forgery: same-origin + custom header only
@@ -43,7 +66,7 @@ async function api(req, env, ctx, url) {
   if (req.method === 'GET' && p === '/api/public/config') return json(200, { registration_open: ctx.st.registration_open === '1', maintenance: ctx.st.maintenance === '1', signed_in: !!ctx.user });
   if (p.startsWith('/api/auth/')) { const r = await authRoutes(req, env, ctx, p, b); if (r) return json(...r); return json(404, { error: 'not found' }); }
   if (!ctx.user) return json(401, { error: 'انتهت الجلسة، سجّل الدخول — Session ended, sign in', code: 'auth' });
-  if (ctx.st.maintenance === '1' && ctx.user.role !== 'owner') return json(503, { error: ctx.st.maintenance_msg, code: 'maintenance' });
+  if (ctx.st.maintenance === '1' && !isManager(ctx.user)) return json(503, { error: ctx.st.maintenance_msg, code: 'maintenance' });
   const r = p.startsWith('/api/owner/') ? await ownerRoutes(req, env, ctx, p, b, url) : await appRoutes(req, env, ctx, p, b);
   return r ? json(...r) : json(404, { error: 'not found' });
 }
@@ -52,7 +75,7 @@ export default {
   async fetch(req, env) {
     const url = new URL(req.url), p = url.pathname;
     try {
-      const st = await settings(env), s = await session(env, req, st);
+      const st = await settings(env); await applySeed(env, st); const s = await session(env, req, st);
       const ctx = { st, ip: ip(req), ua: clean(req.headers.get('user-agent'), 200), user: s && s.user, sid: s && s.sid };
       if (p.startsWith('/api/')) return await api(req, env, ctx, url);
       if (req.method !== 'GET' && req.method !== 'HEAD') return notFound();
@@ -61,12 +84,12 @@ export default {
       if (p === '/verify') return redirect(await verifyLink(env, req, ctx, url.searchParams.get('token')));
       if (p === '/' || p === '/index.html') {
         if (!ctx.user) return redirect('/login');
-        if (st.maintenance === '1' && ctx.user.role !== 'owner') return page(503, 'صيانة', `<h2>صيانة</h2><p>${clean(st.maintenance_msg, 300).replace(/[<>&]/g, '')}</p><p><a style="color:#7fb2ff" href="/login">صفحة الدخول</a></p>`);
+        if (st.maintenance === '1' && !isManager(ctx.user)) return page(503, 'صيانة', `<h2>صيانة</h2><p>${clean(st.maintenance_msg, 300).replace(/[<>&]/g, '')}</p><p><a style="color:#7fb2ff" href="/login">صفحة الدخول</a></p>`);
         return asset(env, req, '/index.html');
       }
       if (p === '/owner' || p === '/owner.html') {
         if (!ctx.user) return redirect('/login');
-        if (ctx.user.role !== 'owner') { await audit(env, ctx, 'forbidden', p, 'denied'); return notFound(); }
+        if (!isManager(ctx.user)) { await audit(env, ctx, 'forbidden', p, 'denied'); return notFound(); }
         return asset(env, req, '/owner.html');
       }
       return notFound();

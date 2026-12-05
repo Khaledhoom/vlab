@@ -22,7 +22,7 @@ async function initCaps() {
     try {
       CAP.api = true;
       const h = await api('/api/me'), u = h.user;
-      Object.assign(CAP, { me: u, mail: !!h.mail, email: u.email, admin: u.role === 'owner' || u.role === 'supervisor', owner: u.role === 'owner' });
+      Object.assign(CAP, { me: u, mail: !!h.mail, email: u.email, admin: ['owner', 'admin', 'supervisor'].includes(u.role), owner: u.role === 'owner' || u.role === 'admin' });
       if (h.ai) CAP.sample = async (messages, o) => { const r = await fetch(API + '/api/ai', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-vlab': '1' }, body: JSON.stringify({ messages }), signal: o.signal });
         const j = await r.json().catch(() => ({})); if (!r.ok) throw { code: j.code || (r.status === 429 ? 'rate_limited' : 'error'), text: j.error }; if (o.onText) o.onText({ text: j.text }); return { text: j.text }; };
       pollMyTickets(); setInterval(pollMyTickets, 60000); pullProjects(); loadContent();
@@ -284,7 +284,7 @@ function adminCSV() {
 }
 
 // ---------- account (own website): who is signed in, password, sign-out, owners' dashboard ----------
-const ROLE_NAME = { owner: { ar: 'مالك', en: 'Owner' }, supervisor: { ar: 'مشرف', en: 'Supervisor' }, trainee: { ar: 'متدرب', en: 'Trainee' } };
+const ROLE_NAME = { owner: { ar: 'مالك', en: 'Owner' }, admin: { ar: 'مدير', en: 'Admin' }, supervisor: { ar: 'مشرف', en: 'Supervisor' }, trainee: { ar: 'متدرب', en: 'Trainee' } };
 function account() {
   if (!CAP.me) return; const ar = S.lang === 'ar', u = CAP.me;
   modal(ar ? 'حسابي' : 'My account', `<p><b>${esc(u.name)}</b><br><span dir="ltr">${esc(u.email)}</span> · ${L(ROLE_NAME[u.role])}</p>

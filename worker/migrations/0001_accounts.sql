@@ -5,7 +5,7 @@ CREATE TABLE users (
   id          INTEGER PRIMARY KEY AUTOINCREMENT,
   email       TEXT NOT NULL UNIQUE,
   name        TEXT NOT NULL,
-  role        TEXT NOT NULL DEFAULT 'trainee' CHECK (role IN ('owner', 'supervisor', 'trainee')),
+  role        TEXT NOT NULL DEFAULT 'trainee' CHECK (role IN ('owner', 'admin', 'supervisor', 'trainee')),
   status      TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'active', 'suspended', 'deleted')),
   pw_hash     TEXT,                       -- "pbkdf2-sha256$<stages>x<iter>$<salt hex>$<hash hex>"
   totp_secret TEXT,                       -- base32, owners' two-step verification
@@ -74,6 +74,8 @@ INSERT INTO settings (key, value) VALUES
   ('registration_open', '1'),
   ('idle_minutes', '60'),
   ('maintenance', '0'),
+  ('max_active_users', '60'),              -- users signed in at the same time (owners and admins not counted or limited)
+  ('seed_hash', ''),                      -- fingerprint of the last applied ADMIN_SEED secret
   ('maintenance_msg', 'الموقع تحت الصيانة مؤقتًا. حاول لاحقًا.');
 
 CREATE TABLE tickets (

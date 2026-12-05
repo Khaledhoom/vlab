@@ -296,3 +296,49 @@ test('content: owners store videos, hidden items, tutorials and an announcement;
   assert.ok((await o.req('/api/owner/audit')).j.items.some(x => x.action === 'content_change' && x.target === 'videos'));
   assert.equal((await o.req('/api/owner/backup')).j.content.length, 4);
 });
+test('admins: dashboard and content rights, cannot touch owners or other admins, cannot grant admin; owners can', async () => {
+  const e = env(), o = await ownerClient(e);
+  assert.equal((await o.post('/api/owner/users/add', { name: 'Lab Admin', email: 'admin1@school.edu.sa', role: 'admin' })).s, 201);
+  const tok = linkIn('admin1@school.edu.sa', /reset=([0-9a-f]{64})/), a = client(e, '30.0.0.1');
+  await a.post('/api/auth/reset', { token: tok, password: PW, confirm: PW }); assert.equal((await a.post('/api/auth/login', { email: 'admin1@school.edu.sa', password: PW })).j.role, 'admin');
+  assert.equal((await a.req('/owner')).s, 200); assert.equal((await a.req('/api/owner/overview')).s, 200); assert.equal((await a.req('/api/staff/tickets')).s, 200);
+  assert.equal((await a.post('/api/owner/content', { key: 'hidden_parts', value: ['IGBT'] })).s, 200);
+  assert.equal((await a.post('/api/owner/users/update', { id: 1, status: 'suspended' })).j.code, 'protected');
+  assert.equal((await a.post('/api/owner/users/add', { name: 'Admin Two', email: 'admin2@school.edu.sa', role: 'admin' })).s, 201);
+  const id2 = (await e.DB.prepare('SELECT id, role FROM users WHERE email=?').bind('admin2@school.edu.sa').first());
+  assert.equal(id2.role, 'trainee');                                                          // an admin cannot grant admin
+  await o.post('/api/owner/users/update', { id: id2.id, role: 'admin' });
+  assert.equal((await a.post('/api/owner/users/update', { id: id2.id, status: 'suspended' })).j.code, 'protected');
+  assert.equal((await a.post('/api/owner/users/delete', { id: id2.id })).j.code, 'protected');
+  assert.equal((await o.post('/api/owner/users/update', { id: id2.id, role: 'owner' })).j.code, 'role');   // nobody grants owner
+  assert.equal((await o.post('/api/owner/users/update', { id: id2.id, status: 'suspended' })).s, 200);
+});
+test('capacity: at most max_active_users trainees/supervisors signed in at once (default 60); owners exempt; closing frees a place', async () => {
+  const e = env(); await e.DB.prepare('UPDATE settings SET value=\'3\' WHERE key=\'max_active_users\'').run();
+  const users = [];
+  for (let i = 0; i < 4; i++) { const m = `44100020${i}@tvtc.edu.sa`; await registerAndVerify(e, m); users.push(m); }
+  const cs = [];
+  for (let i = 0; i < 3; i++) { const c = client(e, `40.0.0.${i}`); assert.equal((await c.post('/api/auth/login', { email: users[i], password: PW })).s, 200); cs.push(c); }
+  const late = client(e, '40.0.0.9'), r = await late.post('/api/auth/login', { email: users[3], password: PW });
+  assert.equal(r.s, 503); assert.equal(r.j.code, 'capacity'); assert.match(r.j.error, /ممتلئ/);
+  assert.equal((await cs[0].post('/api/auth/login', { email: users[0], password: PW })).s, 200);  // already inside: a new device is fine
+  assert.equal((await (await ownerClient(e)).req('/api/me')).s, 200);                         // owners are never blocked
+  await cs[1].post('/api/auth/logout', {});
+  assert.equal((await late.post('/api/auth/login', { email: users[3], password: PW })).s, 200);
+  await e.DB.prepare('UPDATE sessions SET last_seen=?').bind(Date.now() - 6 * 60e3).run();      // pages closed for 5+ minutes
+  const c5 = client(e, '40.0.0.10'); await registerAndVerify(e, '441000299@tvtc.edu.sa');
+  assert.equal((await c5.post('/api/auth/login', { email: '441000299@tvtc.edu.sa', password: PW })).s, 200);
+  assert.equal((await env().DB.prepare('SELECT value FROM settings WHERE key=\'max_active_users\'').first()).value, '60');
+  assert.equal((await (await ownerClient(e)).post('/api/owner/settings', { max_active_users: '0' })).s, 400);
+});
+test('ADMIN_SEED secret: first passwords for owners and new admin accounts without e-mail; applied once; weak entries skipped', async () => {
+  const seed = JSON.stringify([{ email: OWNER, name: 'x', password: 'Owner-start-2027' }, { email: 'dev@lab.test', name: 'Developer', password: 'Admin-start-2027' }, { email: 'weak@lab.test', password: '123' }]);
+  const e = env({ ADMIN_SEED: seed, RESEND_API_KEY: '' }), c = client(e, '50.0.0.1');
+  assert.equal((await c.post('/api/auth/login', { email: OWNER, password: 'Owner-start-2027' })).j.role, 'owner');
+  const d = client(e, '50.0.0.2'); assert.equal((await d.post('/api/auth/login', { email: 'dev@lab.test', password: 'Admin-start-2027' })).j.role, 'admin');
+  assert.equal(await e.DB.prepare('SELECT id FROM users WHERE email=?').bind('weak@lab.test').first(), null);
+  await c.post('/api/auth/password', { current: 'Owner-start-2027', password: 'Changed-pass-2028', confirm: 'Changed-pass-2028' });
+  assert.equal((await client(e, '50.0.0.3').post('/api/auth/login', { email: OWNER, password: 'Changed-pass-2028' })).s, 200);   // not overwritten by the seed again
+  const log = (await c.req('/api/owner/audit')).j.items.filter(x => x.action === 'seed_accounts');
+  assert.equal(log.length, 1); assert.ok(!JSON.stringify(log).includes('start-2027'));
+});

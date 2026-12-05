@@ -15,3 +15,4 @@
 | Security review | No independent penetration test yet; CSP allows inline scripts (single-page lab) | Recommended before wide use |
 | Requirements | RAT 2026 document received cut off in §9.4 | Waiting for the rest |
 | Videos | No videos exist yet; the owners must record original ones or attach licensed ones | Waiting for owners |
+| Capacity | Load measured on the application code locally (60 users); not yet measured on Cloudflare's network | Measure after deployment |

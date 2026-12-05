@@ -17,6 +17,7 @@ SUITES = [  # name, command, needs, what it proves
     ('Instrument read-outs', ['node', 'test_instruments.js'], None, 'multimeter display logic and oscilloscope automatic measurements'),
     ('Cross-validation with ngspice', ['node', 'test_ngspice_xval.js', '--md'], 'ngspice', 'same circuits solved by the independent ngspice simulator'),
     ('Website backend', ['node', '--test', *sorted('worker/test/' + f for f in os.listdir('worker/test') if f.endswith('.test.js'))], None, 'accounts on the real D1 schema: sign-up policy, verification, sign-in, lockout, sessions, recovery, 2-step, CSRF, owners only, protected owners, audit chain, tickets, projects, backup, content'),
+    ('Load: 60 simultaneous users', ['node', 'e2e/load60.mjs'], None, '60 sign-ins at once with production password hashing, 60 users working together, a 70-person rush never exceeds 60, owners still enter'),
     ('Browser: lab', ['python3', 'e2e/smoke.py', PAGE], 'playwright', 'circuit on Board 4, Fluke 117 reading, no page errors'),
     ('Browser: circuit doctor', ['python3', 'e2e/faults.py', PAGE], 'playwright', '20 deliberate wiring/measurement faults + one correct circuit'),
     ('Browser: experiments & tutorials', ['python3', 'e2e/experiments.py', PAGE], 'playwright', 'all 26 library experiments built on Board 4 and matched to theory by simulation; tutorials centre, experiment pages, assistant commands'),

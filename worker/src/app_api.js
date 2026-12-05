@@ -3,7 +3,7 @@ import { now, rand, clean, fail, limited, audit, sendMail, mailReady } from './c
 
 const BOARDS = ['B1', 'B2', 'B3', 'B4'];
 const STATUS = ['new', 'review', 'work', 'info', 'solved', 'closed'];
-const staff = u => u.role === 'owner' || u.role === 'supervisor';
+const staff = u => ['owner', 'admin', 'supervisor'].includes(u.role);
 const pub = t => ({ no: t.no, type: t.type, section: t.section, title: t.title, board: t.board, t: t.t, status: t.status, replies: JSON.parse(t.replies) });
 
 export async function appRoutes(req, env, ctx, p, b) {
@@ -22,7 +22,7 @@ export async function appRoutes(req, env, ctx, p, b) {
     const d = new Date(), no = `VL-${d.toISOString().slice(0, 10).replace(/-/g, '')}-${rand(3).toUpperCase()}`;
     await env.DB.prepare('INSERT INTO tickets (no, user_id, name, email, type, section, title, descr, board, t) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
       .bind(no, u.id, t.name, u.email, t.type, t.section, t.title, t.descr, t.board, d.getTime()).run();
-    const { results } = await env.DB.prepare('SELECT email FROM users WHERE role IN (\'owner\', \'supervisor\') AND status=\'active\'').all();
+    const { results } = await env.DB.prepare('SELECT email FROM users WHERE role IN (\'owner\', \'admin\', \'supervisor\') AND status=\'active\'').all();
     const mailed = await sendMail(env, results.map(r => r.email), `[${no}] ${t.type}: ${t.title}`, `Ticket: ${no}\nName: ${t.name}\nE-mail: ${u.email}\nType: ${t.type}\nSection: ${t.section}\nBoard: ${t.board}\n\n${t.descr}`);
     await audit(env, ctx, 'ticket_create', no, 'ok');
     return [201, { no, mailed }];
