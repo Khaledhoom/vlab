@@ -24,7 +24,8 @@ engine.js (محرك MNA + نيوتن + تكامل شبه منحرف + noncon) ·
 ## الموقع الخاص (خارج Claude)
 - المستودع: https://github.com/Khaledhoom/vlab (المستخدم يجعله Private). الأتمتة تعمل وناجحة على GitHub: اختبار المحرك + ngspice + الخادم 9/9 + متصفح 10/10، ثم نشر.
 - الاستضافة: Worker واحد على Cloudflare يخدم الصفحة والخادم معًا، ودخول بالدعوة فقط (SITE_KEYS = "اسم:مفتاح"، رابط /?k=مفتاح → ختم موقّع 60 يومًا، بدونه 404). لم يُنشر بعد: ينتظر حساب Cloudflare + أسرار CLOUDFLARE_API_TOKEN/ACCOUNT_ID في GitHub + KV id في worker/wrangler.toml + أسرار SITE_KEYS/ADMIN_PASSWORD/TOKEN_SECRET (README_AR.md).
-- الملكية: LICENSE (جميع الحقوق محفوظة باسم Khalid / Khaledhoom) + إشعار في أسفل المعمل ونافذة «حول».
+- المصدر مفتوح: GNU AGPL-3.0 (LICENSE نص رسمي من SPDX) + NOTICE.md؛ حقوق المؤلف Khalid (Khaledhoom)؛ المستودع عام بقرار المستخدم.
+- سجل الجودة: tools/run_tests.py (9 مجموعات، 164 فحصًا) → docs/TEST_REPORT.md؛ CHANGELOG.md يسجل كل خطأ (كيف اكتُشف وكيف أُصلح)؛ docs/KNOWN_ISSUES.md؛ الأتمتة تكتب التقرير في Summary وتفتح Issue تلقائيًا عند الفشل؛ رابط «GitHub Issues» داخل الدعم يرفق رقم الإصدار وآخر خطأ.
 - جلسة Claude لا تستطيع: إنشاء مستودع، تفعيل Pages، تغيير الظهور — تستطيع الرفع (تطبيق Claude مثبّت على vlab).
 
 ## مرشد الأخطاء (doctor.js)

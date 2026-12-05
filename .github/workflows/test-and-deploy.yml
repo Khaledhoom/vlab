@@ -1,7 +1,7 @@
-# Independent automation for the Virtual Engineering Lab (private, invitation-only site).
-# Every push and pull request: engine tests, ngspice cross-validation, backend tests, browser end-to-end tests
-# (including the invitation gate). Push to main or a manual run: if every test passed and Cloudflare credentials are
-# set, build the page and deploy it with its backend as one private Cloudflare Worker. Every Monday the suite reruns.
+# Independent automation for the Virtual Engineering Lab (open source, AGPL-3.0).
+# Every push and pull request runs every test suite and records the result: the full report goes to the run summary and
+# to a downloadable artifact. A failing run on main or on the weekly schedule opens (or updates) an issue labelled
+# "test-failure" with the failing checks. A green push to main deploys the private site when Cloudflare is configured.
 name: test-and-deploy
 on:
   push: { branches: [main] }
@@ -22,26 +22,38 @@ jobs:
         with: { node-version: 22 }
       - uses: actions/setup-python@v6
         with: { python-version: '3.12' }
-      - name: Install ngspice (independent reference simulator)
-        run: sudo apt-get update -q && sudo apt-get install -y -q ngspice
-      - name: Engine tests (theory)
-        run: node test_engine.js && node test_dev.js && node test_instruments.js
-      - name: Cross-validation against ngspice
-        run: node test_ngspice_xval.js --md
-      - name: Backend tests
-        working-directory: worker
-        run: npm test
-      - name: Browser end-to-end tests (lab, invitation gate, tickets, supervisor, circuit-doctor fault injection)
+      - name: Install ngspice and a browser for the tests
         run: |
+          sudo apt-get update -q && sudo apt-get install -y -q ngspice
           pip install -q playwright && python -m playwright install --with-deps chromium
-          VLAB_API=self python3 build.py
-          node e2e/local_api.mjs 8787 &
-          sleep 2
-          python3 e2e/smoke.py http://127.0.0.1:8787/ api
-          python3 build.py && python3 e2e/faults.py "file://$PWD/dist/index.html" && python3 e2e/import_guard.py "file://$PWD/dist/index.html"
+      - name: Run every suite and write the report
+        run: python3 tools/run_tests.py --report test-report.md
+      - name: Publish the report in the run summary
+        if: always()
+        run: cat test-report.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: test-report, path: xval_report.md }
+        with: { name: test-report, path: test-report.md }
+
+  record-failure:
+    needs: test
+    if: failure() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions: { issues: write, actions: read }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: test-report }
+      - name: Open or update the test-failure issue
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const report = fs.existsSync('test-report.md') ? fs.readFileSync('test-report.md', 'utf8') : '(report missing)';
+            const run = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            const body = `Automatic record of a failing test run.\n\n- Run: ${run}\n- Commit: ${context.sha.slice(0, 7)}\n- Trigger: ${context.eventName}\n\n${report}`;
+            const open = await github.rest.issues.listForRepo({ ...context.repo, state: 'open', labels: 'test-failure' });
+            if (open.data.length) await github.rest.issues.createComment({ ...context.repo, issue_number: open.data[0].number, body });
+            else await github.rest.issues.create({ ...context.repo, title: `Tests failing on main (${context.sha.slice(0, 7)})`, labels: ['test-failure', 'bug'], body });
 
   deploy:
     needs: test

@@ -1,0 +1,24 @@
+name: "خطأ / Bug"
+description: "سجّل خطأ في المعمل — Report a defect in the lab"
+labels: [bug]
+body:
+  - type: input
+    id: build
+    attributes: { label: "Build (من نافذة «حول» / from About)", placeholder: "b896d4a 2026-12-05" }
+    validations: { required: true }
+  - type: dropdown
+    id: area
+    attributes:
+      label: "القسم / Area"
+      options: [Board, Simulation, Multimeter, Oscilloscope, Circuit doctor, Components, Power, Projects/Import, Tickets/Supervisor, AI assistant, Other]
+    validations: { required: true }
+  - type: textarea
+    id: steps
+    attributes: { label: "خطوات إعادة الخطأ / Steps to reproduce", placeholder: "1. ...\n2. ..." }
+    validations: { required: true }
+  - type: textarea
+    id: expected
+    attributes: { label: "المتوقع / Expected (with the theoretical value if any)" }
+  - type: textarea
+    id: actual
+    attributes: { label: "الذي حدث / What happened (attach a screenshot or the exported .vlab.json)" }

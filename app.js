@@ -4,7 +4,8 @@ const IDENT = {
   ar: { org: 'المؤسسة العامة للتدريب التقني والمهني', college: 'الكلية التقنية التطبيقية بالرياض', app: 'المعمل الهندسي الافتراضي المتكامل' },
   en: { org: 'Technical and Vocational Training Corporation (TVTC)', college: 'Applied Technology College in Riyadh', app: 'Virtual Electrical and Electronics Engineering Laboratory' },
   trainees: ['راكان بن علي معيدي', 'علي حمدي', 'تركي القحطاني'], email: '446248065@tvtc.edu.sa',
-  owner: { ar: 'خالد (Khaledhoom)', en: 'Khalid (Khaledhoom)' }, year: 2026
+  owner: { ar: 'خالد (Khaledhoom)', en: 'Khalid (Khaledhoom)' }, year: 2026, repo: 'https://github.com/Khaledhoom/vlab',
+  build: (document.querySelector('meta[name="vlab-build"]') || {}).content || 'dev'
 };
 const TX = {
   ar: { lib: 'المكتبة', parts: 'العناصر', wires: 'الأسلاك', power: 'التغذية', exps: 'التجارب', inst: 'أجهزة القياس', run: 'تشغيل', stop: 'إيقاف',
@@ -184,9 +185,11 @@ function startWorker() {
 let netTimer = null;
 // unexpected program errors: tell the trainee what happened and what to try, instead of failing silently
 let lastAppErr = 0;
+let lastAppMsg = '';
 function appError(msg) {
+  lastAppMsg = String(msg || '').slice(0, 300);
   if (Date.now() - lastAppErr < 4000) return; lastAppErr = Date.now(); const ar = S.lang === 'ar';
-  toast(ar ? `حدث خطأ غير متوقع في البرنامج — جرّب ↶ تراجع عن آخر خطوة، أو أوقف المحاكاة وشغّلها، أو أعد تحميل الصفحة (عملك محفوظ). إن تكرر أرسل تذكرة من «الدعم» مع وصف ما فعلته.` : `Unexpected program error — try ↶ undo, stop and run again, or reload (your work is saved). If it repeats, send a ticket from Support describing what you did.`);
+  toast(ar ? `حدث خطأ غير متوقع في البرنامج — جرّب ↶ تراجع عن آخر خطوة، أو أوقف المحاكاة وشغّلها، أو أعد تحميل الصفحة (عملك محفوظ). إن تكرر سجّله من «الدعم ← GitHub Issues» (يُرفق نص الخطأ تلقائيًا).` : `Unexpected program error — try ↶ undo, stop and run again, or reload (your work is saved). If it repeats, log it from Support → GitHub Issues (the error text is attached).`);
   console.error('[vlab]', msg);
 }
 addEventListener('error', e => appError(e.message));
@@ -756,7 +759,7 @@ function about() {
     ['◐', 'Sign-in and roles through Claude accounts and sharing levels (Owner/Editor = supervisor, Contributor = trainee); a separate college login needs a server'], ['⏳', 'Training videos — to be added from licensed sources'], ['⏳', 'Official TVTC logo — send the official logo file to add it']];
   modal(t('about'), `<div class="logoSlot">${ar ? 'مكان الشعار الرسمي للمؤسسة' : 'Official TVTC logo slot'}</div><h3>${I[S.lang].app}</h3><p>${I[S.lang].org}<br>${I[S.lang].college}</p>
     <p><b>${ar ? 'إعداد المتدربين' : 'Prepared by'}:</b> ${I.trainees.join(' — ')}</p><p><b>${ar ? 'البريد المعتمد' : 'Contact'}:</b> ${I.email}</p>
-    <p class="owner">© ${I.year} ${I.owner[S.lang]} — ${ar ? 'جميع الحقوق محفوظة. يُمنع النسخ أو إعادة النشر أو الاستخدام التجاري دون إذن كتابي من المالك.' : 'All rights reserved. Copying, republishing or commercial use without the owner\'s written permission is prohibited.'}</p>
+    <p class="owner">© ${I.year} ${I.owner[S.lang]} — ${ar ? 'برنامج مفتوح المصدر برخصة GNU AGPL-3.0: يحق لأي أحد دراسته وتعديله وإعادة نشره بشرط إبقاء اسم المالك وإشعار الحقوق، ونشر أي نسخة معدّلة — حتى لو استُضيفت على موقع — بنفس الرخصة مع كودها.' : 'Open source under GNU AGPL-3.0: anyone may study, modify and redistribute it, keeping the owner\'s name and notices, and must publish any modified version — even one only hosted on a website — under the same licence with its source.'}<br>${ar ? 'الكود وسجل الاختبارات والأخطاء' : 'Source, test reports and issue log'}: <a href="${I.repo}" target="_blank" rel="noopener">${I.repo}</a> · ${ar ? 'الإصدار' : 'build'} <code dir="ltr">${esc(I.build)}</code></p>
     <h4>${ar ? 'حالة التنفيذ' : 'Implementation status'}</h4><table class="st">${rows.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('')}</table>
     <p class="hint">${ar ? 'المصادر: دليل UNI-T UT139A/B/C (1999 عدّة، لا سعة ولا تردد في A)، مواصفات Fluke 117 (مقاومة دخل >10MΩ DC و~3kΩ LoZ، صفارة الاستمرارية <20Ω، اختبار الدايود OL فوق 2.0V).' : 'Sources: UNI-T UT139A/B/C manual (1999 counts; no capacitance/frequency on A), Fluke 117 specifications (>10 MΩ DC input, ~3 kΩ LoZ, continuity beep <20 Ω, diode test OL above 2.0 V).'}</p>`);
 }

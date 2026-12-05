@@ -1,0 +1,66 @@
+"""Runs every test suite of the Virtual Engineering Lab and writes one dated report (Markdown).
+usage: python3 tools/run_tests.py [--report docs/TEST_REPORT.md]
+Suites needing a tool that is missing (ngspice, Playwright) are reported as SKIPPED, never as passed."""
+import os, re, shutil, subprocess, sys, time, datetime, socket
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+os.chdir(ROOT)
+report_path = sys.argv[sys.argv.index('--report') + 1] if '--report' in sys.argv else None
+def has_playwright():
+    try: import playwright  # noqa: F401
+    except ImportError: return False
+    return True
+PAGE = 'file://' + os.path.join(ROOT, 'dist', 'index.html')
+SUITES = [  # name, command, needs, what it proves
+    ('Engine vs theory', ['node', 'test_engine.js'], None, 'Ohm/KVL/KCL, RC/RL/RLC, diodes, rectifiers, BJT, power — against closed-form results'),
+    ('Devices vs theory', ['node', 'test_dev.js'], None, 'op-amps, logic, 555, regulators, relay, motor, lamp, sensors'),
+    ('Instrument read-outs', ['node', 'test_instruments.js'], None, 'multimeter display logic and oscilloscope automatic measurements'),
+    ('Cross-validation with ngspice', ['node', 'test_ngspice_xval.js', '--md'], 'ngspice', 'same circuits solved by the independent ngspice simulator'),
+    ('Website backend', ['node', '--test', *sorted('worker/test/' + f for f in os.listdir('worker/test') if f.endswith('.test.js'))], None, 'invitation gate, tickets, supervisor, audit log, AI proxy, limits'),
+    ('Browser: lab', ['python3', 'e2e/smoke.py', PAGE], 'playwright', 'circuit on Board 4, Fluke 117 reading, no page errors'),
+    ('Browser: circuit doctor', ['python3', 'e2e/faults.py', PAGE], 'playwright', '20 deliberate wiring/measurement faults + one correct circuit'),
+    ('Browser: import validation', ['python3', 'e2e/import_guard.py', PAGE], 'playwright', 'hostile/broken project files, engineering limits, round-trip'),
+    ('Browser: private site', 'API', 'playwright', 'invitation gate → lab → ticket → supervisor reply, against the real Worker code'),
+]
+def count(out):
+    p = len(re.findall(r'^(?:PASS|ok \d+)', out, re.M)); f = len(re.findall(r'^(?:FAIL|not ok \d+)', out, re.M))
+    m = re.search(r'(\d+) passed, (\d+) failed', out)
+    if m: p, f = int(m.group(1)), int(m.group(2))
+    return p, f
+def free_port():
+    s = socket.socket(); s.bind(('127.0.0.1', 0)); p = s.getsockname()[1]; s.close(); return p
+def run_api_suite():
+    env = dict(os.environ, VLAB_API='self'); subprocess.run(['python3', 'build.py'], env=env, check=True, capture_output=True)
+    port = free_port(); srv = subprocess.Popen(['node', 'e2e/local_api.mjs', str(port)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    try:
+        time.sleep(1.5); r = subprocess.run(['python3', 'e2e/smoke.py', f'http://127.0.0.1:{port}/', 'api'], capture_output=True, text=True, timeout=600)
+        return r.returncode, r.stdout + r.stderr
+    finally:
+        srv.terminate(); subprocess.run(['python3', 'build.py'], check=True, capture_output=True)
+subprocess.run(['python3', 'build.py'], check=True, capture_output=True)
+rows, logs, failed = [], [], 0
+for name, cmd, needs, what in SUITES:
+    if (needs == 'ngspice' and not shutil.which('ngspice')) or (needs == 'playwright' and not has_playwright()):
+        rows.append((name, 'SKIPPED', '—', f'{needs} not installed', what)); continue
+    t0 = time.time()
+    if cmd == 'API': code, out = run_api_suite()
+    else:
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=1800); code, out = r.returncode, r.stdout + r.stderr
+    p, f = count(out); ok = code == 0 and f == 0 and p > 0; failed += not ok
+    rows.append((name, 'PASS' if ok else 'FAIL', f'{p}/{p + f}', f'{time.time() - t0:.1f} s', what))
+    bad = [l for l in out.splitlines() if l.startswith(('FAIL', 'not ok')) or 'Error' in l][:20]
+    if not ok: logs.append((name, bad or out.splitlines()[-20:]))
+commit = subprocess.run(['git', 'rev-parse', '--short', 'HEAD'], capture_output=True, text=True).stdout.strip() or 'unknown'
+now = datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%d %H:%M UTC')
+total_p = sum(int(r[2].split('/')[0]) for r in rows if '/' in r[2]); total = sum(int(r[2].split('/')[1]) for r in rows if '/' in r[2])
+md = [f'# Test report — Virtual Engineering Lab', '', f'- Date: {now}', f'- Commit: `{commit}`',
+      f'- Result: **{"ALL PASSED" if not failed else f"{failed} SUITE(S) FAILED"}** — {total_p}/{total} checks passed',
+      f'- Environment: Node {subprocess.run(["node", "--version"], capture_output=True, text=True).stdout.strip()}, Python {sys.version.split()[0]}, ngspice {"present" if shutil.which("ngspice") else "absent"}', '',
+      '| Suite | Result | Checks | Time | What it proves |', '|---|---|---|---|---|'] + [f'| {a} | {b} | {c} | {d} | {e} |' for a, b, c, d, e in rows]
+if os.path.exists('xval_report.md'): md += ['', '## Engine vs ngspice (independent reference)', '', open('xval_report.md').read().strip()]
+if logs: md += ['', '## Failures', ''] + [f'### {n}\n```\n' + '\n'.join(l) + '\n```' for n, l in logs]
+text = '\n'.join(md) + '\n'
+print(text)
+if report_path:
+    os.makedirs(os.path.dirname(report_path) or '.', exist_ok=True); open(report_path, 'w').write(text)
+sys.exit(1 if failed else 0)

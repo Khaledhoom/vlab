@@ -159,7 +159,12 @@ function support() {
     <input name="website" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px" aria-hidden="true">
     <button type="submit" class="on">${ic('mail')}${ar ? 'إرسال التذكرة' : 'Submit ticket'}</button></form><div id="tkOut"></div>
     <p class="hint">${live ? (ar ? `تُحفظ التذكرة في قاعدة بيانات البرنامج ويراها المشرف في «لوحة المشرف» ويغيّر حالتها ويرد عليها، وتصلك الحالة هنا${CAP.mail ? ' وعلى بريدك' : ''}. لا يرى أي متدرب تذاكر غيره.` : `Tickets are stored in the program database; supervisors see them in the Supervisor panel, update status and reply. You see the status here${CAP.mail ? ' and by e-mail' : ''}. Trainees never see each other\'s tickets.`) : (ar ? 'قاعدة البيانات غير متاحة في هذا العرض (تحتاج تسجيل دخول وصلاحية Contributor): سيُفتح تطبيق البريد بالرسالة.' : 'Database unavailable in this view (needs sign-in and Contributor access): your mail app will open instead.')}<br>${ar ? 'البريد المعتمد' : 'Official address'}: <b>${IDENT.email}</b></p>
+    <p class="hint">${ar ? 'خطأ برمجي في المعمل نفسه؟ سجّله علنًا في سجل الأخطاء ليتابعه الجميع' : 'A bug in the lab itself? Log it publicly in the issue tracker'}: <a href="${bugURL()}" target="_blank" rel="noopener">GitHub Issues</a></p>
     ${mine ? `<h4>${ar ? 'تذاكري' : 'My tickets'}</h4>${mine}` : ''}${CAP.admin || CAP.api ? `<button onclick="adminPanel()">${ic('grid')}${ar ? 'لوحة المشرف' : 'Supervisor panel'}</button>` : ''}`);
+}
+function bugURL(msg) {                    // a prefilled public bug report: build, board, browser and the last program error
+  const body = `**Build:** ${IDENT.build}\n**Board:** ${S.board}\n**Browser:** ${navigator.userAgent}\n**Last program error:** ${msg || lastAppMsg || '—'}\n\n### What I did\n1. \n\n### What I expected\n\n### What happened\n`;
+  return `${IDENT.repo}/issues/new?labels=bug&title=${encodeURIComponent('[bug] ')}&body=${encodeURIComponent(body)}`;
 }
 let lastTicketAt = 0;
 async function submitTicket(ev) {
