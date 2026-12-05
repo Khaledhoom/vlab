@@ -8,14 +8,14 @@ oscilloscope, an analysis centre, a circuit doctor that explains mistakes and fi
 مختبر كهربائي وإلكتروني يعمل في المتصفح: لوحات تدريب ومحطة تجارب حرة، ومحاكي دوائر حقيقي، وأجهزة قياس،
 وأوسيلسكوب، ومركز تحليل، ومرشد أخطاء يشرح الخطأ وحلّه، وتصدير SPICE.
 
-**Copyright © 2026 the Lab Admin (الادمن).** Open source under the **GNU AGPL-3.0** — see `LICENSE` and `NOTICE.md`.
+**Copyright © RAKAN 2026 — All Rights Reserved.** Owners: راكان بن علي معيدي، علي بن خالد حُمدي. See `LICENSE` and `THIRD_PARTY.md`.
 
 ## Quality record — سجل الجودة
 - **Test report (latest full run):** [`docs/TEST_REPORT.md`](docs/TEST_REPORT.md) — every suite, every count, the ngspice comparison table.
 - **Every commit:** GitHub Actions runs all suites; the report appears in the run summary and as a downloadable artifact.
   A failing scheduled or main-branch run opens an issue automatically with the failing checks.
 - **Bugs found and fixed:** [`CHANGELOG.md`](CHANGELOG.md). **Open limitations:** [`docs/KNOWN_ISSUES.md`](docs/KNOWN_ISSUES.md).
-- **Report a bug:** [Issues](../../issues/new/choose) — or from inside the lab: Support → GitHub Issues (build, board and last error are attached).
+- **Report a bug:** from inside the lab: Support → ticket (the build, board and last program error are attached automatically).
 
 ## Run the tests yourself — شغّل الاختبارات بنفسك
 ```bash

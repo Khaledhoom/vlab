@@ -3,6 +3,18 @@
 Every defect found by tests or review is recorded here with how it was found and how it was fixed.
 New bugs are tracked in GitHub Issues; once fixed they are summarised here.
 
+## 2026-12-05 (3) — owners' requirements document (RAT 2026), first part
+
+### Changed
+- Ownership: **Copyright © RAKAN 2026 — All Rights Reserved.** (footer, About, reports, LICENSE); owners راكان بن علي معيدي
+  and علي بن خالد حُمدي. The AGPL-3.0 notice is withdrawn for new versions; THIRD_PARTY.md lists every outside component.
+- Official TVTC logo as supplied (margins cropped only) in the header, About and reports, with a non-endorsement note.
+- Assistant named «المتدرب الآلي – AI Engineering Assistant».
+- Two separate board actions, both with confirmation, a saved version first and one-step undo:
+  «تفريغ البورد بالكامل – Clear Entire Board» (keeps instrument, power and bench settings) and
+  «إعادة ضبط البورد – Reset Board» (everything back to defaults).
+- Bug reports go through tickets (build, board and last error attached) instead of public GitHub issues.
+
 ## 2026-12-05 (2)
 
 ### Changed

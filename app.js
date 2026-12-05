@@ -3,13 +3,13 @@ const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAl
 const IDENT = {
   ar: { org: 'المؤسسة العامة للتدريب التقني والمهني', college: 'الكلية التقنية التطبيقية بالرياض', app: 'المعمل الهندسي الافتراضي المتكامل' },
   en: { org: 'Technical and Vocational Training Corporation (TVTC)', college: 'Applied Technology College in Riyadh', app: 'Virtual Electrical and Electronics Engineering Laboratory' },
-  trainees: ['راكان بن علي معيدي', 'علي حمدي', 'تركي القحطاني'], email: '446248065@tvtc.edu.sa',
-  owner: { ar: 'الادمن', en: 'Admin' }, year: 2026, repo: 'https://github.com/Khaledhoom/vlab',
+  trainees: ['راكان بن علي معيدي', 'علي بن خالد حُمدي', 'تركي القحطاني'], email: '446248065@tvtc.edu.sa',
+  owners: ['راكان بن علي معيدي', 'علي بن خالد حُمدي'], copyright: 'Copyright © RAKAN 2026 — All Rights Reserved.',
   build: (document.querySelector('meta[name="vlab-build"]') || {}).content || 'dev'
 };
 const TX = {
   ar: { lib: 'المكتبة', parts: 'العناصر', wires: 'الأسلاك', power: 'التغذية', exps: 'التجارب', inst: 'أجهزة القياس', run: 'تشغيل', stop: 'إيقاف',
-    newP: 'مشروع جديد', openP: 'فتح', guide: 'دليل الاستخدام', analysis: 'مركز التحليل', exportP: 'تصدير', spice: 'تصدير Netlist SPICE', importP: 'استيراد', reset: 'تنظيف البورد', hist: 'الإصدارات', report: 'تقرير', check: 'فحص الدائرة', about: 'عن المشروع', support: 'الدعم والشكاوى',
+    newP: 'مشروع جديد', openP: 'فتح', guide: 'دليل الاستخدام', analysis: 'مركز التحليل', exportP: 'تصدير', spice: 'تصدير Netlist SPICE', importP: 'استيراد', clear: 'تفريغ البورد بالكامل', reset: 'إعادة ضبط البورد', hist: 'الإصدارات', report: 'تقرير', check: 'فحص الدائرة', about: 'عن المشروع', support: 'الدعم والشكاوى',
     focus: 'وضع التركيز', mains: 'مفتاح الشبكة MAINS', on: 'تشغيل', off: 'إطفاء', search: 'بحث عن عنصر…',
     pickPin: 'اضغط على الثقب لطرف', wireA: 'اختر نقطة بداية السلك', wireB: 'اختر نقطة نهاية السلك', probeAt: 'اختر الثقب لمجس', simOff: 'المحاكاة متوقفة', simOn: 'المحاكاة تعمل',
     t: 'زمن المحاكاة', warn: 'تنبيهات', none: 'لا توجد', rotate: 'تدوير', del: 'حذف', props: 'خصائص العنصر', nothing: 'لم يُحدد عنصر. اسحب عنصرًا من المكتبة أو اضغط عليه ثم اضغط على ثقوب البورد.',
@@ -18,14 +18,14 @@ const TX = {
     tip: 'الطرف', clip: 'مشبك الأرضي', autoset: 'ضبط تلقائي', save: 'حفظ صورة', csv: 'CSV', closed: 'مغلق', open: 'مفتوح', toggle: 'تبديل',
     projName: 'اسم المشروع:', askAI: 'اسأل المتدرب الآلي', aiTitle: 'المتدرب الآلي', aiShare: 'مشاركة حالة الدائرة', aiTeach: 'وضع تعليمي خطوة بخطوة', aiPh: 'اكتب سؤالك الهندسي…', file: 'ملف', saveNow: 'حفظ الآن', more: 'المزيد', lang: 'English', saved: 'محفوظ تلقائيًا', close: 'إغلاق', print: 'طباعة / حفظ PDF' },
   en: { lib: 'Library', parts: 'Components', wires: 'Wires', power: 'Power', exps: 'Experiments', inst: 'Instruments', run: 'Run', stop: 'Stop',
-    newP: 'New project', openP: 'Open', guide: 'User guide', analysis: 'Analysis centre', exportP: 'Export', spice: 'Export SPICE netlist', importP: 'Import', reset: 'Clear board', hist: 'Versions', report: 'Report', check: 'Check circuit', about: 'About', support: 'Support',
+    newP: 'New project', openP: 'Open', guide: 'User guide', analysis: 'Analysis centre', exportP: 'Export', spice: 'Export SPICE netlist', importP: 'Import', clear: 'Clear Entire Board', reset: 'Reset Board', hist: 'Versions', report: 'Report', check: 'Check circuit', about: 'About', support: 'Support',
     focus: 'Focus mode', mains: 'MAINS switch', on: 'On', off: 'Off', search: 'Search component…',
     pickPin: 'Tap the socket for pin', wireA: 'Pick the wire start point', wireB: 'Pick the wire end point', probeAt: 'Pick the socket for probe', simOff: 'Simulation stopped', simOn: 'Simulation running',
     t: 'Sim time', warn: 'Warnings', none: 'none', rotate: 'Rotate', del: 'Delete', props: 'Properties', nothing: 'Nothing selected. Drag a part from the library, or tap it and then tap board sockets.',
     red: 'Red probe', black: 'Black probe', detach: 'Detach',
     emptyHint: 'Board is empty — start building your circuit', tagC: 'confirmed from photo', tagI: 'engineering inference', tagU: 'unverified — needs confirmation', notes: 'Details needing a field check',
     tip: 'Tip', clip: 'Ground clip', autoset: 'Autoset', save: 'Save image', csv: 'CSV', closed: 'closed', open: 'open', toggle: 'Toggle',
-    projName: 'Project name:', askAI: 'Ask the AI Trainee', aiTitle: 'AI Trainee', aiShare: 'Share circuit state', aiTeach: 'Step-by-step teaching mode', aiPh: 'Type your engineering question…', file: 'File', saveNow: 'Save now', more: 'More', lang: 'العربية', saved: 'auto-saved', close: 'Close', print: 'Print / save PDF' }
+    projName: 'Project name:', askAI: 'Ask the AI Engineering Assistant', aiTitle: 'AI Engineering Assistant', aiShare: 'Share circuit state', aiTeach: 'Step-by-step teaching mode', aiPh: 'Type your engineering question…', file: 'File', saveNow: 'Save now', more: 'More', lang: 'العربية', saved: 'auto-saved', close: 'Close', print: 'Print / save PDF' }
 };
 const ICONS = {
   undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>', redo: '<path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/>',
@@ -49,7 +49,7 @@ function fullScr() { try { (document.fullscreenElement ? document.exitFullscreen
 function importDlg() { modal(t('importP'), `<label>${S.lang === 'ar' ? 'ملف .json' : '.json file'}<input type="file" accept=".json" onchange="importProject(this.files[0]);closeModal()"></label><label>${S.lang === 'ar' ? 'أو الصق نص المشروع' : 'or paste project text'}<textarea id="impT" rows="6" style="direction:ltr"></textarea></label><button class="on" onclick="importText($('#impT').value);closeModal()">${ic('down')}${t('importP')}</button>`); }
 function moreMenu() {
   const b = (f, i, k) => `<button class="lst" onclick="closeModal();${f}">${ic(i)}${t(k)}</button>`;
-  modal(t('more'), b('guide()', 'help', 'guide') + b('analysisCenter()', 'chart', 'analysis') + b('newProject()', 'plus', 'newP') + b('openProject()', 'folder', 'openP') + b('showHistory()', 'clock', 'hist') + b('exportProject()', 'up', 'exportP') + b('exportSpice()', 'up', 'spice') + b('importDlg()', 'down', 'importP') + b('report()', 'doc', 'report') + b('doctorPanel()', 'check', 'check') + b('support()', 'mail', 'support') + b('about()', 'info', 'about') + b('toggleLang()', 'menu', 'lang') + b('resetBoard()', 'trash', 'reset'));
+  modal(t('more'), b('guide()', 'help', 'guide') + b('analysisCenter()', 'chart', 'analysis') + b('newProject()', 'plus', 'newP') + b('openProject()', 'folder', 'openP') + b('showHistory()', 'clock', 'hist') + b('exportProject()', 'up', 'exportP') + b('exportSpice()', 'up', 'spice') + b('importDlg()', 'down', 'importP') + b('report()', 'doc', 'report') + b('doctorPanel()', 'check', 'check') + b('support()', 'mail', 'support') + b('about()', 'info', 'about') + b('toggleLang()', 'menu', 'lang') + b('clearBoard()', 'trash', 'clear') + b('resetBoard()', 'undo', 'reset'));
 }
 const WIRE_COLORS = [['#d32f2f', 'أحمر', 'Red'], ['#1e5bd6', 'أزرق', 'Blue'], ['#1b1b1b', 'أسود', 'Black'], ['#f2c200', 'أصفر', 'Yellow'], ['#1f9d3a', 'أخضر', 'Green'], ['#f4f4f4', 'أبيض', 'White'], ['#f07c00', 'برتقالي', 'Orange'], ['#7b3fbf', 'بنفسجي', 'Purple']];
 const S = { lang: 'ar', board: 'B1', P: null, names: {}, mode: { k: 'select' }, sel: null, undo: [], redo: [], running: false, last: null, view: null, sockets: [], sockMap: {}, dirty: false };
@@ -134,13 +134,13 @@ function sanitizeProject(raw, b) {
 }
 function loadProject(b, name) { return sanitizeProject(store.get(`${b}:p:${name}`, null), b) || emptyProject(b); }
 let saveTimer = null;
-function saveNow() {
+function saveNow(keepVersion) {          // keepVersion === true stores a version now (before clearing a board)
   clearTimeout(saveTimer); saveTimer = null;
   const b = S.board, n = S.names[b], data = S.P;
   const ok = store.set(`${b}:p:${n}`, data);
   const list = store.get(`${b}:list`, []); if (!list.includes(n)) { list.push(n); store.set(`${b}:list`, list); }
   const h = store.get(`${b}:h:${n}`, []);
-  if (!h.length || Date.now() - h[h.length - 1].t > 30000) { h.push({ t: Date.now(), d: data }); while (h.length > 15) h.shift(); store.set(`${b}:h:${n}`, h); }
+  if (keepVersion === true || !h.length || Date.now() - h[h.length - 1].t > 30000) { h.push({ t: Date.now(), d: data }); while (h.length > 15) h.shift(); store.set(`${b}:h:${n}`, h); }
   store.set('settings', { lang: S.lang, board: S.board, names: S.names });
   S.dirty = !ok; setStatusSave(ok);
 }
@@ -721,18 +721,34 @@ function deleteProject(i) {                 // the open project cannot be delete
   toast(S.lang === 'ar' ? `حُذف المشروع «${n}»` : `Deleted project “${n}”`); openProject();
 }
 function openNamed(n) { saveNow(); S.names[S.board] = n; S.P = loadProject(S.board, n); S.undo = []; S.redo = []; S.sel = null; closeModal(); renderDyn(); renderAll(); sendNet(); }
-function resetBoard() {                  // total clean of the current board only; one undo step restores it
-  const ar = S.lang === 'ar', P = S.P, nm = BOARDS[S.board].short, probes = Object.values(P.inst).filter(m => m.ch ? m.ch.some(c => c.tip || c.clip) : (m.red || m.black)).length;
-  const items = ar ? [`${P.comps.length} عنصر`, `${P.wires.length} سلك`, `${probes} جهاز قياس موصول — تُفصل مجساته وتعود إعداداته للوضع الافتراضي`, 'مصادر التغذية ومفتاح MAINS وأجهزة المنضدة تعود للوضع الافتراضي (مطفأة)']
-    : [`${P.comps.length} parts`, `${P.wires.length} wires`, `${probes} connected instruments — probes detached, settings back to default`, 'Power sources, MAINS switch and bench instruments back to default (off)'];
-  modal(t('reset') + ' — ' + nm, `<p>${ar ? `تنظيف كامل لـ <b>${nm}</b> فقط؛ البوردات الأخرى لا تتأثر:` : `Full clean of <b>${nm}</b> only; other boards are untouched:`}</p><ul>${items.map(x => `<li>${x}</li>`).join('')}</ul>
-    <p class="hint">${ar ? 'يمكن التراجع بزر ↶ أو Ctrl+Z. اسم المشروع ونسخه المحفوظة في «الإصدارات» لا تُحذف.' : 'Undo with ↶ or Ctrl+Z. The project name and its saved versions are kept.'}</p>
-    <div class="row"><button style="background:#5a1d20;border-color:#8b2c30" onclick="closeModal();doReset()">${ic('trash')}${t('reset')}</button><button onclick="closeModal()">${t('close')}</button></div>`);
+// Two board-emptying actions, both for the current board only, both undoable and saved as a version first.
+//   clear: removes parts, wires, connections and probe leads; instrument, power and bench settings stay as they are.
+//   reset: everything back to the defaults of a new project, settings included.
+function boardActionDlg(kind) {
+  const ar = S.lang === 'ar', P = S.P, nm = BOARDS[S.board].short, clear = kind === 'clear';
+  const probes = Object.values(P.inst).filter(m => m.ch ? m.ch.some(c => c.tip || c.clip) : (m.red || m.black)).length;
+  const q = clear ? (ar ? 'هل أنت متأكد من رغبتك في تفريغ البورد بالكامل؟ سيتم حذف جميع العناصر والأسلاك والتوصيلات الموجودة على مساحة العمل الحالية.' : 'Are you sure you want to clear the entire board? All parts, wires and connections in the current workspace will be removed.')
+    : (ar ? 'هل أنت متأكد من رغبتك في إعادة ضبط البورد؟ سيعود البورد ومصادره وأجهزته إلى وضع المشروع الجديد.' : 'Are you sure you want to reset the board? The board, its sources and instruments return to the state of a new project.');
+  const what = ar ? [`${P.comps.length} عنصر و${P.wires.length} سلك`, `${probes} جهاز قياس موصول: تُفصل مجساته`, clear ? 'تبقى كما هي: إعدادات أجهزة القياس والأوسيلسكوب، ومصادر التغذية ومفتاح MAINS وأجهزة المنضدة' : 'تعود للوضع الافتراضي أيضًا: إعدادات أجهزة القياس والأوسيلسكوب، ومصادر التغذية (مطفأة) ومفتاح MAINS وأجهزة المنضدة']
+    : [`${P.comps.length} parts and ${P.wires.length} wires`, `${probes} connected instruments: probes detached`, clear ? 'Kept as they are: meter and scope settings, power sources, MAINS switch and bench instruments' : 'Also back to default: meter and scope settings, power sources (off), MAINS switch and bench instruments'];
+  const diff = ar ? 'الفرق: «تفريغ البورد بالكامل» يحذف ما على البورد ويُبقي الإعدادات، و«إعادة ضبط البورد» يحذفه ويعيد كل الإعدادات للوضع الافتراضي.' : 'Difference: “Clear Entire Board” removes what is on the board and keeps the settings; “Reset Board” also returns every setting to default.';
+  const keep = ar ? `يخص ${nm} فقط: لا يمس البوردات الأخرى ولا المشاريع المحفوظة ولا مكتبة العناصر ولا التجارب. التراجع: خطوة واحدة (↶ أو Ctrl+Z) ما دمت على هذا البورد والصفحة مفتوحة؛ يُمسح سجل التراجع عند تبديل البورد أو فتح مشروع أو إغلاق الصفحة. وتُحفظ نسخة قبل التنفيذ يمكن استرجاعها دائمًا من «الإصدارات».`
+    : `Affects ${nm} only: other boards, saved projects, the parts library and experiments are untouched. Undo: one step (↶ or Ctrl+Z) while you stay on this board with the page open; the undo history is cleared when you switch board, open a project or close the page. A version is saved first and can always be restored from Versions.`;
+  modal(t(kind) + ' — ' + nm, `<p><b>${q}</b></p><ul>${what.map(x => `<li>${x}</li>`).join('')}</ul><p class="hint">${diff}<br>${keep}</p>
+    <div class="row"><button onclick="closeModal()">${ar ? 'إلغاء' : 'Cancel'}</button><button style="background:#5a1d20;border-color:#8b2c30" onclick="closeModal();doBoardAction('${kind}')">${ic('trash')}${clear ? (ar ? 'تأكيد تفريغ البورد' : 'Confirm clearing the board') : (ar ? 'تأكيد إعادة الضبط' : 'Confirm reset')}</button></div>`);
 }
-function doReset() {
+function clearBoard() { boardActionDlg('clear'); }
+function resetBoard() { boardActionDlg('reset'); }
+function doBoardAction(kind) {
   if (S.running) setRun(false);
-  mutate(P => { const e = emptyProject(S.board); Object.keys(P).forEach(k => delete P[k]); Object.assign(P, e); });
-  S.sel = null; renderAll(); renderInst(); toast(S.lang === 'ar' ? `✓ تم تنظيف ${BOARDS[S.board].short}` : `✓ ${BOARDS[S.board].short} cleared`);
+  saveNow(true);
+  mutate(P => {
+    if (kind === 'reset') { const e = emptyProject(S.board); Object.keys(P).forEach(k => delete P[k]); Object.assign(P, e); return; }
+    P.comps = []; P.wires = [];
+    Object.values(P.inst).forEach(m => { if (m.ch) m.ch.forEach(c => { c.tip = c.clip = null; }); else m.red = m.black = null; });
+  });
+  S.sel = null; S.last = null; S.warnings = []; renderAll(); renderInst();
+  const nm = BOARDS[S.board].short; toast(S.lang === 'ar' ? `✓ ${kind === 'clear' ? 'تم تفريغ' : 'تمت إعادة ضبط'} ${nm}` : `✓ ${nm} ${kind === 'clear' ? 'cleared' : 'reset'}`);
 }
 function exportProject() { saveFile(`${S.board}_${S.names[S.board].replace(/[^\w\u0600-\u06FF -]/g, '')}.vlab.json`, JSON.stringify(S.P), `${t('exportP')} — ${S.board} / ${S.names[S.board]}`); }
 function importProject(file) { const r = new FileReader(); r.onload = () => importText(r.result); r.readAsText(file); }
@@ -761,20 +777,20 @@ function about() {
     ['✔', 'قياس السعة في Fluke 117 (حقن تيار متردد ثم حساب C)'], ['◐', 'المعايرة: الأجهزة محاكاة تعليمية لا معايرة مخبرية. المُمثَّل من مواصفات المصنع المنشورة: عدد العدّات (6000 لـ Fluke 117 و1999 لـ UT139A)، النطاقات، مقاومة الدخل، حد الاستمرارية، حد اختبار الدايود، فيوزات المنافذ، ونطاقات VOLTS/DIV وSEC/DIV للأوسيلسكوب. غير المُمثَّل: الدقة ±% والعدّات، الضجيج، الاستجابة الترددية للجهاز، عرض النطاق 60 MHz، ومعدل العينات 1 GS/s.'], ['◐', 'التقرير: نسخة قابلة للطباعة (PDF عبر الطباعة)'],
     ['✔', 'المتدرب الآلي داخل البرنامج: يعرف أقسام البرنامج ويقرأ الدائرة الحالية وقياساتها عند موافقة المتدرب، مع وضع تعليمي خطوة بخطوة'], ['✔', 'التذاكر: تُحفظ في قاعدة بيانات البرنامج، ولا يرى المتدرب إلا تذاكره، ولوحة مشرف لتغيير الحالة والرد والتصدير مع سجل لعمليات الإدارة'],
     ['⏳', 'إرسال إشعار بريدي آلي إلى البريد الجامعي — يحتاج خادم SMTP (حاليًا تظهر التذاكر في لوحة المشرف، وزر البريد متاح عند تعذر قاعدة البيانات)'],
-    ['◐', 'الدخول والصلاحيات: عبر حسابات منصة الاستضافة وصلاحيات المشاركة (المالك/المحرر = مشرف، Contributor = متدرب)؛ نظام دخول مستقل للكلية يحتاج خادمًا'], ['⏳', 'الفيديوهات التعليمية — تُضاف من مصادر مرخّصة']] : [
+    ['⏳', 'نظام الحسابات (إنشاء حساب، تحقق بالبريد، كلمة مرور، استعادة، جلسات) ولوحة المالكين — قيد التنفيذ؛ يحتاج نطاقًا خاصًا واستضافة'], ['⏳', 'مركز الشروحات الهندسية — شروحات أصلية أو مرخّصة فقط']] : [
     ['✔', 'MNA engine (Newton-Raphson + trapezoidal) in a Web Worker: 58 scientific tests passed against theory, 18 matched comparisons with the independent ngspice-42 simulator (max Δ 0.01%), SPICE netlist export for external verification'], ['✔', 'Four independent boards (three trainers + free prototyping station), empty at start, separate projects, autosave, version history, undo/redo'],
     ['✔', '8 wire colours; parts library (R, C, L, diodes, BJTs, switch, jumper)'], ['✔', 'Two Fluke 117, one UNI-T UT139A, TDS 2002B-style 2-channel scope with full front panel: soft menus, MEASURE (11 types), cursors, MATH ±/FFT, average, persistence, XY, single sequence'],
     ['✔', 'Fluke 117 capacitance (AC excitation, C computed from impedance)'], ['◐', 'Calibration: the instruments are educational simulations, not laboratory-calibrated. Modelled from published specifications: display counts (6000 Fluke 117, 1999 UT139A), ranges, input impedance, continuity threshold, diode-test limit, jack fuses, scope VOLTS/DIV and SEC/DIV ranges. Not modelled: ±% accuracy and counts, noise, instrument frequency response, 60 MHz bandwidth, 1 GS/s sampling.'], ['◐', 'Report: printable version (PDF via print)'],
     ['✔', 'Built-in AI engineering assistant: knows the program, reads the current circuit and readings with the trainee\'s consent, step-by-step teaching mode'], ['✔', 'Tickets stored in the program database; trainees see only their own; supervisor panel with status, replies, CSV export and an admin log'],
     ['⏳', 'Automatic e-mail notification to the college address — needs an SMTP server (tickets appear in the supervisor panel meanwhile)'],
-    ['◐', 'Sign-in and roles through hosting-platform accounts and sharing levels (Owner/Editor = supervisor, Contributor = trainee); a separate college login needs a server'], ['⏳', 'Training videos — to be added from licensed sources']];
+    ['⏳', 'Accounts (sign-up, e-mail verification, password, recovery, sessions) and owners\' dashboard — in progress; needs a private domain and hosting'], ['⏳', 'Engineering tutorials centre — original or licensed material only']];
   modal(t('about'), `<div class="logoSlot"><img src="__LOGO__" alt="TVTC"></div><h3>${I[S.lang].app}</h3><p>${I[S.lang].org}<br>${I[S.lang].college}</p>
     <p><b>${ar ? 'إعداد المتدربين' : 'Prepared by'}:</b> ${I.trainees.join(' — ')}</p><p><b>${ar ? 'البريد المعتمد' : 'Contact'}:</b> ${I.email}</p>
-    <p class="owner">© ${I.year} ${I.owner[S.lang]} — ${ar ? 'برنامج مفتوح المصدر برخصة GNU AGPL-3.0: يحق لأي أحد دراسته وتعديله وإعادة نشره بشرط إبقاء اسم المالك وإشعار الحقوق، ونشر أي نسخة معدّلة — حتى لو استُضيفت على موقع — بنفس الرخصة مع كودها.' : 'Open source under GNU AGPL-3.0: anyone may study, modify and redistribute it, keeping the owner\'s name and notices, and must publish any modified version — even one only hosted on a website — under the same licence with its source.'}<br><a href="${I.repo}" target="_blank" rel="noopener">${ar ? 'الكود المصدري وسجل الاختبارات والأخطاء' : 'Source, test reports and issue log'}</a> · ${ar ? 'الإصدار' : 'build'} <code dir="ltr">${esc(I.build)}</code></p>
+    <p class="owner"><b dir="ltr">${I.copyright}</b><br>${ar ? 'المالكان' : 'Owners'}: ${I.owners.join(' — ')} · ${ar ? 'الإصدار' : 'build'} <span dir="ltr">${esc(I.build)}</span><br><small>${ar ? 'مشروع مستقل؛ استخدام شعار المؤسسة لا يعني أنها تستضيف الموقع أو تملكه أو تعتمده رسميًا.' : 'Independent project; use of the TVTC logo does not imply that TVTC hosts, owns or officially endorses it.'}</small></p>
     <h4>${ar ? 'حالة التنفيذ' : 'Implementation status'}</h4><table class="st">${rows.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('')}</table>
     <p class="hint">${ar ? 'المصادر: دليل UNI-T UT139A/B/C (1999 عدّة، لا سعة ولا تردد في A)، مواصفات Fluke 117 (مقاومة دخل >10MΩ DC و~3kΩ LoZ، صفارة الاستمرارية <20Ω، اختبار الدايود OL فوق 2.0V).' : 'Sources: UNI-T UT139A/B/C manual (1999 counts; no capacitance/frequency on A), Fluke 117 specifications (>10 MΩ DC input, ~3 kΩ LoZ, continuity beep <20 Ω, diode test OL above 2.0 V).'}</p>`);
 }
-const TICKET_TYPES = { ar: ['مشكلة تقنية', 'مشكلة في البورد', 'مشكلة في المحاكاة', 'خطأ في نتائج القياس', 'مشكلة في جهاز القياس', 'مشكلة في العناصر الالكترونية', 'مشكلة في المتدرب الآلي', 'اقتراح تطوير', 'استفسار تعليمي', 'شكوى عامة'], en: ['Technical problem', 'Board problem', 'Simulation problem', 'Wrong measurement result', 'Instrument problem', 'Component problem', 'AI Trainee problem', 'Improvement suggestion', 'Educational question', 'General complaint'] };
+const TICKET_TYPES = { ar: ['مشكلة تقنية', 'مشكلة في البورد', 'مشكلة في المحاكاة', 'خطأ في نتائج القياس', 'مشكلة في جهاز القياس', 'مشكلة في العناصر الالكترونية', 'مشكلة في المتدرب الآلي', 'اقتراح تطوير', 'استفسار تعليمي', 'شكوى عامة'], en: ['Technical problem', 'Board problem', 'Simulation problem', 'Wrong measurement result', 'Instrument problem', 'Component problem', 'AI Engineering Assistant problem', 'Improvement suggestion', 'Educational question', 'General complaint'] };
 function report() {
   const ar = S.lang === 'ar', I = IDENT, d = new Date();
   const comps = S.P.comps.map(c => `<tr><td>${c.id}</td><td>${L(PARTS[c.type])}</td><td>${valueLabel(c)}</td><td>${c.pins.join(', ')}</td></tr>`).join('');
@@ -788,6 +804,7 @@ function report() {
     <h3>${ar ? 'القياسات (من المحاكاة)' : 'Measurements (simulated)'}</h3><table class="st">${meters}</table>${cv ? `<img src="${cv.toDataURL()}" style="max-width:420px">` : ''}<div>${$('#scMeas') ? $('#scMeas').innerHTML : ''}</div>
     <h3>${ar ? 'التنبيهات' : 'Warnings'}</h3><ul>${(S.warnings || []).map(w => `<li>${w}</li>`).join('') || `<li>${t('none')}</li>`}</ul>
     <h3 contenteditable="true">${ar ? 'الاستنتاج' : 'Conclusion'}</h3><p contenteditable="true">…</p>
+    <p class="rfoot" dir="ltr">${I.copyright}</p>
     <p class="noprint hint">${S.lang === 'ar' ? 'لحفظه PDF: افتح الصفحة في المتصفح مباشرة ثم استخدم الطباعة (Ctrl+P / مشاركة ← طباعة).' : 'To save as PDF: open the page directly in a browser, then Print (Ctrl+P / Share → Print).'}</p><div class="noprint row"><button onclick="saveReport()">${ic('down')}${S.lang === 'ar' ? 'تنزيل التقرير (HTML جاهز للطباعة)' : 'Download report (print-ready HTML)'}</button><button onclick="try{window.print()}catch(e){}">${ic('print')}${t('print')}</button><button onclick="document.getElementById('report').classList.remove('show')">${t('close')}</button></div>`;
   $('#report').classList.add('show');
 }
@@ -795,7 +812,7 @@ function report() {
 // ---------- drawers / layout ----------
 function saveReport() {
   const r = $('#report').cloneNode(true); r.querySelectorAll('.noprint').forEach(e => e.remove());
-  const html = `<!DOCTYPE html><html lang="${S.lang}" dir="${S.lang === 'ar' ? 'rtl' : 'ltr'}"><head><meta charset="utf-8"><title>Lab report</title><style>body{font-family:Tahoma,Arial,sans-serif;color:#111;margin:28px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #bbb;padding:5px 7px;text-align:start}.rhead{display:flex;gap:16px;align-items:center;border-bottom:3px solid #1f3c6d;padding-bottom:10px}.logoSlot{width:84px;height:84px;display:flex;align-items:center;justify-content:center}.logoSlot img{max-width:100%;max-height:100%}svg{width:100%;height:auto}img{max-width:100%}</style></head><body>${r.innerHTML}<script>print()<\/script></body></html>`;
+  const html = `<!DOCTYPE html><html lang="${S.lang}" dir="${S.lang === 'ar' ? 'rtl' : 'ltr'}"><head><meta charset="utf-8"><title>Lab report</title><style>body{font-family:Tahoma,Arial,sans-serif;color:#111;margin:28px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #bbb;padding:5px 7px;text-align:start}.rhead{display:flex;gap:16px;align-items:center;border-bottom:3px solid #1f3c6d;padding-bottom:10px}.logoSlot{width:190px;height:101px;display:flex;align-items:center;justify-content:center}.logoSlot img{max-width:100%;max-height:100%}svg{width:100%;height:auto}img{max-width:100%}</style></head><body>${r.innerHTML}<script>print()<\/script></body></html>`;
   saveFile(`report_${S.board}.html`, html, t('report'));
 }
 function toggleDrawer(id) { $(id).classList.toggle('open'); }

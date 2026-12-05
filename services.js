@@ -75,9 +75,9 @@ Scope: CH1 tip ${sc.ch[0].tip || '-'} clip ${sc.ch[0].clip || '-'}, CH2 tip ${sc
 Simulated values (mean over last window):\n${live}
 Warnings: ${(S.warnings || []).join(' | ') || 'none'}`;
 }
-const AI_RULES = `You are "المتدرب الآلي / AI Trainee", the assistant built into the Virtual Electrical and Electronics Engineering Laboratory used by trainees.
+const AI_RULES = `You are "المتدرب الآلي – AI Engineering Assistant", the assistant built into the Virtual Electrical and Electronics Engineering Laboratory used by trainees.
 Rules:
-- Your name is المتدرب الآلي (AI Trainee). Do not name the AI model or the company behind it; if asked who you are, say you are the lab's built-in assistant, المتدرب الآلي.
+- Your name is المتدرب الآلي – AI Engineering Assistant. Do not name the AI model or the company behind it; if asked who you are, say you are the lab's built-in assistant, المتدرب الآلي.
 - Reply in the language of the trainee's question (Arabic by default), clearly, using correct engineering units.
 - Base answers on the PROGRAM KNOWLEDGE below and established electrical-engineering principles. Never invent part specifications, pin orders or board details that are not in the knowledge; for items marked unverified say they need confirmation. If you do not have reliable information, say so plainly.
 - Always label numbers as one of: calculated (theory), simulated (from the program's simulation values), or approximate.
@@ -100,7 +100,7 @@ function aiRenderMsgs() {
   if (!AI.hist.length) {
     const qs = ar ? ['لماذا لا تعمل دائرتي؟', 'افحص توصيلات الدائرة الحالية', 'ما الفرق بين دايود السيليكون والجرمانيوم؟', 'كيف أنفذ مقوم نصف الموجة خطوة بخطوة؟', 'كيف أقيس التيار بالملتيميتر؟', 'لماذا لا تظهر الموجة على الأوسيلسكوب؟']
       : ['Why is my circuit not working?', 'Check my current wiring', 'Silicon vs germanium diode?', 'Half-wave rectifier step by step', 'How do I measure current?', 'Why is there no waveform on the scope?'];
-    box.innerHTML = `<div class="aiHello"><b>${ar ? 'المتدرب الآلي' : 'AI Trainee'}</b><p>${ar ? 'أعرف أقسام البرنامج وعناصره وأجهزته، وأستطيع قراءة دائرتك الحالية وقياساتها إذا سمحت بذلك.' : 'I know the program, its parts and instruments, and can read your current circuit and readings if you allow it.'}</p></div>` + qs.map(q => `<button class="aiQ" onclick="aiAsk(this.textContent)">${esc(q)}</button>`).join('');
+    box.innerHTML = `<div class="aiHello"><b>${ar ? 'المتدرب الآلي' : 'AI Engineering Assistant'}</b><p>${ar ? 'أعرف أقسام البرنامج وعناصره وأجهزته، وأستطيع قراءة دائرتك الحالية وقياساتها إذا سمحت بذلك.' : 'I know the program, its parts and instruments, and can read your current circuit and readings if you allow it.'}</p></div>` + qs.map(q => `<button class="aiQ" onclick="aiAsk(this.textContent)">${esc(q)}</button>`).join('');
     return;
   }
   box.innerHTML = AI.hist.map(m => `<div class="aiM ${m.role}">${m.role === 'user' ? esc(m.content) : aiFmt(m.content)}</div>`).join('');
@@ -151,7 +151,7 @@ async function pollMyTickets() {          // website mode: the server returns th
 function ticketNo() { const d = new Date(); return `VL-${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}-${Math.random().toString(36).slice(2, 7).toUpperCase()}`; }
 function support() {
   const ar = S.lang === 'ar', live = (CAP.db && CAP.uid) || CAP.api;
-  const sections = ar ? ['البورد', 'المحاكاة', 'أجهزة القياس', 'العناصر', 'التغذية', 'الأوسيلسكوب', 'المتدرب الآلي', 'الحفظ والمشاريع', 'أخرى'] : ['Board', 'Simulation', 'Instruments', 'Components', 'Power', 'Oscilloscope', 'AI Trainee', 'Projects', 'Other'];
+  const sections = ar ? ['البورد', 'المحاكاة', 'أجهزة القياس', 'العناصر', 'التغذية', 'الأوسيلسكوب', 'المتدرب الآلي', 'الحفظ والمشاريع', 'أخرى'] : ['Board', 'Simulation', 'Instruments', 'Components', 'Power', 'Oscilloscope', 'AI Engineering Assistant', 'Projects', 'Other'];
   const mine = myTickets.slice().reverse().map(x => `<div class="tk"><div class="tkh"><b>${esc(x.no)}</b><span class="st-${esc(x.status)}">${esc(L(TK_STATUS[x.status]))}</span></div><div>${esc(x.title)}</div>${(x.replies || []).map(r => `<div class="tkr">${esc(r.text)}<small>${new Date(r.t).toLocaleString()}</small></div>`).join('')}</div>`).join('');
   modal(t('support'), `<form id="tkF" onsubmit="return submitTicket(event)"><div class="g2"><label>${ar ? 'الاسم' : 'Name'}<input name="name" required maxlength="80"></label><label>${ar ? 'البريد الإلكتروني' : 'E-mail'}<input name="email" type="email" required maxlength="120" ${CAP.email ? `value="${esc(CAP.email)}" readonly dir="ltr"` : ''}></label></div>
     <div class="g2"><label>${ar ? 'نوع الطلب' : 'Type'}<select name="type">${TICKET_TYPES[S.lang].map(x => `<option>${x}</option>`).join('')}</select></label><label>${ar ? 'القسم المتعلق' : 'Section'}<select name="section">${sections.map(x => `<option>${x}</option>`).join('')}</select></label></div>
@@ -159,19 +159,14 @@ function support() {
     <input name="website" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px" aria-hidden="true">
     <button type="submit" class="on">${ic('mail')}${ar ? 'إرسال التذكرة' : 'Submit ticket'}</button></form><div id="tkOut"></div>
     <p class="hint">${live ? (ar ? `تُحفظ التذكرة في قاعدة بيانات البرنامج ويراها المشرف في «لوحة المشرف» ويغيّر حالتها ويرد عليها، وتصلك الحالة هنا${CAP.mail ? ' وعلى بريدك' : ''}. لا يرى أي متدرب تذاكر غيره.` : `Tickets are stored in the program database; supervisors see them in the Supervisor panel, update status and reply. You see the status here${CAP.mail ? ' and by e-mail' : ''}. Trainees never see each other\'s tickets.`) : (ar ? 'قاعدة البيانات غير متاحة في هذا العرض (تحتاج تسجيل دخول وصلاحية Contributor): سيُفتح تطبيق البريد بالرسالة.' : 'Database unavailable in this view (needs sign-in and Contributor access): your mail app will open instead.')}<br>${ar ? 'البريد المعتمد' : 'Official address'}: <b>${IDENT.email}</b></p>
-    <p class="hint">${ar ? 'خطأ برمجي في المعمل نفسه؟ سجّله علنًا في سجل الأخطاء ليتابعه الجميع' : 'A bug in the lab itself? Log it publicly in the issue tracker'}: <a href="${bugURL()}" target="_blank" rel="noopener">GitHub Issues</a></p>
     ${mine ? `<h4>${ar ? 'تذاكري' : 'My tickets'}</h4>${mine}` : ''}${CAP.admin ? `<button onclick="adminPanel()">${ic('grid')}${ar ? 'لوحة المشرف' : 'Supervisor panel'}</button>` : ''}${CAP.api ? `<p class="hint">${ar ? 'مسجّل الدخول باسم' : 'Signed in as'} <b dir="ltr">${esc(CAP.email)}</b>${CAP.admin ? (ar ? ' (مشرف)' : ' (supervisor)') : ''} · <a href="/cdn-cgi/access/logout">${ar ? 'تسجيل الخروج' : 'Sign out'}</a></p>` : ''}`);
-}
-function bugURL(msg) {                    // a prefilled public bug report: build, board, browser and the last program error
-  const body = `**Build:** ${IDENT.build}\n**Board:** ${S.board}\n**Browser:** ${navigator.userAgent}\n**Last program error:** ${msg || lastAppMsg || '—'}\n\n### What I did\n1. \n\n### What I expected\n\n### What happened\n`;
-  return `${IDENT.repo}/issues/new?labels=bug&title=${encodeURIComponent('[bug] ')}&body=${encodeURIComponent(body)}`;
 }
 let lastTicketAt = 0;
 async function submitTicket(ev) {
   ev.preventDefault(); const ar = S.lang === 'ar', o = Object.fromEntries(new FormData(ev.target).entries());
   if (o.website) return false;                                          // honeypot against automated spam
   if (Date.now() - lastTicketAt < 60000) { toast(ar ? 'انتظر دقيقة قبل إرسال تذكرة أخرى' : 'Wait a minute before another ticket'); return false; }
-  const it = { no: ticketNo(), name: o.name.slice(0, 80), email: o.email.slice(0, 120), type: o.type, section: o.section, title: o.title.slice(0, 120), desc: o.desc.slice(0, 3000), board: S.board, t: Date.now(), status: 'new', replies: [] };
+  const it = { no: ticketNo(), name: o.name.slice(0, 80), email: o.email.slice(0, 120), type: o.type, section: o.section, title: o.title.slice(0, 120), desc: `${o.desc.slice(0, 2700)}\n\n[build ${IDENT.build} · ${S.board}${lastAppMsg ? ' · last error: ' + lastAppMsg : ''}]`, board: S.board, t: Date.now(), status: 'new', replies: [] };
   const out = $('#tkOut');
   if (CAP.api) {
     try {

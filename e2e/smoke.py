@@ -41,13 +41,18 @@ async def main():
         check('KCL: resistor current = LED current', abs(r['led'] - r['r']) < 1e-6)
         check('Fluke 117 shows the LED voltage', r['meter'].strip().startswith('1.8') or r['meter'].strip().startswith('1.9'), r['meter'])
         await pg.evaluate("setRun(false)")
-        c = await pg.evaluate("""(()=>{const other=JSON.stringify(loadProject('B1',S.names.B1||'Project 1'));resetBoard();const shown=document.querySelector('#modal').innerText;closeModal();doReset();
-          const P=S.P,after={comps:P.comps.length,wires:P.wires.length,ps:P.bench.ps[0].on,probe:P.inst.M1.red,other:JSON.stringify(loadProject('B1',S.names.B1||'Project 1'))===other};
-          undo();return {...after,shown,back:S.P.comps.length}})()""")
-        check('clear board: confirmation lists what will be removed', 'Board 4' in c['shown'] and '2' in c['shown'], c['shown'][:60])
-        check('clear board removes parts, wires, probes and switches the bench off', c['comps'] == 0 and c['wires'] == 0 and not c['ps'] and c['probe'] is None, str(c))
-        check('clear board leaves the other boards untouched', c['other'])
-        check('clear board can be undone in one step', c['back'] == 2)
+        c = await pg.evaluate("""(()=>{const other=JSON.stringify(loadProject('B1',S.names.B1||'Project 1')),M=S.P.inst.M1,dial=M.dial,psv=S.P.bench.ps[0].v,nh=store.get(`B4:h:${S.names.B4}`,[]).length;
+          clearBoard();const shown=document.querySelector('#modal').innerText;closeModal();doBoardAction('clear');
+          const P=S.P,cl={comps:P.comps.length,wires:P.wires.length,probe:P.inst.M1.red,dialKept:P.inst.M1.dial===dial,psKept:P.bench.ps[0].v===psv,
+            other:JSON.stringify(loadProject('B1',S.names.B1||'Project 1'))===other,version:store.get(`B4:h:${S.names.B4}`,[]).length>nh};
+          undo();const back=S.P.comps.length;doBoardAction('reset');const rs={comps:S.P.comps.length,ps:S.P.bench.ps[0].on,dialDefault:S.P.inst.M1.dial===defaultInst().M1.dial};undo();
+          return {...cl,shown,back,rs,back2:S.P.comps.length}})()""")
+        check('clear: confirmation uses the required wording and lists counts', 'هل أنت متأكد من رغبتك في تفريغ البورد بالكامل' in c['shown'] and 'تأكيد تفريغ البورد' in c['shown'] and 'إلغاء' in c['shown'], c['shown'][:80])
+        check('clear removes parts, wires and probe leads', c['comps'] == 0 and c['wires'] == 0 and c['probe'] is None, str({k: c[k] for k in ('comps', 'wires', 'probe')}))
+        check('clear keeps meter and bench settings', c['dialKept'] and c['psKept'])
+        check('clear leaves other boards untouched and saves a version first', c['other'] and c['version'])
+        check('clear can be undone in one step', c['back'] == 2)
+        check('reset returns parts, power and instruments to defaults; undoable', c['rs']['comps'] == 0 and not c['rs']['ps'] and c['rs']['dialDefault'] and c['back2'] == 2, str(c['rs']))
         if WITH_API:
             await pg.wait_for_timeout(500)
             check('website mode detected the backend and the account', await pg.evaluate("CAP.api && CAP.email==='441000001@tvtc.edu.sa' && !CAP.admin"))

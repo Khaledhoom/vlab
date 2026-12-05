@@ -1,4 +1,4 @@
-# Independent automation for the Virtual Engineering Lab (open source, AGPL-3.0).
+# Independent automation for the Virtual Engineering Lab (Copyright © RAKAN 2026 — All Rights Reserved).
 # Every push and pull request runs every test suite and records the result: the full report goes to the run summary and
 # to a downloadable artifact. A failing run on main or on the weekly schedule opens (or updates) an issue labelled
 # "test-failure" with the failing checks. A green push to main deploys the private site (college accounts only,

@@ -4,7 +4,7 @@ eng=open('engine.js').read().replace("if (typeof module !== 'undefined') module.
 app='\n'.join(open(f).read() for f in ['boards.js','bench.js','parts.js','info.js','meters.js','draw.js','instr.js','analysis.js','schem.js','spice.js','scope.js','guide.js','doctor.js','app.js','services.js'])
 t=t.replace('/*ENGINE*/',eng).replace('/*WORKER*/',open('worker.js').read()).replace('/*APP*/',app)
 import os, base64
-t=t.replace('__LOGO__','data:image/png;base64,'+base64.b64encode(open('assets/tvtc_emblem.png','rb').read()).decode())   # official TVTC emblem, from the owner's file
+t=t.replace('__LOGO__','data:image/png;base64,'+base64.b64encode(open('assets/tvtc_logo.png','rb').read()).decode())   # official TVTC logo as supplied (margins cropped only)
 api=os.environ.get('VLAB_API','').strip()          # the website's backend address (GitHub repository variable in CI)
 if api and api!='self':
     assert re.match(r'^(https://[\w.-]+|http://(localhost|127\.0\.0\.1))(:\d+)?(/[\w./-]*)?$', api), 'VLAB_API must be an https address or self'

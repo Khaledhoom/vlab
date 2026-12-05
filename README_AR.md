@@ -20,7 +20,7 @@
 
 **تعديل الكود:** يتم عبر GitHub. لإعطاء مشرف صلاحية تعديل الكود: **Settings ← Collaborators ← Add people** بحسابه في GitHub. أي تعديل يمر بالاختبارات قبل النشر.
 
-**المصدر والملكية:** الكود مفتوح المصدر برخصة GNU AGPL-3.0، وحقوق المؤلف باسم «الادمن» (`LICENSE` و`NOTICE.md`). سجل الاختبارات في `docs/TEST_REPORT.md`، وسجل الأخطاء في `CHANGELOG.md` وفي GitHub Issues.
+**الملكية:** Copyright © RAKAN 2026 — All Rights Reserved. المالكان: راكان بن علي معيدي وعلي بن خالد حُمدي (`LICENSE`)، والمكونات الخارجية في `THIRD_PARTY.md`. سجل الاختبارات في `docs/TEST_REPORT.md`، وسجل الأخطاء في `CHANGELOG.md`.
 
 ---
 

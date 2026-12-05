@@ -10,3 +10,6 @@
 | Reports | Printable report; direct PDF file export not yet implemented | Planned |
 | Projects | Saved in the browser of the device used; no cross-device accounts yet | Planned |
 | Hosting | Private site, e-mail and website AI assistant need the owner's Cloudflare / Resend / Anthropic accounts | Waiting for accounts |
+| Accounts | Sign-up, e-mail verification, password login, recovery, sessions, owners' dashboard (RAT 2026 §3–4) not yet built | In progress |
+| Domain | A private domain must be bought and registered in the owners' names (RAT 2026 §2.1) | Waiting for owners |
+| Tutorials | Engineering Video Tutorials centre (RAT 2026 §6): no videos yet; original or licensed material only | Planned |

@@ -122,6 +122,6 @@ function doctorHTML(iss) {
 }
 function doctorPanel() {
   const ar = S.lang === 'ar'; DOC.open = true; const iss = doctor(); S.issues = iss;
-  modal(ar ? 'مرشد الأخطاء — فحص الدائرة' : 'Circuit doctor — check', `<div id="docList">${doctorHTML(iss)}</div><p class="hint">${ar ? 'يتحدث هذا الفحص تلقائيًا أثناء المحاكاة. للشرح النظري اسأل المتدرب الآلي.' : 'This check updates live while simulating. Ask the AI Trainee for theory.'}</p>`);
+  modal(ar ? 'مرشد الأخطاء — فحص الدائرة' : 'Circuit doctor — check', `<div id="docList">${doctorHTML(iss)}</div><p class="hint">${ar ? 'يتحدث هذا الفحص تلقائيًا أثناء المحاكاة. للشرح النظري اسأل المتدرب الآلي.' : 'This check updates live while simulating. Ask the AI Engineering Assistant for theory.'}</p>`);
 }
 function docShow(t, id) { closeModal(); DOC.open = false; S.sel = { t, id }; renderDyn(); renderSide(); const e = document.querySelector(`#board [data-id="${id}"]`); if (e) { e.classList.add('flash'); setTimeout(() => e.classList.remove('flash'), 2400); } }

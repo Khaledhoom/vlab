@@ -79,7 +79,7 @@ footer .copy{margin-inline-start:auto;color:var(--mut);font-size:11.5px;white-sp
 #app{display:grid;grid-template-rows:auto 1fr auto;height:100vh;height:100dvh}
 header{display:flex;align-items:center;gap:14px;padding:8px 14px;background:linear-gradient(180deg,#161b22,#12161c);border-bottom:1px solid var(--line)}
 .brand{display:flex;align-items:center;gap:11px}
-.logo{width:44px;height:44px;background:#fff;border-radius:10px;display:flex;align-items:center;justify-content:center;padding:4px;box-sizing:border-box;flex:none}.logo img,.logoSlot img{max-width:100%;max-height:100%;display:block}
+.logo{height:46px;background:#fff;border-radius:8px;display:flex;align-items:center;padding:3px 5px;box-sizing:border-box;flex:none}.logo img{height:100%;width:auto;display:block}.logoSlot img{max-width:100%;max-height:100%;display:block}
 .ident #hApp{font-weight:700;font-size:16px;letter-spacing:-.1px}.ident small{display:block;color:var(--mut);font-size:11.5px;line-height:1.35}
 .seg{display:inline-flex;background:#0f1318;border:1px solid var(--line);border-radius:10px;padding:3px;gap:2px}
 .seg button{white-space:nowrap;border:0;background:transparent;min-height:30px;padding:4px 10px;border-radius:7px;font-weight:600;color:var(--mut)}
@@ -111,7 +111,7 @@ main{display:grid;grid-template-columns:292px minmax(0,1fr) 372px;min-height:0}
         <button onclick="newProject()"><span data-ic="plus"></span><span data-t="newP"></span></button><button onclick="openProject()"><span data-ic="folder"></span><span data-t="openP"></span></button>
         <button onclick="saveNow();toast('✓ '+t('saved'))"><span data-ic="save"></span><span data-t="saveNow"></span></button><button onclick="showHistory()"><span data-ic="clock"></span><span data-t="hist"></span></button><hr>
         <button onclick="guide()"><span data-ic="help"></span><span data-t="guide"></span></button><button onclick="analysisCenter()"><span data-ic="chart"></span><span data-t="analysis"></span></button><hr><button onclick="exportProject()"><span data-ic="up"></span><span data-t="exportP"></span></button><button onclick="exportSpice()"><span data-ic="up"></span><span data-t="spice"></span></button><button onclick="importDlg()"><span data-ic="down"></span><span data-t="importP"></span></button><button onclick="report()"><span data-ic="doc"></span><span data-t="report"></span></button><hr>
-        <button onclick="resetBoard()" style="color:#ffb4b6"><span data-ic="trash"></span><span data-t="reset"></span></button></div></div>
+        <button onclick="clearBoard()" style="color:#ffb4b6"><span data-ic="trash"></span><span data-t="clear"></span></button><button onclick="resetBoard()"><span data-ic="undo"></span><span data-t="reset"></span></button></div></div>
     <button onclick="doctorPanel()"><span data-ic="check"></span><span data-t="check"></span></button>
     <button onclick="support()"><span data-ic="mail"></span><span data-t="support"></span></button>
     <button onclick="guide()" title="دليل الاستخدام / User guide"><span data-ic="help"></span><span data-t="guide"></span></button>
@@ -158,7 +158,7 @@ code{display:block;background:#0f1318;border:1px solid var(--line);padding:6px 8
 #modeBar button{min-height:28px;border-radius:999px;padding:3px 10px;font-size:12px}
 #emptyHint{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);background:rgba(13,16,20,.8);border:1px solid var(--line);padding:7px 14px;border-radius:999px;color:var(--mut);pointer-events:none;font-size:13px;white-space:nowrap}
 .zoom{position:absolute;bottom:14px;right:14px;display:flex;flex-direction:column;background:rgba(23,28,35,.92);border:1px solid var(--line);border-radius:10px;overflow:hidden}
-.clean{position:absolute;top:12px;left:14px;background:rgba(58,22,25,.92);border:1px solid #8b2c30;color:#ffd0d2;border-radius:10px;font-size:13px;z-index:3}.clean:hover{background:#5a1d20}
+.bact{position:absolute;top:12px;left:14px;display:flex;gap:6px;z-index:3}.bact button{border-radius:10px;font-size:13px}.clean{background:rgba(58,22,25,.92);border:1px solid #8b2c30;color:#ffd0d2}.clean:hover{background:#5a1d20}.rst{background:rgba(23,28,35,.92)}
 .zoom button{width:40px;height:38px;justify-content:center;border:0;border-radius:0;background:transparent}.zoom button+button{border-top:1px solid var(--line)}
 footer{display:flex;gap:16px;align-items:center;padding:5px 14px;background:#0b0e12;border-top:1px solid var(--line);font-size:12px;color:var(--mut);overflow:hidden;white-space:nowrap;font-family:var(--mono)}
 footer .dot{width:7px;height:7px;border-radius:50%;background:#555;display:inline-block;margin-inline-end:6px}footer .ok .dot{background:var(--ok);box-shadow:0 0 8px var(--ok)}
@@ -194,14 +194,14 @@ footer .dot{width:7px;height:7px;border-radius:50%;background:#555;display:inlin
     </defs><g id="gStatic"></g><g id="gDyn"></g></svg>
     <div id="modeBar"></div><div id="emptyHint" data-t="emptyHint"></div>
     <button id="aiFab" onclick="aiPanelToggle()"><span data-ic="spark"></span><span data-t="askAI"></span></button>
-    <button class="clean" onclick="resetBoard()"><span data-ic="trash"></span><span data-t="reset"></span></button><div class="zoom"><button onclick="zoom(1/1.25)" data-ic="plus" aria-label="zoom in"></button><button onclick="zoom(1.25)" data-ic="minus" aria-label="zoom out"></button><button onclick="fitView()" data-ic="fit" aria-label="fit"></button></div>
+    <div class="bact"><button class="clean" onclick="clearBoard()"><span data-ic="trash"></span><span data-t="clear"></span></button><button class="rst" onclick="resetBoard()"><span data-ic="undo"></span><span data-t="reset"></span></button></div><div class="zoom"><button onclick="zoom(1/1.25)" data-ic="plus" aria-label="zoom in"></button><button onclick="zoom(1.25)" data-ic="minus" aria-label="zoom out"></button><button onclick="fitView()" data-ic="fit" aria-label="fit"></button></div>
   </section>
   <aside class="drawer" id="right">
     <div class="phead"><b data-t="props"></b><button class="mob ghost" onclick="toggleDrawer('#right')" data-ic="x"></button></div>
     <div id="insp"></div><div class="rack-title" data-t="inst"></div><div id="instBody"></div>
   </aside>
 </main>
-<footer><span id="stSim"></span><span id="stTime"></span><span id="saveState"></span><span id="stWarn"></span><span class="copy" dir="ltr">© 2026 الادمن — AGPL-3.0</span></footer>
+<footer><span id="stSim"></span><span id="stTime"></span><span id="saveState"></span><span id="stWarn"></span><span class="copy" dir="ltr">Copyright © RAKAN 2026 — All Rights Reserved.</span></footer>
 <nav class="tabbar mob"><button onclick="toggleDrawer('#left')"><span data-ic="grid"></span><span data-t="lib"></span></button><button onclick="setRun(!S.running)" id="runMob"></button><button onclick="toggleDrawer('#right')"><span data-ic="gauge"></span><span data-t="inst"></span></button><button onclick="moreMenu()"><span data-ic="menu"></span><span data-t="more"></span></button></nav>
 </div>
 <style>
@@ -262,7 +262,7 @@ footer .dot{width:7px;height:7px;border-radius:50%;background:#555;display:inlin
 .mbox h3{font-size:17px}.mbox label{display:block;margin:8px 0;color:var(--mut);font-size:13px}.mbox input,.mbox select,.mbox textarea{width:100%;margin-top:4px;color:var(--ink)}
 .lst{display:flex;width:100%;justify-content:flex-start;margin:4px 0}
 .st{border-collapse:collapse;width:100%;font-size:13px}.st td,.st th{border-bottom:1px solid var(--line);padding:7px 8px;vertical-align:top;text-align:start}
-.logoSlot{width:84px;height:84px;background:#fff;border-radius:12px;display:flex;align-items:center;justify-content:center;padding:8px;box-sizing:border-box;flex:none}
+.logoSlot{width:190px;height:101px;background:#fff;border-radius:12px;display:flex;align-items:center;justify-content:center;padding:6px;box-sizing:border-box;flex:none}
 .btnlink{display:inline-flex;gap:8px;align-items:center;background:var(--acc2);color:#fff;padding:9px 14px;border-radius:9px;text-decoration:none;font-weight:600}
 .diag{padding-inline-start:18px}.diag li{margin:6px 0}
 #toast{position:fixed;bottom:44px;left:50%;transform:translate(-50%,8px);background:#1d232c;border:1px solid var(--line2);padding:9px 16px;border-radius:999px;opacity:0;transition:.25s;pointer-events:none;z-index:60;box-shadow:0 12px 30px rgba(0,0,0,.5)}#toast.show{opacity:1;transform:translate(-50%,0)}
@@ -274,7 +274,7 @@ body.focus .drawer,body.focus footer{display:none}body.focus main{grid-template-
 @media (max-width:1180px){main{grid-template-columns:260px minmax(0,1fr) 340px}}
 @media (max-width:900px){
  #aiFab{bottom:12px;left:10px;padding:9px 13px}#aiPanel{left:3vw!important;right:3vw;top:auto!important;bottom:70px!important;width:94vw;height:70vh}
- header{flex-wrap:wrap;gap:8px;padding:8px 10px}.brand{flex:1 1 100%}.ident #hApp{font-size:14.5px}.logo{width:36px;height:36px}.hide-s{display:none!important}
+ header{flex-wrap:wrap;gap:8px;padding:8px 10px}.brand{flex:1 1 100%}.ident #hApp{font-size:14.5px}.logo{height:40px}.hide-s{display:none!important}
  header .sp{display:none}.seg{flex:1}.seg button{flex:1;justify-content:center;padding:4px 6px}#runBtn{display:none}
  main{grid-template-columns:1fr}.drawer{position:fixed;top:0;bottom:0;width:min(94vw,390px);z-index:30;transition:transform .25s;left:0;transform:translateX(-105%)}
  #right{left:auto;right:0;transform:translateX(105%)}.drawer.open{transform:none!important;box-shadow:0 0 40px rgba(0,0,0,.7)}
