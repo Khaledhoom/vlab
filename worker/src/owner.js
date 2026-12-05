@@ -4,6 +4,16 @@ import { now, clean, normEmail, fail, audit, auditIntegrity, revokeUser, newToke
 import { emailAllowed } from './auth.js';
 
 const ROLES = ['supervisor', 'trainee'];
+const HTTPS = v => typeof v === 'string' && v.length <= 500 && /^https:\/\/[^\s"'<>]{4,}$/.test(v);
+const STR = (v, a, b) => typeof v === 'string' && v.trim().length >= a && v.length <= b;
+const IDS = v => Array.isArray(v) && v.length <= 200 && v.every(x => typeof x === 'string' && /^\w{1,30}$/.test(x));
+export const CONTENT_RULES = {                 // what the owners may store; anything else is refused
+  videos: v => v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length <= 500 && Object.entries(v).every(([k, x]) => /^(use|board|part|exp|custom):\w{1,40}$/.test(k)
+    && x && HTTPS(x.url) && STR(x.source, 2, 300) && (x.captions === undefined || HTTPS(x.captions)) && Object.keys(x).every(f => ['url', 'source', 'captions'].includes(f))),
+  hidden_parts: IDS, hidden_exps: IDS,
+  custom: v => Array.isArray(v) && v.length <= 100 && v.every(x => x && /^\w{1,30}$/.test(x.id) && STR(x.title, 1, 120) && (x.level === undefined || (typeof x.level === 'string' && x.level.length <= 60))
+    && STR(x.body, 1, 8000) && Array.isArray(x.steps) && x.steps.length <= 40 && x.steps.every(y => STR(y, 1, 400)) && Object.keys(x).every(f => ['id', 'title', 'level', 'body', 'steps'].includes(f))),
+  announcement: v => v && typeof v === 'object' && typeof v.on === 'boolean' && typeof v.text === 'string' && v.text.length <= 500 && Object.keys(v).length === 2 };
 const SETTINGS = { allowed_domains: v => /^[a-z0-9.-]+(,[a-z0-9.-]+)*$/.test(v), allowed_emails: v => v === '' || /^[^,\s]+@[^,\s]+(,[^,\s]+@[^,\s]+)*$/.test(v),
   digits_only: v => v === '0' || v === '1', registration_open: v => v === '0' || v === '1', maintenance: v => v === '0' || v === '1',
   idle_minutes: v => /^\d+$/.test(v) && +v >= 5 && +v <= 1440, maintenance_msg: v => v.length >= 3 && v.length <= 300 };
@@ -152,10 +162,18 @@ export async function ownerRoutes(req, env, ctx, p, b, url) {
     await audit(env, ctx, 'export', what, 'ok');
     return [200, { csv: csv(await all(q)), name: `vlab_${what}_${new Date().toISOString().slice(0, 10)}.csv` }];
   }
+  if (m === 'POST' && p === '/api/owner/content') {
+    const rule = CONTENT_RULES[b.key], text = JSON.stringify(b.value === undefined ? null : b.value);
+    if (!rule || text.length > 200000 || !rule(b.value)) fail(400, 'محتوى غير صالح — Invalid content', 'invalid');
+    await env.DB.prepare('INSERT INTO content (key, value, updated_at, updated_by) VALUES (?, ?, ?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at, updated_by=excluded.updated_by')
+      .bind(b.key, text, now(), ctx.user.email).run();
+    await audit(env, ctx, 'content_change', b.key, 'ok', `${text.length} bytes`);
+    return [200, { ok: true }];
+  }
   if (m === 'GET' && p === '/api/owner/backup') {               // password hashes, 2-step secrets, sessions and tokens are never exported
     const data = { created: new Date().toISOString(), settings: await settings(env),
       users: await all('SELECT id, email, name, role, status, created_at, verified_at, last_login FROM users'),
-      tickets: await all('SELECT * FROM tickets'), projects: await all('SELECT user_id, board, name, data, updated_at FROM projects'),
+      tickets: await all('SELECT * FROM tickets'), content: await all('SELECT * FROM content'), projects: await all('SELECT user_id, board, name, data, updated_at FROM projects'),
       audit: await all('SELECT * FROM audit ORDER BY id') };
     await audit(env, ctx, 'backup_download', 'all', 'ok');
     return [200, data];

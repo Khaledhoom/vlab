@@ -115,13 +115,16 @@ main{display:grid;grid-template-columns:292px minmax(0,1fr) 372px;min-height:0}
     <button onclick="doctorPanel()"><span data-ic="check"></span><span data-t="check"></span></button>
     <button onclick="support()"><span data-ic="mail"></span><span data-t="support"></span></button>
     <button id="acctBtn" onclick="account()" style="display:none"><span data-ic="user"></span><span data-t="acct"></span></button>
+    <button onclick="tutorials()"><span data-ic="spark"></span><span data-t="tut"></span></button>
     <button onclick="guide()" title="دليل الاستخدام / User guide"><span data-ic="help"></span><span data-t="guide"></span></button>
     <button class="ghost" onclick="about()" title="about" data-ic="info"></button>
     <button class="ghost" onclick="toggleLang()" title="EN / ع">EN/ع</button>
     <button class="ghost" onclick="document.body.classList.toggle('focus')" data-ic="focus" title="Focus"></button><button class="ghost" onclick="fullScr()" data-ic="expand" title="Full screen"></button>
   </div>
 </header>
+<div id="annc" role="status" style="display:none"></div>
 <style>
+button.aiAct{display:block;margin:6px 0;background:#2f63b5;border-color:#3d7be0;color:#fff;font-weight:600}#annc{background:#12301f;border-bottom:1px solid #2e7d4f;color:#c9f2d8;padding:6px 14px;font-size:13.5px}.chip2{display:inline-block;background:var(--pan3);border:1px solid var(--line);border-radius:20px;padding:1px 9px;font-size:12px}.schwrap{background:#fff;border-radius:10px;padding:6px;overflow:auto}.schwrap svg{width:100%;max-height:260px}details.qa{background:var(--pan2,#1a2029);border-radius:8px;padding:6px 10px;margin:5px 0}details.qa summary{cursor:pointer;font-weight:600}details.owned{border:1px dashed #b38600;border-radius:10px;padding:8px 10px;margin-top:14px}details.owned summary{cursor:pointer;color:#ffd166}
 #libTabs{display:grid;grid-template-columns:repeat(4,1fr);gap:2px;margin-bottom:10px;background:#0f1318;border:1px solid var(--line);border-radius:10px;padding:3px}
 #libTabs button{border:0;background:transparent;justify-content:center;padding:5px 2px;font-size:12.5px;color:var(--mut);min-height:32px}#libTabs button.on{background:var(--pan3);color:var(--ink)}
 #libQ{width:100%;margin-bottom:8px}

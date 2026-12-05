@@ -9,7 +9,7 @@ const IDENT = {
 };
 const TX = {
   ar: { lib: 'المكتبة', parts: 'العناصر', wires: 'الأسلاك', power: 'التغذية', exps: 'التجارب', inst: 'أجهزة القياس', run: 'تشغيل', stop: 'إيقاف',
-    newP: 'مشروع جديد', openP: 'فتح', guide: 'دليل الاستخدام', analysis: 'مركز التحليل', exportP: 'تصدير', spice: 'تصدير Netlist SPICE', importP: 'استيراد', clear: 'تفريغ البورد بالكامل', reset: 'إعادة ضبط البورد', hist: 'الإصدارات', report: 'تقرير', check: 'فحص الدائرة', about: 'عن المشروع', support: 'الدعم والشكاوى', acct: 'حسابي',
+    newP: 'مشروع جديد', openP: 'فتح', guide: 'دليل الاستخدام', analysis: 'مركز التحليل', exportP: 'تصدير', spice: 'تصدير Netlist SPICE', importP: 'استيراد', clear: 'تفريغ البورد بالكامل', reset: 'إعادة ضبط البورد', hist: 'الإصدارات', report: 'تقرير', check: 'فحص الدائرة', about: 'عن المشروع', support: 'الدعم والشكاوى', acct: 'حسابي', tut: 'الشروحات',
     focus: 'وضع التركيز', mains: 'مفتاح الشبكة MAINS', on: 'تشغيل', off: 'إطفاء', search: 'بحث عن عنصر…',
     pickPin: 'اضغط على الثقب لطرف', wireA: 'اختر نقطة بداية السلك', wireB: 'اختر نقطة نهاية السلك', probeAt: 'اختر الثقب لمجس', simOff: 'المحاكاة متوقفة', simOn: 'المحاكاة تعمل',
     t: 'زمن المحاكاة', warn: 'تنبيهات', none: 'لا توجد', rotate: 'تدوير', del: 'حذف', props: 'خصائص العنصر', nothing: 'لم يُحدد عنصر. اسحب عنصرًا من المكتبة أو اضغط عليه ثم اضغط على ثقوب البورد.',
@@ -18,7 +18,7 @@ const TX = {
     tip: 'الطرف', clip: 'مشبك الأرضي', autoset: 'ضبط تلقائي', save: 'حفظ صورة', csv: 'CSV', closed: 'مغلق', open: 'مفتوح', toggle: 'تبديل',
     projName: 'اسم المشروع:', askAI: 'اسأل المتدرب الآلي', aiTitle: 'المتدرب الآلي', aiShare: 'مشاركة حالة الدائرة', aiTeach: 'وضع تعليمي خطوة بخطوة', aiPh: 'اكتب سؤالك الهندسي…', file: 'ملف', saveNow: 'حفظ الآن', more: 'المزيد', lang: 'English', saved: 'محفوظ تلقائيًا', close: 'إغلاق', print: 'طباعة / حفظ PDF' },
   en: { lib: 'Library', parts: 'Components', wires: 'Wires', power: 'Power', exps: 'Experiments', inst: 'Instruments', run: 'Run', stop: 'Stop',
-    newP: 'New project', openP: 'Open', guide: 'User guide', analysis: 'Analysis centre', exportP: 'Export', spice: 'Export SPICE netlist', importP: 'Import', clear: 'Clear Entire Board', reset: 'Reset Board', hist: 'Versions', report: 'Report', check: 'Check circuit', about: 'About', support: 'Support', acct: 'My account',
+    newP: 'New project', openP: 'Open', guide: 'User guide', analysis: 'Analysis centre', exportP: 'Export', spice: 'Export SPICE netlist', importP: 'Import', clear: 'Clear Entire Board', reset: 'Reset Board', hist: 'Versions', report: 'Report', check: 'Check circuit', about: 'About', support: 'Support', acct: 'My account', tut: 'Tutorials',
     focus: 'Focus mode', mains: 'MAINS switch', on: 'On', off: 'Off', search: 'Search component…',
     pickPin: 'Tap the socket for pin', wireA: 'Pick the wire start point', wireB: 'Pick the wire end point', probeAt: 'Pick the socket for probe', simOff: 'Simulation stopped', simOn: 'Simulation running',
     t: 'Sim time', warn: 'Warnings', none: 'none', rotate: 'Rotate', del: 'Delete', props: 'Properties', nothing: 'Nothing selected. Drag a part from the library, or tap it and then tap board sockets.',
@@ -49,7 +49,7 @@ function fullScr() { try { (document.fullscreenElement ? document.exitFullscreen
 function importDlg() { modal(t('importP'), `<label>${S.lang === 'ar' ? 'ملف .json' : '.json file'}<input type="file" accept=".json" onchange="importProject(this.files[0]);closeModal()"></label><label>${S.lang === 'ar' ? 'أو الصق نص المشروع' : 'or paste project text'}<textarea id="impT" rows="6" style="direction:ltr"></textarea></label><button class="on" onclick="importText($('#impT').value);closeModal()">${ic('down')}${t('importP')}</button>`); }
 function moreMenu() {
   const b = (f, i, k) => `<button class="lst" onclick="closeModal();${f}">${ic(i)}${t(k)}</button>`;
-  modal(t('more'), b('guide()', 'help', 'guide') + b('analysisCenter()', 'chart', 'analysis') + b('newProject()', 'plus', 'newP') + b('openProject()', 'folder', 'openP') + b('showHistory()', 'clock', 'hist') + b('exportProject()', 'up', 'exportP') + b('exportSpice()', 'up', 'spice') + b('importDlg()', 'down', 'importP') + b('report()', 'doc', 'report') + b('doctorPanel()', 'check', 'check') + b('support()', 'mail', 'support') + (CAP.api ? b('account()', 'user', 'acct') : '') + b('about()', 'info', 'about') + b('toggleLang()', 'menu', 'lang') + b('clearBoard()', 'trash', 'clear') + b('resetBoard()', 'undo', 'reset'));
+  modal(t('more'), b('guide()', 'help', 'guide') + b('tutorials()', 'spark', 'tut') + b('analysisCenter()', 'chart', 'analysis') + b('newProject()', 'plus', 'newP') + b('openProject()', 'folder', 'openP') + b('showHistory()', 'clock', 'hist') + b('exportProject()', 'up', 'exportP') + b('exportSpice()', 'up', 'spice') + b('importDlg()', 'down', 'importP') + b('report()', 'doc', 'report') + b('doctorPanel()', 'check', 'check') + b('support()', 'mail', 'support') + (CAP.api ? b('account()', 'user', 'acct') : '') + b('about()', 'info', 'about') + b('toggleLang()', 'menu', 'lang') + b('clearBoard()', 'trash', 'clear') + b('resetBoard()', 'undo', 'reset'));
 }
 const WIRE_COLORS = [['#d32f2f', 'أحمر', 'Red'], ['#1e5bd6', 'أزرق', 'Blue'], ['#1b1b1b', 'أسود', 'Black'], ['#f2c200', 'أصفر', 'Yellow'], ['#1f9d3a', 'أخضر', 'Green'], ['#f4f4f4', 'أبيض', 'White'], ['#f07c00', 'برتقالي', 'Orange'], ['#7b3fbf', 'بنفسجي', 'Purple']];
 const S = { lang: 'ar', board: 'B1', P: null, names: {}, mode: { k: 'select' }, sel: null, undo: [], redo: [], running: false, last: null, view: null, sockets: [], sockMap: {}, dirty: false };
@@ -130,6 +130,7 @@ function sanitizeProject(raw, b) {
   Object.assign(bn.fg, { f: inRange(bn.fg.f, 0.1, 1e6, 1000), vpp: inRange(bn.fg.vpp, 0, 20, 2), offs: inRange(bn.fg.offs, -10, 10, 0), duty: inRange(bn.fg.duty, 0.01, 0.99, 0.5), phase: inRange(bn.fg.phase, 0, 360, 0) });
   if (!['sine', 'square', 'tri', 'saw', 'pulse'].includes(bn.fg.kind)) bn.fg.kind = 'sine';
   Object.assign(bn.ac, { v: inRange(bn.ac.v, 0, 30, 12), f: [50, 60].includes(bn.ac.f) ? bn.ac.f : 60 });
+  if (!(typeof P.exp === 'string' && /^\w{1,30}$/.test(P.exp))) delete P.exp;          // the library experiment this project was built from
   return P;
 }
 function loadProject(b, name) { return sanitizeProject(store.get(`${b}:p:${name}`, null), b) || emptyProject(b); }
@@ -392,6 +393,7 @@ function renderHeader() {
   $('#runBtn').innerHTML = `<i></i>${S.running ? t('stop') : t('run')}`; $('#runBtn').classList.toggle('on', S.running);
   $('#runMob').innerHTML = ic(S.running ? 'stop' : 'play') + `<span>${S.running ? t('stop') : t('run')}</span>`; $('#runMob').classList.toggle('on', S.running);
   $('#ddProj').textContent = BOARDS[S.board].short + ' · ' + S.names[S.board]; applyIcons();
+  const an = $('#annc'), A = CONTENT.announcement; an.style.display = A.on && A.text ? '' : 'none'; an.textContent = A.on && A.text ? '📢 ' + A.text : '';
   $$('[data-t]').forEach(e => e.textContent = t(e.dataset.t));
   $$('[data-tp]').forEach(e => e.placeholder = t(e.dataset.tp));
   $$('.bsel').forEach(b => b.classList.toggle('on', b.dataset.b === S.board));
@@ -417,7 +419,7 @@ function renderLib() {
       if (rec.length) h += `<div class="cat">${ar ? 'آخر العناصر المستخدمة' : 'Recently used'} <button class="ghost mini delb" onclick="store.set('recent',[]);renderLib()">${ar ? 'مسح الكل' : 'Clear all'}</button></div>` + rec.map(k => partRow(k, true)).join('');
     }
     for (const [ck, cn] of Object.entries(CATS)) {
-      const items = Object.entries(PARTS).filter(([k, d]) => d.cat === ck && match([k, d]));
+      const items = Object.entries(PARTS).filter(([k, d]) => d.cat === ck && match([k, d]) && !CONTENT.hidden_parts.includes(k));
       if (items.length) h += `<div class="cat">${L(cn)} <small>${items.length}</small></div>` + items.map(([k]) => partRow(k)).join('');
     }
     if (!h) h = `<p class="hint">${ar ? 'لا توجد نتائج' : 'No results'}</p>`;
@@ -482,30 +484,6 @@ function updateBoardDisplays() {
 }
 
 // ---------- experiments (guides only: the trainee builds every circuit) ----------
-const EXPS = [
-  { ar: 'قانون أوم', en: "Ohm's law", goal: { ar: 'التحقق من V = I·R', en: 'Verify V = I·R' },
-    steps: { ar: ['ركّب مقاومة 1kΩ بين نقطتين على الشبكة.', 'صِل طرف التغذية المتغيرة (0…25V أو 0–30V) بطرف المقاومة الأول بسلك أحمر.', 'صِل الملتيميتر M2 على التوالي: منفذ A والوضع A⎓ بين الطرف الثاني للمقاومة و GND.', 'صِل M1 على التوازي مع المقاومة على وضع V⎓.', 'شغّل MAINS ثم المحاكاة، غيّر الجهد وسجّل V و I.', 'قارن R = V/I بقيمة المقاومة.'],
-      en: ['Place a 1 kΩ resistor between two grid nodes.', 'Wire the variable DC terminal to one resistor end (red wire).', 'Insert meter M2 in series: A jack, A⎓, between the other end and GND.', 'Put M1 across the resistor on V⎓.', 'Switch MAINS on, run, vary the voltage, record V and I.', 'Compare V/I with the resistor value.'] }, eq: 'V = I · R' },
-  { ar: 'مقسم الجهد', en: 'Voltage divider', goal: { ar: 'قياس Vout ومقارنته بالحساب', en: 'Measure Vout vs theory' },
-    steps: { ar: ['ركّب R1 = 1kΩ و R2 = 2.2kΩ على التوالي.', 'صِل +15V بأعلى R1 و GND بأسفل R2.', 'قِس الجهد على R2.'], en: ['Place R1 = 1 kΩ and R2 = 2.2 kΩ in series.', 'Wire +15 V to R1 top and GND to R2 bottom.', 'Measure across R2.'] }, eq: 'Vout = Vin · R2 / (R1 + R2)' },
-  { ar: 'مقوم نصف الموجة', en: 'Half-wave rectifier', goal: { ar: 'مشاهدة الموجة قبل التقويم وبعده', en: 'Observe input vs output waveform' },
-    steps: { ar: ['ركّب دايود 1N4007 ومقاومة حمل 1kΩ على التوالي.', 'صِل مولد الإشارات (Sine) أو مخرج AC بطرف الأنود، والطرف الآخر من الحمل بالأرضي المشترك للمصدر.', 'صِل CH1 على الدخل و CH2 على الحمل، ومشبكي الأرضي على النقطة المشتركة.', 'شغّل واضغط «ضبط تلقائي» في الأوسيلسكوب.'],
-      en: ['Place a 1N4007 and a 1 kΩ load in series.', 'Drive the anode from the generator (sine) or an AC output; return the load to the source common.', 'CH1 on the input, CH2 on the load, both ground clips on the common point.', 'Run and press Autoset.'] }, eq: 'Vp(out) ≈ Vp − VF ;  Vdc ≈ Vp(out)/π' },
-  { ar: 'مقوم الجسر مع مرشح مكثف', en: 'Bridge rectifier with capacitor filter', goal: { ar: 'قياس التموج', en: 'Measure ripple' },
-    steps: { ar: ['ركّب أربعة دايودات 1N4007 على شكل جسر (كما في الصورة المرجعية).', 'صِل طرفي مخرج AC المعزول بمدخلي الجسر.', 'ركّب حمل 1kΩ ومكثف 100µF (انتبه للقطبية) على مخرج الجسر.', 'قِس بالأوسيلسكوب Pk-Pk للتموج وبالملتيميتر V⎓.'],
-      en: ['Build a 4×1N4007 bridge (as in the reference photo).', 'Connect the isolated AC output to the bridge AC inputs.', 'Add a 1 kΩ load and a 100 µF capacitor (mind polarity).', 'Measure ripple Pk-Pk on the scope and V⎓ on a meter.'] }, eq: 'Vr(pp) ≈ I_load / (2 f C)' },
-  { ar: 'منظم جهد بدايود زينر', en: 'Zener regulator', goal: { ar: 'ثبات الجهد مع تغير الدخل', en: 'Regulation vs input' },
-    steps: { ar: ['ركّب مقاومة 470Ω على التوالي مع زينر (K نحو الجهد الموجب).', 'غذِّ الدائرة من المصدر المتغير، وارفع الجهد تدريجيًا.', 'قِس الجهد على الزينر.'], en: ['Series 470 Ω with a Zener (K toward positive).', 'Feed from the variable supply and raise slowly.', 'Measure across the Zener.'] }, eq: 'Vout ≈ Vz  عندما / when  Vin > Vz' },
-  { ar: 'الترانزستور NPN كمفتاح', en: 'NPN transistor as a switch', goal: { ar: 'القطع والتشبع', en: 'Cut-off and saturation' },
-    steps: { ar: ['ركّب BC547: مقاومة 10kΩ على القاعدة، و LED مع 1kΩ على المجمع إلى +15V، والباعث إلى GND.', 'استخدم مفتاحًا لتوصيل المقاومة 10kΩ بـ +15V.', 'قِس VCE في الحالتين.'], en: ['BC547: 10 kΩ to base, LED + 1 kΩ from collector to +15 V, emitter to GND.', 'Use a switch to tie the base resistor to +15 V.', 'Measure VCE in both states.'] }, eq: 'IB > IC(sat) / β  →  VCE(sat) ≈ 0.1–0.2 V' },
-  { ar: 'شحن وتفريغ المكثف', en: 'RC charge/discharge', goal: { ar: 'قياس ثابت الزمن', en: 'Measure the time constant' },
-    steps: { ar: ['ركّب 10kΩ و 10µF على التوالي.', 'غذِّ الدائرة من مولد الإشارات بموجة مربعة 5Hz.', 'راقب جهد المكثف على CH1 وقِس الزمن حتى 63%.'], en: ['Series 10 kΩ and 10 µF.', 'Drive with a 5 Hz square wave.', 'Watch the capacitor voltage on CH1; time to 63 %.'] }, eq: 'τ = R·C ;  v(t) = V(1 − e^(−t/τ))' }
-];
-function expPanel() {
-  return `<p class="hint">${S.lang === 'ar' ? 'التجارب أدلة خطوة بخطوة فقط — لا تُركّب أي دائرة تلقائيًا. الفيديوهات التعليمية تُضاف لاحقًا عبر لوحة الإدارة.' : 'Experiments are step-by-step guides only — no circuit is pre-built. Videos are added later from the admin panel.'}</p>` +
-    EXPS.map(e => `<details class="exp"><summary>${L(e)}</summary><p><b>${L(e.goal)}</b></p><ol>${L(e.steps).map(s => `<li>${s}</li>`).join('')}</ol><code>${e.eq}</code></details>`).join('');
-}
-
 // ---------- inspector ----------
 function renderSide() { renderInspector(); if (libTab === 'power') renderLib(); }
 const SLIDERS = { pos: [0, 1, 0.01], T: [-40, 150, 1], lux: [0, 2000, 1] };
@@ -777,13 +755,15 @@ function about() {
     ['✔', 'قياس السعة في Fluke 117 (حقن تيار متردد ثم حساب C)'], ['◐', 'المعايرة: الأجهزة محاكاة تعليمية لا معايرة مخبرية. المُمثَّل من مواصفات المصنع المنشورة: عدد العدّات (6000 لـ Fluke 117 و1999 لـ UT139A)، النطاقات، مقاومة الدخل، حد الاستمرارية، حد اختبار الدايود، فيوزات المنافذ، ونطاقات VOLTS/DIV وSEC/DIV للأوسيلسكوب. غير المُمثَّل: الدقة ±% والعدّات، الضجيج، الاستجابة الترددية للجهاز، عرض النطاق 60 MHz، ومعدل العينات 1 GS/s.'], ['◐', 'التقرير: نسخة قابلة للطباعة (PDF عبر الطباعة)'],
     ['✔', 'المتدرب الآلي داخل البرنامج: يعرف أقسام البرنامج ويقرأ الدائرة الحالية وقياساتها عند موافقة المتدرب، مع وضع تعليمي خطوة بخطوة'], ['✔', 'التذاكر: تُحفظ في قاعدة بيانات البرنامج، ولا يرى المتدرب إلا تذاكره، ولوحة مشرف لتغيير الحالة والرد والتصدير مع سجل لعمليات الإدارة'],
     ['⏳', 'إرسال إشعار بريدي آلي إلى البريد الجامعي — يحتاج خادم SMTP (حاليًا تظهر التذاكر في لوحة المشرف، وزر البريد متاح عند تعذر قاعدة البيانات)'],
-    ['⏳', 'نظام الحسابات (إنشاء حساب، تحقق بالبريد، كلمة مرور، استعادة، جلسات) ولوحة المالكين — قيد التنفيذ؛ يحتاج نطاقًا خاصًا واستضافة'], ['⏳', 'مركز الشروحات الهندسية — شروحات أصلية أو مرخّصة فقط']] : [
+    ['✔', 'مكتبة 26 تجربة تُركّب نفسها على Board 4، ونتائج كل منها مطابقة للحساب النظري في الاختبارات الآلية'], ['✔', 'مركز الشروحات الهندسية: استخدام الموقع، والبوردات، و98 عنصرًا، والتجارب؛ الفيديو يُضاف من المالكين (أصلي أو مرخّص)'],
+    ['✔', 'المتدرب الآلي: أوامر مباشرة بأزرار وتأكيد قبل الحذف، ويقرأ نتائج فحص الدائرة والتجربة المحمّلة'], ['◐', 'نظام الحسابات ولوحة المالكين وإدارة المحتوى: مكتملة ومختبرة؛ التشغيل على الإنترنت ينتظر نطاق المالكين واستضافتهم']] : [
     ['✔', 'MNA engine (Newton-Raphson + trapezoidal) in a Web Worker: 58 scientific tests passed against theory, 18 matched comparisons with the independent ngspice-42 simulator (max Δ 0.01%), SPICE netlist export for external verification'], ['✔', 'Four independent boards (three trainers + free prototyping station), empty at start, separate projects, autosave, version history, undo/redo'],
     ['✔', '8 wire colours; parts library (R, C, L, diodes, BJTs, switch, jumper)'], ['✔', 'Two Fluke 117, one UNI-T UT139A, TDS 2002B-style 2-channel scope with full front panel: soft menus, MEASURE (11 types), cursors, MATH ±/FFT, average, persistence, XY, single sequence'],
     ['✔', 'Fluke 117 capacitance (AC excitation, C computed from impedance)'], ['◐', 'Calibration: the instruments are educational simulations, not laboratory-calibrated. Modelled from published specifications: display counts (6000 Fluke 117, 1999 UT139A), ranges, input impedance, continuity threshold, diode-test limit, jack fuses, scope VOLTS/DIV and SEC/DIV ranges. Not modelled: ±% accuracy and counts, noise, instrument frequency response, 60 MHz bandwidth, 1 GS/s sampling.'], ['◐', 'Report: printable version (PDF via print)'],
     ['✔', 'Built-in AI engineering assistant: knows the program, reads the current circuit and readings with the trainee\'s consent, step-by-step teaching mode'], ['✔', 'Tickets stored in the program database; trainees see only their own; supervisor panel with status, replies, CSV export and an admin log'],
     ['⏳', 'Automatic e-mail notification to the college address — needs an SMTP server (tickets appear in the supervisor panel meanwhile)'],
-    ['⏳', 'Accounts (sign-up, e-mail verification, password, recovery, sessions) and owners\' dashboard — in progress; needs a private domain and hosting'], ['⏳', 'Engineering tutorials centre — original or licensed material only']];
+    ['✔', 'Library of 26 experiments that build themselves on Board 4; each matches theory in the automated tests'], ['✔', 'Engineering tutorials centre: site usage, boards, 98 parts, experiments; videos added by the owners (original or licensed)'],
+    ['✔', 'AI Engineering Assistant: direct commands as buttons, confirmation before deleting; reads circuit-doctor findings and the loaded experiment'], ['◐', 'Accounts, owners\' dashboard and content management: complete and tested; going live waits for the owners\' domain and hosting']];
   modal(t('about'), `<div class="logoSlot"><img src="__LOGO__" alt="TVTC"></div><h3>${I[S.lang].app}</h3><p>${I[S.lang].org}<br>${I[S.lang].college}</p>
     <p><b>${ar ? 'إعداد المتدربين' : 'Prepared by'}:</b> ${I.trainees.join(' — ')}</p><p><b>${ar ? 'البريد المعتمد' : 'Contact'}:</b> ${I.email}</p>
     <p class="owner"><b dir="ltr">${I.copyright}</b><br>${ar ? 'المالكان' : 'Owners'}: ${I.owners.join(' — ')} · ${ar ? 'الإصدار' : 'build'} <span dir="ltr">${esc(I.build)}</span><br><small>${ar ? 'مشروع مستقل؛ استخدام شعار المؤسسة لا يعني أنها تستضيف الموقع أو تملكه أو تعتمده رسميًا.' : 'Independent project; use of the TVTC logo does not imply that TVTC hosts, owns or officially endorses it.'}</small></p>

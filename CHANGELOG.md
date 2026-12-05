@@ -3,6 +3,29 @@
 Every defect found by tests or review is recorded here with how it was found and how it was fixed.
 New bugs are tracked in GitHub Issues; once fixed they are summarised here.
 
+## 2026-12-05 (5) — RAT 2026 remaining items
+
+### Added
+- Experiments library (26): Ohm, series, parallel, series–parallel, voltage and current dividers, Kirchhoff with two
+  sources, power, RC, RL, RLC, capacitor charge, half-wave, bridge, capacitor filter, Zener, BJT switch, BJT bias,
+  inverting op-amp, 555 astable, AND gate, AC basics, resonance, high-pass filter, LDR sensor, MOSFET motor drive.
+  Each builds itself on Board 4 as a new project, shows goal, equipment, parts, diagram, wiring table, steps, theory,
+  laws, mistakes and practice questions, and compares simulation with theory. All 26 match within tolerance in the tests.
+- Engineering tutorials centre: site usage, the four boards, every library part (with type notes), circuits and
+  experiments; search, categories, levels; video only when the owners attach a real one (inline mp4/webm with captions,
+  or a link), otherwise the illustrated explanation.
+- Content management for owners, in place inside the lab: video links with source/licence, hiding parts and
+  experiments, an announcement strip, tutorials of their own. Server-validated, audited, included in backups.
+- AI Engineering Assistant: 10-point explanation structure, honesty about simulation state, mains-safety rule, no
+  admin actions; direct commands («أفرغ البورد», «احفظ المشروع», run/stop) answered with a button, deleting ones confirm
+  first; the assistant sees the open section, the loaded experiment's theory-vs-simulation and circuit-doctor findings.
+
+### Bugs found and fixed
+| # | Defect | Found by | Fix |
+|---|---|---|---|
+| 16 | Experiment parts wired to the first rail holes, giving long crossing leads | Visual check of built experiments | Each rail lead uses the rail hole nearest its part |
+| 17 | Site CSP would have blocked owner-attached videos from another https host | Review of the content feature | `media-src 'self' https:` added and asserted in the backend test |
+
 ## 2026-12-05 (4) — RAT 2026 phase 2: accounts and owners' dashboard
 
 ### Added

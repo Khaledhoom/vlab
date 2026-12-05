@@ -50,7 +50,7 @@ test('nothing is reachable before signing in; pages and headers', async () => {
   assert.equal((await c.req('/owner')).h.get('location'), '/login');
   assert.equal((await c.req('/index.html')).s, 302);
   const login = await c.req('/login'); assert.equal(login.s, 200); assert.match(login.text, /login\.html/);
-  assert.match(login.h.get('content-security-policy'), /frame-ancestors 'none'/); assert.equal(login.h.get('x-frame-options'), 'DENY');
+  assert.match(login.h.get('content-security-policy'), /frame-ancestors 'none'/); assert.match(login.h.get('content-security-policy'), /media-src 'self' https:;/); assert.match(login.h.get('content-security-policy'), /connect-src 'self';/); assert.equal(login.h.get('x-frame-options'), 'DENY');
   assert.equal((await c.req('/terms')).s, 200);
   assert.equal((await c.req('/wp-admin')).s, 404);
   assert.equal((await c.req('/api/me')).s, 401);
@@ -278,4 +278,21 @@ test('sign-up is rate limited per address after five valid requests', async () =
   const e = env(), c = client(e, '20.0.0.1');
   for (let i = 0; i < 5; i++) assert.equal((await c.post('/api/auth/register', { name: 'Trainee', email: `44100010${i}@tvtc.edu.sa`, password: PW, confirm: PW, terms: true })).s, 200);
   assert.equal((await c.post('/api/auth/register', { name: 'Trainee', email: '441000109@tvtc.edu.sa', password: PW, confirm: PW, terms: true })).j.code, 'rate_limited');
+});
+test('content: owners store videos, hidden items, tutorials and an announcement; everyone signed in reads; bad input refused', async () => {
+  const e = env(), o = await ownerClient(e), t = await registerAndVerify(e, T1); await t.post('/api/auth/login', { email: T1, password: PW });
+  const vid = { 'exp:ohm': { url: 'https://media.lab.test/ohm.mp4', source: 'Original recording by the owners' } };
+  assert.equal((await o.post('/api/owner/content', { key: 'videos', value: vid })).s, 200);
+  assert.equal((await o.post('/api/owner/content', { key: 'hidden_parts', value: ['IGBT'] })).s, 200);
+  assert.equal((await o.post('/api/owner/content', { key: 'announcement', value: { on: true, text: 'اختبار يوم الأحد' } })).s, 200);
+  assert.equal((await o.post('/api/owner/content', { key: 'custom', value: [{ id: 'c1', title: 'Safety', level: '', body: 'Never touch mains.', steps: ['Read', 'Check'] }] })).s, 200);
+  const r = (await t.req('/api/content')).j;
+  assert.deepEqual(r.videos, vid); assert.deepEqual(r.hidden_parts, ['IGBT']); assert.equal(r.announcement.text, 'اختبار يوم الأحد'); assert.equal(r.custom[0].title, 'Safety');
+  for (const bad of [{ key: 'videos', value: { 'exp:ohm': { url: 'javascript:alert(1)', source: 'x y' } } }, { key: 'videos', value: { 'exp:ohm': { url: 'https://x.test/v.mp4', source: '' } } },
+    { key: 'videos', value: { '<script>': { url: 'https://x.test/v.mp4', source: 'ok ok' } } }, { key: 'hidden_parts', value: ['../../x'] }, { key: 'announcement', value: { on: 'yes', text: '' } },
+    { key: 'custom', value: [{ id: 'c1', title: 'x', body: 'y', steps: [], extra: 1 }] }, { key: 'settings', value: {} }])
+    assert.equal((await o.post('/api/owner/content', bad)).s, 400, JSON.stringify(bad).slice(0, 60));
+  assert.equal((await t.post('/api/owner/content', { key: 'hidden_parts', value: [] })).s, 403);
+  assert.ok((await o.req('/api/owner/audit')).j.items.some(x => x.action === 'content_change' && x.target === 'videos'));
+  assert.equal((await o.req('/api/owner/backup')).j.content.length, 4);
 });

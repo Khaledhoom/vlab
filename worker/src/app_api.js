@@ -10,6 +10,10 @@ export async function appRoutes(req, env, ctx, p, b) {
   const u = ctx.user, m = req.method;
   if (m === 'GET' && p === '/api/me') return [200, { user: u, ai: !!env.ANTHROPIC_API_KEY, mail: mailReady(env), idle_minutes: +ctx.st.idle_minutes || 60 }];
 
+  if (m === 'GET' && p === '/api/content') {
+    const { results } = await env.DB.prepare('SELECT key, value FROM content').all();
+    return [200, Object.fromEntries(results.map(r => [r.key, JSON.parse(r.value)]))];
+  }
   if (m === 'POST' && p === '/api/tickets') {
     if (b.website) return [200, { no: 'VL-0', mailed: false }];
     const t = { name: clean(b.name, 80) || u.name, type: clean(b.type, 60), section: clean(b.section, 60), title: clean(b.title, 120), descr: clean(b.desc, 3000), board: BOARDS.includes(b.board) ? b.board : '' };
