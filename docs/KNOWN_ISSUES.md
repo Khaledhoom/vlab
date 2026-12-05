@@ -3,6 +3,7 @@
 | Area | Limitation | Status |
 |---|---|---|
 | Instruments | Optional realism models published accuracy, last-digit flicker, scope gain, 8-bit resolution and noise; not modelled: the instruments' own frequency response, 60 MHz bandwidth, 1 GS/s sampling | By design |
+| Multimeters | Not changed because the published sources disagree or give no figure: UT139A accuracy per voltage range (2–600 V), its 2 A/10 A current accuracy, the µA-jack burden voltage, and buzzer behaviour between 10 Ω and 150 Ω (silent here). Fluke 10–20 A is shown but the 30-second limit is not timed; diode-test source is the same for both meters | Needs the printed manuals or a bench check |
 | Behavioural parts | Op-amps, logic, 555, regulators are behavioural models; not exported to SPICE (listed in the netlist header) | By design |
 | FETs | The lab smooths the threshold corner; SPICE export maps to level-1 | By design, documented |
 | Practical tests | Graded in the trainee's browser (it holds the simulator), so a determined trainee could alter a score sent to the server; every answer is stored for review. Formal exams: run under supervision | By design, documented |

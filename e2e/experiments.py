@@ -132,6 +132,29 @@ async def main():
         pdf = await pg.evaluate("(async()=>{const P=new PdfPages(true);await pdfLayout(document.getElementById('report'),P);P.footer('x');const b=await pdfBytes(P.pages);const t=new TextDecoder('latin1').decode(new Uint8Array(await b.arrayBuffer()));return {pages:P.pages.length,head:t.slice(0,8),eof:t.trim().endsWith('%%EOF'),count:(t.match(/\/Type \/Page /g)||[]).length,size:b.size}})()")
         check('report downloads as a real PDF (header, one page object per page, end marker)', pdf['head'] == '%PDF-1.4' and pdf['eof'] and pdf['count'] == pdf['pages'] >= 1 and pdf['size'] > 20000, str(pdf))
         await pg.evaluate("document.getElementById('report').classList.remove('show');setRun(false)")
+        # instruments against the manufacturers' published behaviour (readings fed directly to the meter logic)
+        ins = await pg.evaluate("""(()=>{const keep={run:S.running,last:S.last,inst:JSON.parse(JSON.stringify(S.P.inst))};
+          const feed=(M,o)=>{S.running=true;S.last={obs:{[M+'_V']:o.V,[M+'_I']:o.I,[M+'_O']:o.O}};Object.assign(S.P.inst[M],{red:'x',black:'y'},o.set);return meterReading(M)};
+          const sine={mean:0,rms:0.0707,acrms:0.0707,freq:1000};
+          const out={mvdc:feed('M1',{V:sine,set:{model:'F117',dial:'MVDC',jack:'V',sel:0}}).v, mvac:feed('M1',{V:sine,set:{model:'F117',dial:'MVDC',jack:'V',sel:1}}),
+            a15:feed('M1',{I:{mean:15,rms:15,acrms:0},set:{model:'F117',dial:'ADC',jack:'A',sel:0}}), a25:feed('M1',{I:{mean:25,rms:25,acrms:0},set:{model:'F117',dial:'ADC',jack:'A',sel:0}}).v,
+            a3:feed('M1',{I:{mean:3.2,rms:3.2,acrms:0},set:{model:'F117',dial:'ADC',jack:'A',sel:0}}).v,
+            ut12mv:feed('M3',{V:{mean:0.01234,rms:0.01234,acrms:0},set:{model:'UT139A',dial:'MV',jack:'V',sel:0}}),
+            c9:feed('M3',{V:{mean:9,rms:9,acrms:0},O:{mean:1},set:{model:'UT139A',dial:'OHM',jack:'V',sel:1}}).beep, c30:feed('M3',{V:{mean:30,rms:30,acrms:0},O:{mean:1},set:{model:'UT139A',dial:'OHM',jack:'V',sel:1}}).beep,
+            f15:feed('M1',{V:{mean:15,rms:15,acrms:0},O:{mean:1},set:{model:'F117',dial:'CONT',jack:'V',sel:0}}).beep};
+          S.running=keep.run;S.last=keep.last;S.P.inst=keep.inst;return out})()""")
+        check('Fluke 117: mV position reads DC (≈0 for a sine), the yellow button gives true-rms AC mV', abs(float(ins['mvdc'])) < 0.5 and ins['mvac']['v'] == '70.7' and ins['mvac']['mode'] == 'AC mV', str(ins['mvdc']) + ' / ' + str(ins['mvac']))
+        check('Fluke 117 current: 6.000 A range, 10.00 A range shown to 20 A with the 30-second warning, OL above 20 A', ins['a3'] == '3.200' and ins['a15']['v'] == '15.00' and '30' in ins['a15']['mode'] and ins['a25'] == 'OL', str(ins['a3']) + ' ' + str(ins['a15']) + ' ' + str(ins['a25']))
+        check('UT139A: 20.00 mV range; buzzer at 10 Ω or less (not at 30 Ω); Fluke buzzer under 20 Ω', ins['ut12mv']['v'] == '12.34' and ins['ut12mv']['u'] == 'mV' and ins['c9'] and not ins['c30'] and ins['f15'], str(ins))
+        await pg.evaluate("renderInst()")
+        check('Fluke 117 card: yellow mV button, VoltAlert shown as not simulated', await pg.evaluate("(()=>{S.P.inst.M1.model='F117';S.P.inst.M1.dial='MVDC';renderInst();const c=document.querySelector('#cardM1').innerHTML;S.P.inst.M1.dial='OFF';renderInst();return c.includes('ylw')&&c.includes('VoltAlert')})()"))
+        await pg.evaluate("expPage('ohm')")
+        check('without the lab server, “Explain it to me” is disabled and says why', await pg.locator('#modalB button[disabled]:has-text("غير متاح هنا")').count() == 1)
+        await pg.evaluate("closeModal();aiAsk('الليد لا يضيء ولا ينور')")
+        check('the assistant panel answers without a server: says it is unavailable and gives the guide\'s fix', 'غير متاح' in await pg.evaluate("AI.hist.at(-1).content") and 'مقلوب' in await pg.evaluate("AI.hist.at(-1).content"))
+        check('no “Contributor” text left from the old hosting', 'Contributor' not in await pg.content())
+        b2 = await pg.evaluate("(()=>{const B=BOARDS.B2,s=B.sources.filter(x=>['p15','m15','ac2'].includes(x.id));return {tags:s.map(x=>x.tag),name:B.name.en}})()")
+        check('Board 2: unreadable ±DC and second AC values are marked unverified; no model number that the photos do not show', b2['tags'] == ['U', 'U', 'U'] and '32100' not in b2['name'], str(b2))
         check('no page errors', not errs, '; '.join(errs)[:300])
         await b.close()
     sys.exit(1 if fails else 0)

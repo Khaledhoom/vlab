@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import worker from '../src/index.js';
-import { totp } from '../src/core.js';
+import { totp, audit, auditIntegrity } from '../src/core.js';
 import { d1 } from './d1_shim.mjs';
 import { createHash } from 'node:crypto';
 
@@ -257,6 +257,18 @@ test('tickets and projects: each user sees only their own; staff answer; owners 
   const all = (await o.req('/api/owner/projects')).j.items; assert.equal(all[0].username, 'student1');
   assert.deepEqual((await o.req(`/api/owner/project?user=${all[0].user_id}&board=B4&name=LED`)).j.data, { v: 2, comps: [] });
   assert.equal((await a.req('/api/projects', { method: 'DELETE', body: { board: 'B4', name: 'LED' } })).s, 200); assert.equal((await a.req('/api/projects')).j.items.length, 0);
+});
+test('races: simultaneous wrong passwords cannot pass the 5-attempt limit; simultaneous audit writes keep one chain', async () => {
+  const e = env(), o = await ownerClient(e); await trainee(e, o, 'student1');
+  const tries = await Promise.all(Array.from({ length: 15 }, (_, i) => client(e, `10.9.0.${i + 1}`).post('/api/auth/login', { username: 'student1', password: 'Wrong-pass-' + i })));
+  assert.equal(tries.filter(r => r.s === 401).length, 5, 'exactly five guesses reach the password check');
+  assert.equal(tries.filter(r => r.s === 429).length, 10);
+  assert.equal((await client(e, '10.9.1.1').post('/api/auth/login', { username: 'student1', password: PW })).s, 429, 'the account stays locked for the right password too');
+  const before = (await auditIntegrity(e)).rows;
+  await Promise.all(Array.from({ length: 25 }, (_, i) => audit(e, { actor: 'race' }, 'race_test', String(i), 'ok')));
+  const r = await auditIntegrity(e); assert.equal(r.rows, before + 25); assert.ok(r.ok, 'one unbroken chain: ' + r.bad.join(','));
+  const last = await e.DB.prepare('SELECT * FROM audit ORDER BY id DESC LIMIT 1 OFFSET 3').first();
+  await assert.rejects(e.DB.prepare('INSERT INTO audit (t, action, result, prev, hash) VALUES (1, \'fork\', \'ok\', ?, \'x\')').bind(last.prev).run(), /UNIQUE/, 'a second successor to one row is refused');
 });
 test('practical tests: results kept per account with every answer; staff see all; checked input; kept after deletion', async () => {
   const e = env(), o = await ownerClient(e), a = await trainee(e, o, 'student1'), b = await trainee(e, o, 'student2');

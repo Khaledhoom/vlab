@@ -581,7 +581,7 @@ function checkLimits() {
   for (const s of BOARDS[S.board].sources) { const st = d.el['S_' + s.id]; if (st && s.Ilim && Math.abs(st.Imean) > 0.97 * s.Ilim) W.push(`${s.label}: ${S.lang === 'ar' ? 'حد التيار فعّال — حمل زائد أو قصر' : 'current limit active — overload or short'}`); }
   for (const M of ['M1', 'M2', 'M3']) {
     const m = S.P.inst[M], D = METERS[m.model], I = d.obs[M + '_I'];
-    if (I && m.jack !== 'V') { const lim = D.fuse[m.jack]; if (Math.abs(I.mean) > lim * 1.2 || I.rms > lim * 1.2) { m.fuseOK[m.jack] = false; scheduleSave(); sendNet(); W.push(`${M}: ${S.lang === 'ar' ? 'انصهر فيوز منفذ ' : 'fuse blown on jack '}${m.jack}`); renderInst(); } }
+    if (I && m.jack !== 'V') { const lim = (D.fuseTrip && D.fuseTrip[m.jack]) || D.fuse[m.jack] * 1.2; if (Math.abs(I.mean) > lim || I.rms > lim) { m.fuseOK[m.jack] = false; scheduleSave(); sendNet(); W.push(`${M}: ${S.lang === 'ar' ? 'انصهر فيوز منفذ ' : 'fuse blown on jack '}${m.jack}`); renderInst(); } }
     if (m.jack !== 'V' && m.red && m.black && !['AAC', 'ADC', 'UA', 'MA', 'AA'].includes(m.dial) && m.dial !== 'OFF') W.push(`${M}: ${S.lang === 'ar' ? 'المجس الأحمر في منفذ التيار والقرص ليس على وضع التيار — هذا يقصر الدائرة!' : 'red lead in a current jack while dial is not on current — this shorts the circuit!'}`);
   }
   S.warnings = W;
@@ -604,7 +604,9 @@ function meterCard(M) {
     const a = (ang(i) - 90) * Math.PI / 180; return `<button class="dl ${i === dialIdx ? 'on' : ''}" style="left:${50 + 44 * Math.cos(a)}%;top:${50 + 44 * Math.sin(a)}%" onclick="setDial('${M}','${d.k}')">${d.l}</button>`;
   }).join('') + `</div>`;
   const jacks = D.jacks.map(j => `<button class="jack ${j.k === 'COM' ? 'com' : m.jack === j.k ? 'on' : ''}" ${j.k === 'COM' ? 'disabled' : `onclick="setJack('${M}','${j.k}')"`}><i></i>${j.l}${j.k !== 'COM' && j.k !== 'V' && !m.fuseOK[j.k] ? ' ✖' : ''}</button>`).join('');
-  const extra = m.model === 'UT139A' ? `<button onclick="utSelect('${M}')">SELECT</button>` : (m.dial === 'VAC' || m.dial === 'AAC' ? `<button onclick="S.P.inst['${M}'].sel^=1;renderInst();updateMeters()">Hz</button>` : '');
+  const extra = m.model === 'UT139A' ? `<button onclick="utSelect('${M}')">SELECT</button>` : (m.dial === 'VAC' || m.dial === 'AAC' ? `<button onclick="S.P.inst['${M}'].sel^=1;renderInst();updateMeters()">Hz</button>`
+    : m.dial === 'MVDC' ? `<button class="ylw" title="${ar ? 'الزر الأصفر: مستمر / متردد' : 'Yellow button: DC / AC'}" onclick="S.P.inst['${M}'].sel^=1;scheduleSave();renderInst();updateMeters()">${m.sel ? 'mV~' : 'mV⎓'}</button>` : '')
+    + (m.model === 'F117' ? `<button disabled title="${ar ? 'كشف الجهد بلا تلامس غير مُحاكى' : 'Non-contact voltage detection is not simulated'}">VoltAlert ✖</button>` : '');
   const blown = Object.entries(m.fuseOK).filter(([k, v]) => !v).map(([k]) => k);
   const [brand, ...rest] = D.title.split(' ');
   return `<div class="meter ${D.body}" id="card${M}"><div class="mtitle"><span><b>${brand}</b> ${rest.join(' ')}</span><span>${M}</span></div>
@@ -634,6 +636,7 @@ function meterReading(M) {
     const ac = m.dial === 'AAC' || acSel, x = ac ? (ut ? I.acrms : I.rms) : I.mean;
     if (!ut && m.dial === 'AAC' && m.sel) return { ...fmtHz(I.freq), mode: 'Hz' };
     const rg = ut ? (m.dial === 'UA' ? R.UA : m.dial === 'MA' ? R.MA : R.A) : R.A, f = fmtCounts(x, rg, cn, 'A');
+    if (!ut && Math.abs(x) >= 6 && f.t !== 'OL') return { v: x.toFixed(2), u: 'A', mode: (ac ? 'AC' : 'DC') + (Math.abs(x) > 10 ? (ar ? ' — فوق 10A: 30 ثانية كحد أقصى، دقة غير محددة' : ' — above 10 A: 30 s max, unspecified') : '') };   // 10.00 A range
     return { v: f.t, u: f.u, mode: ac ? 'AC' : 'DC' };
   }
   if (m.jack !== 'V') return { v: '0.000', u: '', mode: ar ? 'المجس الأحمر في منفذ التيار!' : 'red lead in current jack!' };
@@ -654,6 +657,7 @@ function meterReading(M) {
     const band = D.acBand && V.freq && (V.freq < D.acBand[0] || V.freq > D.acBand[1]) ? (ar ? ' (خارج نطاق التردد المحدد)' : ' (outside specified band)') : '';
     return { v: f.t, u: f.u, mode: 'AC' + band };
   }
+  if (m.dial === 'MVDC' && m.sel) { const f = fmtCounts(V.rms, R.MV, cn, 'V'); return { v: f.t, u: f.u, mode: 'AC mV' }; }   // Fluke: AC mV is true-rms, dc-coupled
   const f = fmtCounts(V.mean, m.dial === 'MVDC' || m.dial === 'MV' ? R.MV : R.V, cn, 'V');
   return { v: f.t, u: f.u, mode: 'DC' };
 }

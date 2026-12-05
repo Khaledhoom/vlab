@@ -118,3 +118,11 @@ engine.js (محرك MNA + نيوتن + تكامل شبه منحرف + noncon) ·
 - app_api.js: autoReply() (الدليل ثم Anthropic مع ESCALATE)، حالة 'auto'، POST /api/tickets/confirm، staffMail()؛ cron يغلق 'auto' بعد 7 أيام.
 - الواجهة: tkAsk/tkConfirm/kbHint في services.js؛ owner.html يعرض الحالة.
 - الاختبارات 319/319. ما زال: الدرجة تُحسب في المتصفح (العيب 3 موثّق، لم يُعالج).
+
+## 2026-12-05 (ليلًا) — العيوب العشرة من المراجعة
+- أُصلحت في المصدر نفسه (لا ملف HTML منفصل). المراجع الآخر ذكر ملفات vlab_fixed*.html وCHANGES_AR.md ومستودع vlab-site؛ لم تصلني، ولم أعتمدها.
+- meters.js/app.js: Fluke mV⎓/~ بالزر الأصفر (V.rms)، A: [6, 20] مع fuseTrip 20A، VoltAlert معطّل ظاهر؛ UT139A: MV [0.02, 0.2]، contOn 10.
+- experiments: ohm وparallel وpower تقيس التيار بـ M3 (UT139A mA).
+- boards.js: قيم Board 2/3 غير المقروءة tag U وأزيلت من الرسم؛ اسم Board 2 بلا 32100.
+- core.js: limited ذري (INSERT…ON CONFLICT…RETURNING)، unhit؛ audit فريد prev + إعادة مع تأخير عشوائي؛ auditIntegrity سلسلة واحدة. 0001: UNIQUE INDEX audit_chain.
+- ما زال: دقة UT139A لكل مدى (المصادر متعارضة)، هبوط جهد µA، 10–150Ω، مؤقت 30 ثانية لـ Fluke.

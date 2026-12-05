@@ -3,6 +3,24 @@
 Every defect found by tests or review is recorded here with how it was found and how it was fixed.
 New bugs are tracked in GitHub Issues; once fixed they are summarised here.
 
+## 2026-12-05 (10) — the ten reviewed defects
+
+### Fixed
+- Fluke 117 mV position: DC by default; the yellow button gives AC mV, true-rms and dc-coupled as Fluke specifies.
+- Fluke 117 current: 6.000 A and 10.00 A ranges; 10–20 A shown with the "30 s max, unspecified" warning; OL above 20 A;
+  the fuse blows above 20 A. Experiments that measured tens of milliamps on it now use the UT139A mA range.
+- UT139A: 20.00 mV range added; buzzer at ≤ 10 Ω (manual: ≤ 10 Ω sounds, > 150 Ω silent), was 50 Ω.
+- Board 2/3: values not legible in the photos (±DC, second AC output, transformer 12 V, 100 mA, "max 0,5A", model
+  number 32100) removed from the drawings and marked "unverified" (the simulation keeps them as stated assumptions).
+- "Explain it to me" is disabled with a reason without the lab server; the assistant panel says it is unavailable and
+  gives the maintenance guide's fix instead of doing nothing.
+- Support message no longer mentions "Contributor" access from an old hosting.
+- Server: the audit chain cannot fork (unique "prev", retry with jitter) and its check requires one unbroken chain;
+  rate limits count in one statement, and sign-in attempts are counted before the password check.
+- Low: realism uses Fluke's AC mV, diode and above-500 Hz accuracies; Fluke VoltAlert marked "not simulated".
+
+### Not changed (no clear published figure) — see docs/KNOWN_ISSUES.md
+
 ## 2026-12-05 (9) — test-grading fixes; automatic support replies
 
 ### Fixed (found by the defect review, confirmed with real runs)

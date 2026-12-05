@@ -82,16 +82,14 @@ export async function settings(env) {
   const { results } = await env.DB.prepare('SELECT key, value FROM settings').all();
   return Object.fromEntries(results.map(r => [r.key, r.value]));
 }
-export async function limited(env, key, max, windowMs) {        // counts one hit; true when over the limit
-  const t = now(), r = await env.DB.prepare('SELECT n, reset_at FROM rl WHERE k=?').bind(key).first();
-  if (!r || r.reset_at < t) { await env.DB.prepare('INSERT INTO rl (k, n, reset_at) VALUES (?, 1, ?) ON CONFLICT(k) DO UPDATE SET n=1, reset_at=excluded.reset_at').bind(key, t + windowMs).run(); return false; }
-  if (r.n >= max) return true;
-  await env.DB.prepare('UPDATE rl SET n=n+1 WHERE k=?').bind(key).run();
-  return false;
+export async function limited(env, key, max, windowMs) {        // counts one hit in a single statement; true when over the limit
+  const t = now(), r = await env.DB.prepare(`INSERT INTO rl (k, n, reset_at) VALUES (?, 1, ?)
+    ON CONFLICT(k) DO UPDATE SET n = CASE WHEN rl.reset_at < ? THEN 1 ELSE rl.n + 1 END, reset_at = CASE WHEN rl.reset_at < ? THEN excluded.reset_at ELSE rl.reset_at END
+    RETURNING n`).bind(key, t + windowMs, t, t).first();
+  return r.n > max;
 }
-export async function over(env, key, max) {                     // read-only check
-  const r = await env.DB.prepare('SELECT n, reset_at FROM rl WHERE k=?').bind(key).first();
-  return !!r && r.reset_at >= now() && r.n >= max;
+export async function unhit(env, key) {                           // gives back an attempt that turned out to be valid
+  await env.DB.prepare('UPDATE rl SET n = MAX(n - 1, 0) WHERE k=?').bind(key).run();
 }
 
 // ---------- sessions ----------
@@ -144,17 +142,25 @@ export async function useToken(env, tok, kind) {                // → user id, 
 // ---------- audit log: append-only, each row chained to the previous by SHA-256 ----------
 const auditBody = r => JSON.stringify([r.t, r.user_id, r.actor, r.action, r.target, r.result, r.detail, r.ip, r.session]);
 export async function audit(env, ctx, action, target, result, detail = '') {
-  const last = await env.DB.prepare('SELECT hash FROM audit ORDER BY id DESC LIMIT 1').first();
   const row = { t: now(), user_id: ctx.user ? ctx.user.id : null, actor: ctx.user ? ctx.user.username : (ctx.actor || null), action, target: target == null ? null : String(target).slice(0, 200),
     result, detail: clean(detail, 500) || null, ip: ctx.ip || null, session: ctx.sid ? ctx.sid.slice(0, 12) : null };
-  const prev = last ? last.hash : 'genesis', hash = await sha256(prev + auditBody(row));
-  await env.DB.prepare('INSERT INTO audit (t, user_id, actor, action, target, result, detail, ip, session, prev, hash) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-    .bind(row.t, row.user_id, row.actor, action, row.target, result, row.detail, row.ip, row.session, prev, hash).run();
+  for (let tries = 0; ; tries++) {                               // "prev" is unique: two writers at the same moment cannot both
+    const last = await env.DB.prepare('SELECT hash FROM audit ORDER BY id DESC LIMIT 1').first();   // link to one row; the loser retries
+    const prev = last ? last.hash : 'genesis', hash = await sha256(prev + auditBody(row));
+    try {
+      await env.DB.prepare('INSERT INTO audit (t, user_id, actor, action, target, result, detail, ip, session, prev, hash) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+        .bind(row.t, row.user_id, row.actor, action, row.target, result, row.detail, row.ip, row.session, prev, hash).run();
+      return;
+    } catch (e) {
+      if (tries >= 49 || !/UNIQUE/i.test(String(e && e.message))) throw e;
+      await new Promise(r => setTimeout(r, Math.random() * 8 * (tries + 1)));   // spread the writers out, then try again
+    }
+  }
 }
-export async function auditIntegrity(env) {                      // every row matches its hash and links to an earlier row
+export async function auditIntegrity(env) {                      // one unbroken chain: each row hashes correctly and links to the row before it
   const { results } = await env.DB.prepare('SELECT * FROM audit ORDER BY id').all();
-  const seen = new Set(['genesis']); const bad = [];
-  for (const r of results) { if (!seen.has(r.prev) || r.hash !== await sha256(r.prev + auditBody(r))) bad.push(r.id); seen.add(r.hash); }
+  let prev = 'genesis'; const bad = [];
+  for (const r of results) { if (r.prev !== prev || r.hash !== await sha256(r.prev + auditBody(r))) bad.push(r.id); prev = r.hash; }
   return { rows: results.length, ok: bad.length === 0, bad };
 }
 

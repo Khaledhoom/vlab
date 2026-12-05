@@ -161,7 +161,12 @@ async function aiAsk(q) {
   if (testBlocked()) return;
   const local = aiLocal(q);
   if (local) { AI.hist.push({ role: 'user', content: q }, { role: 'assistant', content: local }); $('#aiIn').value = ''; aiRenderMsgs(); return; }
-  if (!CAP.sample) return;
+  if (!CAP.sample) {                                   // no model here: say so, and give the maintenance guide's answer when one fits
+    const ar = S.lang === 'ar', m = kbMatch(q);
+    AI.hist.push({ role: 'user', content: q }, { role: 'assistant', content: (ar ? 'المتدرب الآلي غير متاح في هذه النسخة (يحتاج خادم المعمل). الأوامر المباشرة تعمل، مثل «أفرغ البورد» و«احفظ المشروع».' : 'The AI assistant is not available in this copy (it needs the lab server). Direct commands work, e.g. “clear the board”, “save the project”.')
+      + (m ? '\n\n' + (ar ? 'من دليل الصيانة:' : 'From the maintenance guide:') + '\n' + m.e[ar ? 'ar' : 'en'] : '') });
+    $('#aiIn').value = ''; aiRenderMsgs(); return;
+  }
   const ar = S.lang === 'ar'; AI.busy = true; $('#aiIn').value = '';
   AI.hist.push({ role: 'user', content: q }); const ans = { role: 'assistant', content: ar ? 'يفكّر…' : 'Thinking…' }; AI.hist.push(ans); aiRenderMsgs();
   const ctx = AI.share ? `\n\nCIRCUIT STATE (shared by the trainee):\n${circuitContext()}` : '\n\n(The trainee did not share the circuit state.)';
@@ -212,7 +217,7 @@ function support() {
     <label>${ar ? 'العنوان' : 'Title'}<input name="title" required maxlength="120"></label><label>${ar ? 'وصف المشكلة' : 'Description'}<textarea name="desc" required maxlength="3000" rows="4"></textarea></label>
     <input name="website" tabindex="-1" autocomplete="off" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)" aria-hidden="true">
     <button type="submit" class="on">${ic('mail')}${ar ? 'إرسال التذكرة' : 'Submit ticket'}</button></form><div id="tkOut"></div>
-    <p class="hint">${live ? (ar ? `تُحفظ التذكرة في قاعدة بيانات البرنامج ويراها المشرف في «لوحة المشرف» ويغيّر حالتها ويرد عليها، وتصلك الحالة هنا${CAP.mail ? ' وعلى بريدك' : ''}. لا يرى أي متدرب تذاكر غيره.` : `Tickets are stored in the program database; supervisors see them in the Supervisor panel, update status and reply. You see the status here${CAP.mail ? ' and by e-mail' : ''}. Trainees never see each other\'s tickets.`) : (ar ? 'قاعدة البيانات غير متاحة في هذا العرض (تحتاج تسجيل دخول وصلاحية Contributor): سيُفتح تطبيق البريد بالرسالة.' : 'Database unavailable in this view (needs sign-in and Contributor access): your mail app will open instead.')}<br>${ar ? 'البريد المعتمد' : 'Official address'}: <b>${IDENT.email}</b></p>
+    <p class="hint">${live ? (ar ? `تُحفظ التذكرة في قاعدة بيانات البرنامج ويراها المشرف في «لوحة المشرف» ويغيّر حالتها ويرد عليها، وتصلك الحالة هنا${CAP.mail ? ' وعلى بريدك' : ''}. لا يرى أي متدرب تذاكر غيره.` : `Tickets are stored in the program database; supervisors see them in the Supervisor panel, update status and reply. You see the status here${CAP.mail ? ' and by e-mail' : ''}. Trainees never see each other\'s tickets.`) : (ar ? 'قاعدة البيانات غير متاحة في هذه النسخة (تعمل على موقع المعمل بعد تسجيل الدخول): سيُفتح تطبيق البريد بالرسالة.' : 'Database unavailable in this copy (it works on the lab website after signing in): your mail app will open instead.')}<br>${ar ? 'البريد المعتمد' : 'Official address'}: <b>${IDENT.email}</b></p>
     ${mine ? `<h4>${ar ? 'تذاكري' : 'My tickets'}</h4>${mine}` : ''}${CAP.admin ? `<button onclick="adminPanel()">${ic('grid')}${ar ? 'لوحة المشرف' : 'Supervisor panel'}</button>` : ''}${CAP.api ? `<p class="hint">${ar ? 'مسجّل الدخول باسم' : 'Signed in as'} <b dir="ltr">${esc(CAP.me.username)}</b> · <a href="#" onclick="account();return false">${ar ? 'حسابي' : 'My account'}</a></p>` : ''}`);
 }
 let lastTicketAt = 0;

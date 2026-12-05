@@ -2,6 +2,7 @@
 // the 61st is refused with the "lab is full" message, an owner still gets in. Runs the real Worker code and schema in
 // this process (SQLite in memory): it measures the application's own work, not Cloudflare's network.
 import worker from '../worker/src/index.js';
+import { auditIntegrity } from '../worker/src/core.js';
 import { d1 } from '../worker/test/d1_shim.mjs';
 globalThis.fetch = async () => new Response('{"id":"t"}');           // mail provider stand-in
 const ASSETS = { fetch: async () => new Response('<!doctype html>') };
@@ -55,4 +56,6 @@ const o = (await ov('/api/owner/overview')).j;
 check('owners\' dashboard shows 60 / 60 connected and a capacity alert', o.active === 60 && o.cap === 60 && o.alerts.some(a => a.includes('قريب من الحد')), `${o.active} / ${o.cap}`);
 await cs[0]('/api/auth/logout', 'POST', {});
 check('when one trainee signs out, the waiting one gets in', (await client('10.3.0.1')('/api/auth/login', 'POST', { username: users[N], password: PW })).s === 200);
+const chain = await auditIntegrity(env);
+check('the audit log is one unbroken chain after every burst', chain.ok && chain.rows > 100, `${chain.rows} rows, intact: ${chain.ok}`);
 console.log(`${fails ? fails + ' failed' : 'all passed'}`); process.exit(fails ? 1 : 0);

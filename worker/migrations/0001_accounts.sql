@@ -67,6 +67,7 @@ CREATE TABLE audit (                      -- append-only; each row carries the S
   prev    TEXT NOT NULL,
   hash    TEXT NOT NULL
 );
+CREATE UNIQUE INDEX audit_chain ON audit(prev);        -- a row has one successor: concurrent writers cannot fork the chain
 CREATE TRIGGER audit_no_update BEFORE UPDATE ON audit BEGIN SELECT RAISE(ABORT, 'audit log is append-only'); END;
 CREATE TRIGGER audit_no_delete BEFORE DELETE ON audit BEGIN SELECT RAISE(ABORT, 'audit log is append-only'); END;
 

@@ -2,8 +2,7 @@
 // replace the given password at the first sign-in, and may add an e-mail later (verified by a one-time link) to be able
 // to recover a forgotten password by themselves. Owners and admins can use a second step (TOTP).
 // Responses never reveal whether a user name or e-mail exists, except after the correct password has been given.
-import { now, sha256, b32, clean, normEmail, normUser, EMAIL_RE, fail, hashPw, checkPw, pwProblem, totpCheck, limited, over,
-  newSession, sessionCookie, revokeUser, newToken, useToken, audit, sendMail, mailReady, siteURL, isManager, activeUsers } from './core.js';
+import { now, sha256, b32, clean, normEmail, normUser, EMAIL_RE, fail, hashPw, checkPw, pwProblem, totpCheck, limited, newSession, sessionCookie, revokeUser, newToken, useToken, audit, sendMail, mailReady, siteURL, isManager, activeUsers, unhit } from './core.js';
 
 const GENERIC_LOGIN = 'اسم المستخدم أو كلمة المرور غير صحيحة — Wrong user name or password';
 const FOOT = '\n\nCopyright © RAKAN 2026 — All Rights Reserved.';
@@ -26,17 +25,18 @@ export async function authRoutes(req, env, ctx, p, b) {
   const st = ctx.st;
   if (p === '/api/auth/login') {
     const ident = clean(b.username, 120).toLowerCase();
-    if (await limited(env, `login:${ctx.ip}`, 20, 15 * 60e3) || await over(env, `fail:${ident}`, 5)) {
+    // the attempt is counted before the password is checked, in one statement, so simultaneous guesses cannot pass the limit
+    if (await limited(env, `login:${ctx.ip}`, 20, 15 * 60e3) || await limited(env, `fail:${ident}`, 5, 15 * 60e3)) {
       await logLogin(env, ctx, ident, null, false, 'rate_limited');
       fail(429, 'محاولات كثيرة، انتظر 15 دقيقة — Too many attempts, wait 15 minutes', 'rate_limited');
     }
     const u = ident ? await findUser(env, ident) : null;
     const ok = await checkPw(env, u && u.pw_hash, String(b.password || ''));
     if (!u || !ok) {
-      await limited(env, `fail:${ident}`, 5, 15 * 60e3);
       await logLogin(env, ctx, ident, u && u.id, false, u ? 'password' : 'unknown');
       fail(401, GENERIC_LOGIN, 'auth');
     }
+    await unhit(env, `fail:${ident}`);                         // a right password is not a failed attempt
     if (u.status === 'suspended') { await logLogin(env, ctx, ident, u.id, false, 'suspended'); fail(403, 'الحساب موقوف؛ راجع الإدارة — Account suspended', 'suspended'); }
     if (st.maintenance === '1' && !isManager(u)) { await logLogin(env, ctx, ident, u.id, false, 'maintenance'); fail(503, st.maintenance_msg, 'maintenance'); }
     if (!isManager(u) && await activeUsers(env, u.id) >= (+st.max_active_users || 60)) { await logLogin(env, ctx, ident, u.id, false, 'capacity'); fail(503, full(st), 'capacity'); }

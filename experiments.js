@@ -98,9 +98,9 @@ const EXP_LIB = [
     sch: () => ring({ t: 'BAT', l: '12 V' }, [{ t: 'R', l: 'R1 1k' }, { t: 'R', l: 'R2 2.2k' }], { t: 'R', l: 'R3 3.3k' }) },
 
   { id: 'parallel', cat: 'dc', lvl: 1, t: T2('دائرة التوازي', 'Parallel circuit'), goal: T2('التحقق من أن الجهد واحد على الفروع وأن التيار الكلي مجموع تيارات الفروع.', 'Show that the voltage is common and branch currents add up (KCL).'),
-    ps: [12, 0.5], parts: [['R1', 'R', { R: 1000 }, ['N', 'GND']], ['R2', 'R', { R: 2200 }, ['N', 'GND']], ['R3', 'R', { R: 4700 }, ['N', 'GND']]], meters: { M2: ['ADC', 'A', 'VCC', 'N'], M1: ['VDC', 'V', 'N', 'GND'] },
-    steps: T2(['ركّب ثلاث مقاومات 1k و2.2k و4.7k بين نقطة مشتركة N والأرضي.', 'صِل M2 على التوالي بين +12V والنقطة N لقياس التيار الكلي.', 'قِس الجهد على الفروع بـ M1، ثم احسب تيار كل فرع.'], ['Place 1 k, 2.2 k and 4.7 k between a common node N and ground.', 'Insert M2 between +12 V and N for the total current.', 'Measure the branch voltage with M1 and compute each branch current.']),
-    measure: T2('M2 يقرأ التيار الكلي، وM1 جهد الفروع.', 'M2 reads the total current, M1 the branch voltage.'), laws: ['1/R_T = 1/R1 + 1/R2 + 1/R3', 'I_T = I1 + I2 + I3 (KCL)', 'In = V / Rn'],
+    ps: [12, 0.5], parts: [['R1', 'R', { R: 1000 }, ['N', 'GND']], ['R2', 'R', { R: 2200 }, ['N', 'GND']], ['R3', 'R', { R: 4700 }, ['N', 'GND']]], meters: { M3: ['MA', 'mA', 'VCC', 'N'], M1: ['VDC', 'V', 'N', 'GND'] },
+    steps: T2(['ركّب ثلاث مقاومات 1k و2.2k و4.7k بين نقطة مشتركة N والأرضي.', 'صِل M3 (UT139A على mA، منفذ mAµA) على التوالي بين +12V والنقطة N لقياس التيار الكلي.', 'قِس الجهد على الفروع بـ M1، ثم احسب تيار كل فرع.'], ['Place 1 k, 2.2 k and 4.7 k between a common node N and ground.', 'Insert M3 (UT139A on mA, mAµA jack) between +12 V and N for the total current.', 'Measure the branch voltage with M1 and compute each branch current.']),
+    measure: T2('M3 يقرأ التيار الكلي، وM1 جهد الفروع.', 'M3 reads the total current, M1 the branch voltage.'), laws: ['1/R_T = 1/R1 + 1/R2 + 1/R3', 'I_T = I1 + I2 + I3 (KCL)', 'In = V / Rn'],
     expect: [{ l: T2('تيار R1', 'I(R1)'), u: 'A', el: 'R1', f: 'Imean', v: (p, c) => c.V / p.R1.R, tol: 0.02 }, { l: T2('تيار R2', 'I(R2)'), u: 'A', el: 'R2', f: 'Imean', v: (p, c) => c.V / p.R2.R, tol: 0.02 },
       { l: T2('تيار R3', 'I(R3)'), u: 'A', el: 'R3', f: 'Imean', v: (p, c) => c.V / p.R3.R, tol: 0.02 }],
     mistakes: T2(['ظن أن المقاومة الكلية أكبر من أصغر فرع؛ هي دائمًا أصغر منه.', 'فصل فرع والقراءة لم تتغير لأن المقياس على الفرع الخطأ.'], ['Thinking the total resistance exceeds the smallest branch — it is always smaller.', 'Removing a branch and reading the wrong one.']),
@@ -144,13 +144,13 @@ const EXP_LIB = [
     qs: [{ q: T2('لماذا يدخل تيار إلى المصدر 5V؟', 'Why does current flow into the 5 V source?'), a: T2('لأن جهد X (≈8.1V) أعلى من 5V فيتجه التيار من X نحو المصدر، وهو هنا يُشحن ولا يغذي.', 'V(X) ≈ 8.1 V exceeds 5 V, so current flows from X into that source — it absorbs power.') }] },
 
   { id: 'power', cat: 'dc', lvl: 1, t: T2('دائرة قياس القدرة', 'Measuring power'), goal: T2('حساب القدرة من الجهد والتيار والتأكد من القدرة المقننة للمقاومة.', 'Find power from V and I and check the resistor rating.'),
-    ps: [12, 0.5], parts: [['R1', 'R2W', { R: 100 }, ['A', 'GND']]], meters: { M2: ['ADC', 'A', 'VCC', 'A'], M1: ['VDC', 'V', 'A', 'GND'] },
-    steps: T2(['ركّب مقاومة قدرة 100Ω/2W بين النقطة A والأرضي.', 'M2 على التوالي من +12V إلى A، وM1 على المقاومة.', 'احسب P = V·I وقارنها بالقدرة المقننة 2W.'], ['A 100 Ω / 2 W resistor from A to ground.', 'M2 in series from +12 V to A, M1 across the resistor.', 'Compute P = V·I and compare with the 2 W rating.']),
-    measure: T2('القدرة = قراءة M1 × قراءة M2.', 'Power = M1 reading × M2 reading.'), laws: ['P = V · I', 'P = I² · R', 'P = V² / R'],
+    ps: [12, 0.5], parts: [['R1', 'R2W', { R: 100 }, ['A', 'GND']]], meters: { M3: ['MA', 'mA', 'VCC', 'A'], M1: ['VDC', 'V', 'A', 'GND'] },
+    steps: T2(['ركّب مقاومة قدرة 100Ω/2W بين النقطة A والأرضي.', 'M3 (UT139A على mA) على التوالي من +12V إلى A، وM1 على المقاومة.', 'احسب P = V·I وقارنها بالقدرة المقننة 2W.'], ['A 100 Ω / 2 W resistor from A to ground.', 'M3 (UT139A on mA) in series from +12 V to A, M1 across the resistor.', 'Compute P = V·I and compare with the 2 W rating.']),
+    measure: T2('القدرة = قراءة M1 × قراءة M3.', 'Power = M1 reading × M3 reading.'), laws: ['P = V · I', 'P = I² · R', 'P = V² / R'],
     expect: [{ l: T2('القدرة في R1', 'Power in R1'), u: 'W', el: 'R1', f: 'P', v: (p, c) => c.V * c.V / p.R1.R, tol: 0.03 }],
     mistakes: T2(['استخدام مقاومة 0.25W هنا: تُستهلك 1.44W فتحترق.'], ['Using a 0.25 W resistor here: 1.44 W would burn it.']),
     qs: [{ q: T2('ما أقل قدرة مقننة آمنة لهذه المقاومة؟', 'Smallest safe rating?'), a: T2('ضعف القدرة المحسوبة على الأقل: نحو 3W، و2W هنا على الحد.', 'At least twice the computed power, about 3 W; 2 W is marginal.') }],
-    sch: () => ring({ t: 'BAT', l: '12 V' }, [{ t: 'A', l: 'M2' }], { t: 'R', l: 'R1 100Ω 2W' }) },
+    sch: () => ring({ t: 'BAT', l: '12 V' }, [{ t: 'A', l: 'M3' }], { t: 'R', l: 'R1 100Ω 2W' }) },
 
   { id: 'rc', cat: 'ac', lvl: 2, t: T2('دائرة RC (مرشح تمرير منخفض)', 'RC circuit (low-pass)'), goal: T2('قياس جهد المكثف مع التردد ومقارنته بالممانعة السعوية.', 'Measure the capacitor voltage against frequency and compare with reactance.'),
     fg: { kind: 'sine', f: 1000, vpp: 4 }, parts: [['R1', 'R', { R: 1000 }, ['FG', 'OUT']], ['C1', 'CC', { C: 100e-9 }, ['OUT', 'GND']]], scope: { tdiv: 250e-6, ch: [['FG', 1], ['OUT', 1]] },
@@ -381,7 +381,7 @@ function expPage(id) {
   const loaded = S.board === 'B4' && S.P.exp === id;
   modal(L(E.t), `<p><span class="chip2">${L(EXP_CAT[E.cat])}</span> <span class="chip2">${L(EXP_LVL[E.lvl])}</span></p>${expVideo('exp:' + id)}
     <p><b>${ar ? 'الهدف' : 'Goal'}:</b> ${L(E.goal)}</p>
-    <div class="row"><button class="on" onclick="expLoad('${id}')">${ic('plus')}${ar ? 'تركيب على Board 4' : 'Build on Board 4'}</button><button onclick="testStart('${id}')">${ic('check')}${ar ? 'اختبار عملي (قيم خاصة ودرجة)' : 'Practical test (own values, graded)'}</button>${loaded ? `<button onclick="expCompare('${id}')">${ic('check')}${ar ? 'قارن النتائج' : 'Compare results'}</button>` : ''}<button onclick="aiOpenWith('${ar ? 'علمني كيف أنفذ تجربة' : 'Teach me how to do the experiment'}: ${esc(L(E.t))}')">${ic('spark')}${ar ? 'اشرحها لي' : 'Explain it to me'}</button></div>
+    <div class="row"><button class="on" onclick="expLoad('${id}')">${ic('plus')}${ar ? 'تركيب على Board 4' : 'Build on Board 4'}</button><button onclick="testStart('${id}')">${ic('check')}${ar ? 'اختبار عملي (قيم خاصة ودرجة)' : 'Practical test (own values, graded)'}</button>${loaded ? `<button onclick="expCompare('${id}')">${ic('check')}${ar ? 'قارن النتائج' : 'Compare results'}</button>` : ''}${CAP.sample ? `<button onclick="aiOpenWith('${ar ? 'علمني كيف أنفذ تجربة' : 'Teach me how to do the experiment'}: ${esc(L(E.t))}')">${ic('spark')}${ar ? 'اشرحها لي' : 'Explain it to me'}</button>` : `<button disabled title="${ar ? 'المتدرب الآلي يحتاج خادم المعمل' : 'The AI assistant needs the lab server'}">${ic('spark')}${ar ? 'اشرحها لي (غير متاح هنا)' : 'Explain it to me (not available here)'}</button>`}</div>
     ${E.sch ? `<h4>${ar ? 'مخطط الدائرة' : 'Circuit diagram'}</h4><div class="schwrap">${schSVG(E.sch())}</div>` : ''}
     <h4>${ar ? 'الأدوات المطلوبة' : 'Equipment'}</h4><ul>${expTools(E).map(x => `<li>${x}</li>`).join('')}</ul>
     <h4>${ar ? 'العناصر المطلوبة' : 'Components'}</h4><table class="st">${parts}</table>
