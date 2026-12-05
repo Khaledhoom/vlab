@@ -1,21 +1,21 @@
 # Test report — Virtual Engineering Lab
 
-- Date: 2026-12-05 10:50 UTC
-- Commit: `2d713d0`
-- Result: **ALL PASSED** — 164/164 checks passed
+- Date: 2026-12-05 10:58 UTC
+- Commit: `38e9e37`
+- Result: **ALL PASSED** — 167/167 checks passed
 - Environment: Node v22.23.5, Python 3.13.18, ngspice present
 
 | Suite | Result | Checks | Time | What it proves |
 |---|---|---|---|---|
-| Engine vs theory | PASS | 25/25 | 1.3 s | Ohm/KVL/KCL, RC/RL/RLC, diodes, rectifiers, BJT, power — against closed-form results |
+| Engine vs theory | PASS | 25/25 | 1.7 s | Ohm/KVL/KCL, RC/RL/RLC, diodes, rectifiers, BJT, power — against closed-form results |
 | Devices vs theory | PASS | 33/33 | 0.3 s | op-amps, logic, 555, regulators, relay, motor, lamp, sensors |
 | Instrument read-outs | PASS | 27/27 | 0.1 s | multimeter display logic and oscilloscope automatic measurements |
-| Cross-validation with ngspice | PASS | 18/18 | 2.1 s | same circuits solved by the independent ngspice simulator |
-| Website backend | PASS | 9/9 | 0.1 s | invitation gate, tickets, supervisor, audit log, AI proxy, limits |
-| Browser: lab | PASS | 4/4 | 4.0 s | circuit on Board 4, Fluke 117 reading, no page errors |
-| Browser: circuit doctor | PASS | 21/21 | 42.8 s | 20 deliberate wiring/measurement faults + one correct circuit |
-| Browser: import validation | PASS | 17/17 | 2.2 s | hostile/broken project files, engineering limits, round-trip |
-| Browser: private site | PASS | 10/10 | 10.2 s | invitation gate → lab → ticket → supervisor reply, against the real Worker code |
+| Cross-validation with ngspice | PASS | 18/18 | 1.9 s | same circuits solved by the independent ngspice simulator |
+| Website backend | PASS | 9/9 | 0.3 s | college-account gate (signed Access token), own tickets only, supervisors, audit log, AI proxy, limits |
+| Browser: lab | PASS | 4/4 | 4.3 s | circuit on Board 4, Fluke 117 reading, no page errors |
+| Browser: circuit doctor | PASS | 21/21 | 43.8 s | 20 deliberate wiring/measurement faults + one correct circuit |
+| Browser: import validation | PASS | 17/17 | 2.4 s | hostile/broken project files, engineering limits, round-trip |
+| Browser: private site | PASS | 13/13 | 14.6 s | college sign-in → lab → ticket → other trainee blind → supervisor reply, against the real Worker code |
 
 ## Engine vs ngspice (independent reference)
 

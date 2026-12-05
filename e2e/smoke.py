@@ -1,6 +1,7 @@
 """End-to-end checks of the built page in a real browser (used by CI and locally).
 1) lab mode: place parts on Board 4, power them, read the Fluke 117, check KCL-consistent LED current;
-2) private-site mode (the Worker serving page + backend): no invitation → 404; invitation link → lab opens; trainee
+2) private-site mode (the Worker behind a stand-in for Cloudflare Access): no sign-in or a non-college address → 403;
+   <number>@tvtc.edu.sa → lab opens; trainee
    ticket → supervisor reply → trainee sees it.
 usage: python3 e2e/smoke.py <page-url>            (lab checks on a plain page)
        python3 e2e/smoke.py <site-root> api       (site served by e2e/local_api.mjs)"""
@@ -15,11 +16,14 @@ def check(name, ok, info=''):
 
 async def main():
     async with async_playwright() as p:
-        b = await p.chromium.launch(); pg = await b.new_page(viewport={'width': 1400, 'height': 900}); errs = []
+        b = await p.chromium.launch(); ctx = await b.new_context(viewport={'width': 1400, 'height': 900}); pg = await ctx.new_page(); errs = []
         pg.on('pageerror', lambda e: errs.append(str(e)))
+        host = URL.split('//')[1].split('/')[0].split(':')[0]
+        async def sign_in(email): await ctx.clear_cookies(); await ctx.add_cookies([{'name': 'e2e_user', 'value': email, 'domain': host, 'path': '/'}])
         if WITH_API:
-            r0 = await pg.goto(URL); check('without an invitation the site answers 404', r0.status == 404)
-            await pg.goto(URL + '?k=e2e-invite-key-0123456789'); check('invitation link opens the lab and drops the key', pg.url.rstrip('/') == URL.rstrip('/'), pg.url)
+            r0 = await pg.goto(URL); check('without signing in the site answers 403', r0.status == 403)
+            await sign_in('ahmed@gmail.com'); r1 = await pg.goto(URL); check('a non-college address is refused', r1.status == 403 and 'tvtc.edu.sa' in await pg.inner_text('body'))
+            await sign_in('441000001@tvtc.edu.sa'); r2 = await pg.goto(URL); check('a <number>@tvtc.edu.sa account opens the lab', r2.status == 200)
         else:
             await pg.goto(URL)
         await pg.wait_for_timeout(800); await pg.evaluate("closeModal()")
@@ -39,17 +43,19 @@ async def main():
         await pg.evaluate("setRun(false)")
         if WITH_API:
             await pg.wait_for_timeout(500)
-            check('website mode detected the backend', await pg.evaluate("CAP.api"))
+            check('website mode detected the backend and the account', await pg.evaluate("CAP.api && CAP.email==='441000001@tvtc.edu.sa' && !CAP.admin"))
             await pg.evaluate("support()"); await pg.wait_for_timeout(200)
-            for n, v in [('name', 'E2E Trainee'), ('email', 'trainee@example.com'), ('title', 'E2E ticket'), ('desc', 'created by the smoke test')]:
+            check('trainee sees no supervisor panel; e-mail is the signed-in account', await pg.locator('#modal button[onclick="adminPanel()"]').count() == 0 and await pg.input_value('#tkF [name=email]') == '441000001@tvtc.edu.sa')
+            for n, v in [('name', 'E2E Trainee'), ('title', 'E2E ticket'), ('desc', 'created by the smoke test')]:
                 await pg.fill(f'#tkF [name={n}]', v)
             await pg.click('#tkF button[type=submit]'); await pg.wait_for_timeout(800)
             out = await pg.inner_text('#tkOut'); check('ticket submitted with a number', 'VL-' in out, out.strip()[:80])
-            await pg.evaluate("closeModal();adminPanel()"); await pg.wait_for_timeout(300)
-            await pg.fill('#modal input[name=pw]', 'e2e-admin-pass'); await pg.click('#modal button[type=submit]'); await pg.wait_for_timeout(800)
-            check('supervisor sees the ticket', 'E2E ticket' in await pg.inner_text('#modal'))
+            await sign_in('441000002@tvtc.edu.sa'); await pg.goto(URL); await pg.wait_for_timeout(1200)
+            check('another trainee does not see the ticket', await pg.evaluate("myTickets.length") == 0)
+            await sign_in('446223482@tvtc.edu.sa'); await pg.goto(URL); await pg.wait_for_timeout(1200); await pg.evaluate("closeModal();adminPanel()"); await pg.wait_for_timeout(800)
+            check('supervisor account sees the ticket without a password', 'E2E ticket' in await pg.inner_text('#modal'))
             await pg.select_option('#st_api_0', 'solved'); await pg.fill('#rp_api_0', 'Fixed — thanks'); await pg.click('#modal .tk button.on'); await pg.wait_for_timeout(800)
-            await pg.evaluate("closeModal();pollMyTickets()"); await pg.wait_for_timeout(800)
+            await sign_in('441000001@tvtc.edu.sa'); await pg.goto(URL); await pg.wait_for_timeout(1200); await pg.evaluate("closeModal();pollMyTickets()"); await pg.wait_for_timeout(800)
             mine = await pg.evaluate("myTickets.map(t=>[t.status,(t.replies||[]).map(r=>r.text).join()])")
             check('trainee sees status and reply', mine and mine[0][0] == 'solved' and 'Fixed' in mine[0][1], str(mine))
         check('no page errors', not errs, '; '.join(errs)[:300])

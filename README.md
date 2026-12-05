@@ -8,7 +8,7 @@ oscilloscope, an analysis centre, a circuit doctor that explains mistakes and fi
 مختبر كهربائي وإلكتروني يعمل في المتصفح: لوحات تدريب ومحطة تجارب حرة، ومحاكي دوائر حقيقي، وأجهزة قياس،
 وأوسيلسكوب، ومركز تحليل، ومرشد أخطاء يشرح الخطأ وحلّه، وتصدير SPICE.
 
-**Copyright © 2026 Khalid (Khaledhoom).** Open source under the **GNU AGPL-3.0** — see `LICENSE` and `NOTICE.md`.
+**Copyright © 2026 the Lab Admin (الادمن).** Open source under the **GNU AGPL-3.0** — see `LICENSE` and `NOTICE.md`.
 
 ## Quality record — سجل الجودة
 - **Test report (latest full run):** [`docs/TEST_REPORT.md`](docs/TEST_REPORT.md) — every suite, every count, the ngspice comparison table.
@@ -25,8 +25,7 @@ python3 tools/run_tests.py --report docs/TEST_REPORT.md   # all suites; needs No
 Suites without their tool are reported as **SKIPPED**, never as passed.
 
 ## Build and host
-Live page: **https://khaledhoom.github.io/vlab/** (updated automatically after every green run).
-`python3 build.py` → `dist/index.html` (one self-contained page). Private invitation-only hosting with tickets,
+`python3 build.py` → `dist/index.html` (one self-contained page). Private hosting for college accounts only (`<number>@tvtc.edu.sa`, one-time code by Cloudflare Access) with tickets,
 supervisor panel and e-mail on one free Cloudflare Worker: see [`README_AR.md`](README_AR.md).
 
 ## Honest limits

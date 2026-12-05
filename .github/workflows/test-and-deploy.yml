@@ -1,8 +1,8 @@
 # Independent automation for the Virtual Engineering Lab (open source, AGPL-3.0).
 # Every push and pull request runs every test suite and records the result: the full report goes to the run summary and
 # to a downloadable artifact. A failing run on main or on the weekly schedule opens (or updates) an issue labelled
-# "test-failure" with the failing checks. A green push to main publishes the page to GitHub Pages
-# (https://khaledhoom.github.io/vlab/) and deploys the private site when Cloudflare is configured.
+# "test-failure" with the failing checks. A green push to main deploys the private site (college accounts only,
+# behind Cloudflare Access) when Cloudflare is configured.
 name: test-and-deploy
 on:
   push: { branches: [main] }
@@ -55,22 +55,6 @@ jobs:
             const open = await github.rest.issues.listForRepo({ ...context.repo, state: 'open', labels: 'test-failure' });
             if (open.data.length) await github.rest.issues.createComment({ ...context.repo, issue_number: open.data[0].number, body });
             else await github.rest.issues.create({ ...context.repo, title: `Tests failing on main (${context.sha.slice(0, 7)})`, labels: ['test-failure', 'bug'], body });
-
-  pages:
-    needs: test
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
-    runs-on: ubuntu-latest
-    permissions: { contents: write }
-    steps:
-      - uses: actions/checkout@v5
-      - name: Build the static page (no backend; the AI Trainee and tickets need the private site)
-        run: python3 build.py
-      - name: Publish to the gh-pages branch
-        run: |
-          mkdir site && cp dist/index.html site/ && touch site/.nojekyll && cd site
-          git init -q -b gh-pages && git add -A
-          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -q -m "Publish ${GITHUB_SHA::7}"
-          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" gh-pages
 
   deploy:
     needs: test

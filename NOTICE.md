@@ -1,7 +1,7 @@
 # NOTICE
 
 Virtual Electrical and Electronics Engineering Laboratory (المعمل الهندسي الافتراضي المتكامل)
-Copyright © 2026 Khalid (GitHub: Khaledhoom).
+Copyright © 2026 the Lab Admin (الادمن).
 
 This program is free software: you can redistribute it and/or modify it under the terms of the GNU Affero General
 Public License as published by the Free Software Foundation, version 3 (see `LICENSE`).
@@ -17,5 +17,5 @@ and the institution the simulation refers to. The TVTC emblem (assets/tvtc_emble
 used as supplied by the owner, only cropped and given a transparent background; it is not covered by the AGPL.
 
 ---
-البرنامج مفتوح المصدر برخصة GNU AGPL-3.0، وحقوق المؤلف لخالد (Khaledhoom). يجب إبقاء اسم المالك وإشعار الحقوق في
+البرنامج مفتوح المصدر برخصة GNU AGPL-3.0، وحقوق المؤلف للادمن. يجب إبقاء اسم المالك وإشعار الحقوق في
 كل نسخة، ومن يشغّل نسخة معدّلة على موقع يتيح للمستخدمين التفاعل معها عليه نشر كودها الكامل بنفس الرخصة.

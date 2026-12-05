@@ -1,6 +1,6 @@
-# The Virtual Engineering Lab as a private website on one Cloudflare Worker (free plan).
-# Setup (README_AR.md): create the KV namespace and paste its id below, set the secrets SITE_KEYS, ADMIN_PASSWORD,
-# TOKEN_SECRET (optional RESEND_API_KEY, ANTHROPIC_API_KEY); GitHub Actions builds the page and deploys.
+# The Virtual Engineering Lab as a private website on one Cloudflare Worker (free plan), behind Cloudflare Access.
+# Setup (README_AR.md): create the KV namespace and paste its id below; create the Access application (e-mail one-time
+# code, policy: e-mails ending in @tvtc.edu.sa) and copy its team name and AUD tag below; GitHub Actions builds and deploys.
 name = "vlab"
 main = "src/index.js"
 compatibility_date = "2026-11-01"
@@ -15,6 +15,8 @@ binding = "VLAB"
 id = "REPLACE_WITH_KV_NAMESPACE_ID"
 
 [vars]
-MAIL_TO = "446248065@tvtc.edu.sa"
+ACCESS_TEAM = "REPLACE_WITH_ACCESS_TEAM_NAME"
+ACCESS_AUD = "REPLACE_WITH_ACCESS_AUD_TAG"
+ADMIN_EMAILS = "446223482@tvtc.edu.sa,446248065@tvtc.edu.sa"
 MAIL_FROM = ""
 AI_MODEL = "claude-sonnet-5-5"

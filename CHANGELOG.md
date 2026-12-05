@@ -3,6 +3,22 @@
 Every defect found by tests or review is recorded here with how it was found and how it was fixed.
 New bugs are tracked in GitHub Issues; once fixed they are summarised here.
 
+## 2026-12-05 (2)
+
+### Changed
+- Entry restricted to college accounts: Cloudflare Access (one-time code) in front of the site; the Worker verifies the
+  signed Access token on every request and accepts only `<number>@tvtc.edu.sa`. Invitation links removed.
+- Supervisors by account (446223482@tvtc.edu.sa, 446248065@tvtc.edu.sa) — no shared password; the audit log names who acted.
+- Tickets belong to the verified address; each trainee sees only their own.
+- AI assistant renamed «المتدرب الآلي / AI Trainee»; TVTC emblem added from the owner's file; owner shown as «الادمن».
+- Public GitHub Pages copy withdrawn (it bypassed the college-only rule).
+
+### Bugs found and fixed
+| # | Defect | Found by | Fix |
+|---|---|---|---|
+| 12 | An English text with an apostrophe inside a single-quoted string broke the whole page | Browser check before release | Text reworded; the page is loaded with an error listener before every release |
+| 13 | A rejected (invalid) ticket used up one of the five tickets allowed per hour | Backend test | Request is validated before it is counted |
+
 ## 2026-12-05
 
 ### Bugs found and fixed — أخطاء اكتُشفت وأُصلحت

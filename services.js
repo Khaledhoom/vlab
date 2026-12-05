@@ -1,11 +1,10 @@
 // ===== Platform services: AI assistant, tickets, downloads =====
 // Inside the artifact viewer the page uses its capabilities (sample, db, user, downloads). On the project's own website it talks to
 // the project's backend (worker/ — Cloudflare Worker) named in <meta name="vlab-api">; secrets live only there.
-const CAP = { sample: null, db: null, user: null, dl: null, uid: null, admin: false, api: false, mail: false };
+const CAP = { sample: null, db: null, user: null, dl: null, uid: null, admin: false, api: false, mail: false, email: '' };
 const API = (() => { const m = document.querySelector('meta[name="vlab-api"]'), u = m && m.content.trim(); if (u === 'self') return location.origin; return u && /^(https:\/\/[\w.-]+|http:\/\/(localhost|127\.0\.0\.1))(:\d+)?(\/[\w./-]*)?$/.test(u) ? u.replace(/\/$/, '') : ''; })();
 async function api(path, opt = {}) {
-  const tok = sessionStorage.getItem('vlabAdm');
-  const r = await fetch(API + path, { ...opt, headers: { 'content-type': 'application/json', ...(path.startsWith('/api/admin/') && tok ? { authorization: 'Bearer ' + tok } : {}) } });
+  const r = await fetch(API + path, { ...opt, headers: { 'content-type': 'application/json' } });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw Object.assign(new Error(j.error || String(r.status)), { code: j.code || r.status, text: j.error });
   return j;
@@ -19,7 +18,7 @@ async function initCaps() {
     if (db && CAP.uid) watchMyTickets();
   } else if (API) {
     try {
-      const h = await api('/api/health'); CAP.api = true; CAP.mail = !!h.mail;
+      const h = await api('/api/health'); Object.assign(CAP, { api: true, mail: !!h.mail, email: h.email || '', admin: !!h.admin });
       if (h.ai) CAP.sample = async (messages, o) => { const r = await fetch(API + '/api/ai', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ messages }), signal: o.signal });
         const j = await r.json().catch(() => ({})); if (!r.ok) throw { code: j.code || (r.status === 429 ? 'rate_limited' : 'error'), text: j.error }; if (o.onText) o.onText({ text: j.text }); return { text: j.text }; };
       pollMyTickets(); setInterval(pollMyTickets, 60000);
@@ -132,7 +131,7 @@ function aiDrag(ev) {
   addEventListener('pointermove', mv); addEventListener('pointerup', up);
 }
 
-// ---------- tickets: each trainee writes tickets/<own id>; supervisors (Editors/owner) read and answer all ----------
+// ---------- tickets: each trainee sees only their own; supervisors read and answer all ----------
 const TK_STATUS = { new: { ar: 'جديدة', en: 'New' }, review: { ar: 'قيد المراجعة', en: 'Under review' }, work: { ar: 'قيد المعالجة', en: 'In progress' }, info: { ar: 'بانتظار معلومات إضافية', en: 'Awaiting information' }, solved: { ar: 'تم الحل', en: 'Resolved' }, closed: { ar: 'مغلقة', en: 'Closed' } };
 let myTickets = [];
 function watchMyTickets() {
@@ -145,23 +144,23 @@ function noteTickets(items) {
   items.forEach(it => { if (seen[it.no] && seen[it.no] !== it.status) toast(`${it.no}: ${L(TK_STATUS[it.status])}`); seen[it.no] = it.status; });
   store.set('tkSeen', seen); myTickets = items;
 }
-async function pollMyTickets() {          // website mode: each ticket is read back with the private key returned when it was created
-  const keys = store.get('myTk', []); if (!CAP.api || !keys.length) return;
-  try { const r = await api('/api/tickets/status', { method: 'POST', body: JSON.stringify({ keys }) }); noteTickets(r.items || []); } catch (e) {}
+async function pollMyTickets() {          // website mode: the server returns the signed-in account's own tickets only
+  if (!CAP.api) return;
+  try { const r = await api('/api/tickets/status', { method: 'POST', body: '{}' }); noteTickets(r.items || []); } catch (e) {}
 }
 function ticketNo() { const d = new Date(); return `VL-${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}-${Math.random().toString(36).slice(2, 7).toUpperCase()}`; }
 function support() {
   const ar = S.lang === 'ar', live = (CAP.db && CAP.uid) || CAP.api;
   const sections = ar ? ['البورد', 'المحاكاة', 'أجهزة القياس', 'العناصر', 'التغذية', 'الأوسيلسكوب', 'المتدرب الآلي', 'الحفظ والمشاريع', 'أخرى'] : ['Board', 'Simulation', 'Instruments', 'Components', 'Power', 'Oscilloscope', 'AI Trainee', 'Projects', 'Other'];
   const mine = myTickets.slice().reverse().map(x => `<div class="tk"><div class="tkh"><b>${esc(x.no)}</b><span class="st-${esc(x.status)}">${esc(L(TK_STATUS[x.status]))}</span></div><div>${esc(x.title)}</div>${(x.replies || []).map(r => `<div class="tkr">${esc(r.text)}<small>${new Date(r.t).toLocaleString()}</small></div>`).join('')}</div>`).join('');
-  modal(t('support'), `<form id="tkF" onsubmit="return submitTicket(event)"><div class="g2"><label>${ar ? 'الاسم' : 'Name'}<input name="name" required maxlength="80"></label><label>${ar ? 'البريد الإلكتروني' : 'E-mail'}<input name="email" type="email" required maxlength="120"></label></div>
+  modal(t('support'), `<form id="tkF" onsubmit="return submitTicket(event)"><div class="g2"><label>${ar ? 'الاسم' : 'Name'}<input name="name" required maxlength="80"></label><label>${ar ? 'البريد الإلكتروني' : 'E-mail'}<input name="email" type="email" required maxlength="120" ${CAP.email ? `value="${esc(CAP.email)}" readonly dir="ltr"` : ''}></label></div>
     <div class="g2"><label>${ar ? 'نوع الطلب' : 'Type'}<select name="type">${TICKET_TYPES[S.lang].map(x => `<option>${x}</option>`).join('')}</select></label><label>${ar ? 'القسم المتعلق' : 'Section'}<select name="section">${sections.map(x => `<option>${x}</option>`).join('')}</select></label></div>
     <label>${ar ? 'العنوان' : 'Title'}<input name="title" required maxlength="120"></label><label>${ar ? 'وصف المشكلة' : 'Description'}<textarea name="desc" required maxlength="3000" rows="4"></textarea></label>
     <input name="website" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px" aria-hidden="true">
     <button type="submit" class="on">${ic('mail')}${ar ? 'إرسال التذكرة' : 'Submit ticket'}</button></form><div id="tkOut"></div>
     <p class="hint">${live ? (ar ? `تُحفظ التذكرة في قاعدة بيانات البرنامج ويراها المشرف في «لوحة المشرف» ويغيّر حالتها ويرد عليها، وتصلك الحالة هنا${CAP.mail ? ' وعلى بريدك' : ''}. لا يرى أي متدرب تذاكر غيره.` : `Tickets are stored in the program database; supervisors see them in the Supervisor panel, update status and reply. You see the status here${CAP.mail ? ' and by e-mail' : ''}. Trainees never see each other\'s tickets.`) : (ar ? 'قاعدة البيانات غير متاحة في هذا العرض (تحتاج تسجيل دخول وصلاحية Contributor): سيُفتح تطبيق البريد بالرسالة.' : 'Database unavailable in this view (needs sign-in and Contributor access): your mail app will open instead.')}<br>${ar ? 'البريد المعتمد' : 'Official address'}: <b>${IDENT.email}</b></p>
     <p class="hint">${ar ? 'خطأ برمجي في المعمل نفسه؟ سجّله علنًا في سجل الأخطاء ليتابعه الجميع' : 'A bug in the lab itself? Log it publicly in the issue tracker'}: <a href="${bugURL()}" target="_blank" rel="noopener">GitHub Issues</a></p>
-    ${mine ? `<h4>${ar ? 'تذاكري' : 'My tickets'}</h4>${mine}` : ''}${CAP.admin || CAP.api ? `<button onclick="adminPanel()">${ic('grid')}${ar ? 'لوحة المشرف' : 'Supervisor panel'}</button>` : ''}`);
+    ${mine ? `<h4>${ar ? 'تذاكري' : 'My tickets'}</h4>${mine}` : ''}${CAP.admin ? `<button onclick="adminPanel()">${ic('grid')}${ar ? 'لوحة المشرف' : 'Supervisor panel'}</button>` : ''}${CAP.api ? `<p class="hint">${ar ? 'مسجّل الدخول باسم' : 'Signed in as'} <b dir="ltr">${esc(CAP.email)}</b>${CAP.admin ? (ar ? ' (مشرف)' : ' (supervisor)') : ''} · <a href="/cdn-cgi/access/logout">${ar ? 'تسجيل الخروج' : 'Sign out'}</a></p>` : ''}`);
 }
 function bugURL(msg) {                    // a prefilled public bug report: build, board, browser and the last program error
   const body = `**Build:** ${IDENT.build}\n**Board:** ${S.board}\n**Browser:** ${navigator.userAgent}\n**Last program error:** ${msg || lastAppMsg || '—'}\n\n### What I did\n1. \n\n### What I expected\n\n### What happened\n`;
@@ -177,7 +176,7 @@ async function submitTicket(ev) {
   if (CAP.api) {
     try {
       const r = await api('/api/tickets', { method: 'POST', body: JSON.stringify({ ...it, website: o.website || '' }) });
-      store.set('myTk', [...store.get('myTk', []), { no: r.no, key: r.key }].slice(-50)); lastTicketAt = Date.now(); ev.target.reset(); pollMyTickets();
+      lastTicketAt = Date.now(); ev.target.reset(); pollMyTickets();
       out.innerHTML = `<p class="okmsg">${ar ? 'تم إرسال التذكرة' : 'Ticket submitted'}: <b>${esc(r.no)}</b> — ${ar ? 'الحالة: جديدة' : 'status: New'}${r.mailed ? (ar ? ' · وصل إشعار بالبريد' : ' · e-mail notice sent') : ''}</p>`; return false;
     } catch (e) { out.innerHTML = `<p class="note">${esc(e.text || (ar ? 'تعذّر الإرسال' : 'Could not submit'))}</p>`; if (e.code !== 'unavailable') return false; }
   }
@@ -197,9 +196,9 @@ async function submitTicket(ev) {
 let ADM = { docs: [], q: '', st: 'all' };
 async function adminPanel() {
   if (CAP.api) {
-    if (!sessionStorage.getItem('vlabAdm')) return adminLogin();
+    if (!CAP.admin) return toast(S.lang === 'ar' ? 'لوحة المشرف للمشرفين فقط' : 'Supervisors only');
     try { const r = await api('/api/admin/tickets'); ADM.docs = [{ uid: 'api', items: r.items || [] }]; renderAdmin(); }
-    catch (e) { if (e.code === 401 || e.code === 'auth') { sessionStorage.removeItem('vlabAdm'); adminLogin(); } else toast(e.text || 'error'); }
+    catch (e) { toast(e.text || 'error'); }
     return;
   }
   if (!CAP.admin || !CAP.db) return;
@@ -207,23 +206,15 @@ async function adminPanel() {
   ADM.docs = snap.docs.map(d => ({ uid: d.id, items: (d.data().items || []) }));
   renderAdmin();
 }
-function adminLogin() {
-  const ar = S.lang === 'ar';
-  modal(ar ? 'دخول المشرف' : 'Supervisor sign-in', `<form onsubmit="event.preventDefault();adminDoLogin(this.pw.value)"><label>${ar ? 'كلمة مرور المشرف' : 'Supervisor password'}<input name="pw" type="password" required autocomplete="current-password"></label><button class="on" type="submit">${ic('check')}${ar ? 'دخول' : 'Sign in'}</button></form><p class="hint">${ar ? 'كلمة المرور محفوظة في الخادم فقط (ADMIN_PASSWORD)، وتنتهي الجلسة بعد 8 ساعات أو بإغلاق المتصفح.' : 'The password lives only on the server (ADMIN_PASSWORD); the session ends after 8 hours or when the browser closes.'}</p>`);
-}
-async function adminDoLogin(pw) {
-  try { const r = await api('/api/admin/login', { method: 'POST', body: JSON.stringify({ password: pw }) }); sessionStorage.setItem('vlabAdm', r.token); adminPanel(); }
-  catch (e) { toast(e.text || (S.lang === 'ar' ? 'كلمة المرور غير صحيحة' : 'Wrong password')); }
-}
 async function adminLog() {
   const ar = S.lang === 'ar';
-  try { const r = await api('/api/admin/log'); modal(ar ? 'سجل إجراءات المشرف' : 'Supervisor action log', `<table class="st"><tr><th>${ar ? 'الوقت' : 'Time'}</th><th>${ar ? 'التذكرة' : 'Ticket'}</th><th>${ar ? 'من' : 'From'}</th><th>${ar ? 'إلى' : 'To'}</th><th>${ar ? 'رد' : 'Reply'}</th></tr>${(r.entries || []).map(x => `<tr><td>${new Date(x.t).toLocaleString()}</td><td>${esc(x.ticket)}</td><td>${esc(x.from)}</td><td>${esc(x.to)}</td><td>${x.replied ? '✓' : ''}</td></tr>`).join('')}</table><button onclick="adminPanel()">${ar ? 'رجوع' : 'Back'}</button>`); }
+  try { const r = await api('/api/admin/log'); modal(ar ? 'سجل إجراءات المشرف' : 'Supervisor action log', `<table class="st"><tr><th>${ar ? 'الوقت' : 'Time'}</th><th>${ar ? 'المشرف' : 'By'}</th><th>${ar ? 'التذكرة' : 'Ticket'}</th><th>${ar ? 'من' : 'From'}</th><th>${ar ? 'إلى' : 'To'}</th><th>${ar ? 'رد' : 'Reply'}</th></tr>${(r.entries || []).map(x => `<tr><td>${new Date(x.t).toLocaleString()}</td><td dir="ltr">${esc(x.by || '—')}</td><td>${esc(x.ticket)}</td><td>${esc(x.from)}</td><td>${esc(x.to)}</td><td>${x.replied ? '✓' : ''}</td></tr>`).join('')}</table><button onclick="adminPanel()">${ar ? 'رجوع' : 'Back'}</button>`); }
   catch (e) { toast(e.text || 'error'); }
 }
 function renderAdmin() {
   const ar = S.lang === 'ar', q = ADM.q.toLowerCase();
   const rows = ADM.docs.flatMap(d => d.items.map((it, i) => ({ ...it, uid: d.uid, i }))).filter(x => (ADM.st === 'all' || x.status === ADM.st) && (!q || (x.no + x.name + x.title + x.email).toLowerCase().includes(q))).sort((a, b) => b.t - a.t);
-  modal(ar ? 'لوحة المشرف — التذاكر' : 'Supervisor — tickets', `<div class="row"><input placeholder="${ar ? 'بحث برقم التذكرة أو الاسم' : 'Search number or name'}" value="${esc(ADM.q)}" onchange="ADM.q=this.value;renderAdmin()" style="flex:1"><select onchange="ADM.st=this.value;renderAdmin()"><option value="all">${ar ? 'كل الحالات' : 'All'}</option>${Object.entries(TK_STATUS).map(([k, v]) => `<option value="${k}" ${ADM.st === k ? 'selected' : ''}>${L(v)}</option>`).join('')}</select><button onclick="adminCSV()">${ic('down')}CSV</button>${CAP.api ? `<button onclick="adminLog()">${ic('clock')}${ar ? 'السجل' : 'Log'}</button><button onclick="sessionStorage.removeItem('vlabAdm');closeModal()">${ar ? 'خروج' : 'Sign out'}</button>` : ''}</div>
+  modal(ar ? 'لوحة المشرف — التذاكر' : 'Supervisor — tickets', `<div class="row"><input placeholder="${ar ? 'بحث برقم التذكرة أو الاسم' : 'Search number or name'}" value="${esc(ADM.q)}" onchange="ADM.q=this.value;renderAdmin()" style="flex:1"><select onchange="ADM.st=this.value;renderAdmin()"><option value="all">${ar ? 'كل الحالات' : 'All'}</option>${Object.entries(TK_STATUS).map(([k, v]) => `<option value="${k}" ${ADM.st === k ? 'selected' : ''}>${L(v)}</option>`).join('')}</select><button onclick="adminCSV()">${ic('down')}CSV</button>${CAP.api ? `<button onclick="adminLog()">${ic('clock')}${ar ? 'السجل' : 'Log'}</button><a class="btnlink" href="/cdn-cgi/access/logout">${ar ? 'تسجيل الخروج' : 'Sign out'}</a>` : ''}</div>
     <p class="hint">${rows.length} ${ar ? 'تذكرة' : 'tickets'}</p>` + rows.map(x => `<div class="tk"><div class="tkh"><b>${esc(x.no)}</b><span class="st-${esc(x.status)}">${esc(L(TK_STATUS[x.status]))}</span></div>
     <div><b>${esc(x.title)}</b> · ${esc(x.type)} · ${esc(x.section || '')} · ${esc(x.board)}</div><div class="hint">${esc(x.name)} — ${esc(x.email)} — ${new Date(x.t).toLocaleString()}</div><p>${esc(x.desc)}</p>
     ${(x.replies || []).map(r => `<div class="tkr">${esc(r.text)}<small>${new Date(r.t).toLocaleString()}</small></div>`).join('')}
