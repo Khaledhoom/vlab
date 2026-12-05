@@ -126,3 +126,7 @@ engine.js (محرك MNA + نيوتن + تكامل شبه منحرف + noncon) ·
 - boards.js: قيم Board 2/3 غير المقروءة tag U وأزيلت من الرسم؛ اسم Board 2 بلا 32100.
 - core.js: limited ذري (INSERT…ON CONFLICT…RETURNING)، unhit؛ audit فريد prev + إعادة مع تأخير عشوائي؛ auditIntegrity سلسلة واحدة. 0001: UNIQUE INDEX audit_chain.
 - ما زال: دقة UT139A لكل مدى (المصادر متعارضة)، هبوط جهد µA، 10–150Ω، مؤقت 30 ثانية لـ Fluke.
+
+## 2026-12-05 (ليلًا) — من فيديو المستخدم (VID-20261205-WA0036)
+- expLoad يستدعي renderBoard (المصدر كان يعرض 5V القديمة)؛ onBatch يتجاهل الدفعات بعد الإيقاف؛ setRun(false) يحدّث المنضدة.
+- expLayoutCentred: الدائرة في منتصف Board 4؛ المجسات بجوارها (take(net, mid, true) يأخذ آخر ثقب في العمود).

@@ -11,9 +11,9 @@ const EXP_LVL = { 1: { ar: 'مبتدئ', en: 'Beginner' }, 2: { ar: 'متوسط'
 const fq = (f, C) => 1 / (2 * Math.PI * f * C), fl = (f, L) => 2 * Math.PI * f * L;
 const VT_DIODE = 0.75;                               // forward drop of a 1N400x at ~15 mA, for rectifier estimates
 
-function expLayout(E) {
+function expLayout(E, start = 8) {                    // start: first breadboard column used by the circuit
   const comps = [], wires = [], nodes = {}, railUsed = new Set();
-  let col = 8, wn = 0;
+  let col = start, wn = 0;
   const wire = (a, b, color) => wires.push({ id: 'w' + (++wn), color, a, b, type: /^[pb]/.test(a) || /^[pb]/.test(b) ? 'banana' : 'jumper' });
   const colour = net => ({ VCC: '#d32f2f', V2: '#f07c00', VEE: '#1d5fd1', GND: '#1b1b1b' }[net] || '#2e7d32');
   const column = (c, top) => ({ free: [...(top ? 'abcd' : 'ghij')].map(r => `1-${r}${c}`), spare: `1-${top ? 'e' : 'f'}${c}` });
@@ -23,14 +23,14 @@ function expLayout(E) {
     for (let k = 0; k < 50; k++) { const id = `${EXP_RAIL[net]}${k + 1}`, dx = Math.abs((2 + k + Math.floor(k / 5)) - (c - 1)); if (!railUsed.has(id) && dx < d) { d = dx; best = id; } }
     railUsed.add(best); return best;
   }
-  function take(net, near = 1) {
+  function take(net, near = 1, probe = false) {      // probe: the column's last free hole, so its flag does not hide the parts
     if (EXP_RAIL[net]) return railTake(net, near);
     let n = nodes[net];
     if (!n) { n = nodes[net] = column(col, true); col += 5; }
     if (!n.free.length) {                           // column full: continue on a new column joined by a jumper
       const m = column(col, true); col += 5; wire(n.spare, m.spare, colour(net)); nodes[net] = n = m; n.spare = n.free.pop();
     }
-    return n.free.shift();
+    return probe ? n.free.pop() : n.free.shift();
   }
   const pinNode = (net, node, hole) => {             // an IC pin sits on its own half-column: join it to the net
     const h = node.free.shift();
@@ -63,13 +63,18 @@ function expLayout(E) {
   }
   if (E.fg) { Object.assign(b.fg, { on: true, duty: 0.5, phase: 0, offs: 0, ...E.fg }); wire('bFGo', take('FG'), '#f2c200'); wire('bFGc', take('GND'), '#1b1b1b'); }
   if (E.ac) { Object.assign(b.ac, { on: true, ...E.ac }); wire('bACa', take('ACa'), '#8e24aa'); wire('bACb', take(used.has('ACb') ? 'ACb' : 'GND'), '#8e24aa'); }
-  for (const [M, [dial, jack, red, black]] of Object.entries(E.meters || {})) Object.assign(inst[M], { dial, jack, red: take(red), black: take(black) });
+  const mid = colOf(comps.flatMap(c => c.pins).find(h => /^1-[a-j]\d+$/.test(h)) || `1-a${start}`);   // probes on rails go next to the circuit
+  for (const [M, [dial, jack, red, black]] of Object.entries(E.meters || {})) Object.assign(inst[M], { dial, jack, red: take(red, mid, true), black: take(black, mid, true) });
   if (E.scope) {
     const sc = inst.SC; sc.tdiv = E.scope.tdiv;
-    E.scope.ch.forEach((c, i) => Object.assign(sc.ch[i], { tip: take(c[0]), clip: take('GND'), vdiv: c[1], probe: 1, on: true }));
+    E.scope.ch.forEach((c, i) => Object.assign(sc.ch[i], { tip: take(c[0], mid, true), clip: take('GND', mid, true), vdiv: c[1], probe: 1, on: true }));
     sc.trig.src = 0;
   }
-  return { comps, wires, bench: b, inst };
+  return { comps, wires, bench: b, inst, end: col };
+}
+function expLayoutCentred(E) {                        // the same layout, moved to the middle of Board 4's 64 columns
+  const span = expLayout(E).end - 8;
+  return expLayout(E, Math.max(8, Math.floor((64 - span) / 2)));
 }
 
 // ---------- the library ----------
@@ -337,11 +342,11 @@ function expLoad(id, vary = {}, test = false) {      // builds the experiment on
   saveNow(); if (S.board !== 'B4') switchBoard('B4');
   const base = (S.lang === 'ar' ? (test ? 'اختبار: ' : 'تجربة: ') : (test ? 'Test: ' : 'Exp: ')) + L(E.t), list = store.get('B4:list', []);
   let n = base.slice(0, 40), k = 2; while (list.includes(n)) n = `${base.slice(0, 36)} (${k++})`;
-  const P = emptyProject('B4'), Lt = expLayout(E);
+  const P = emptyProject('B4'), Lt = expLayoutCentred(E);
   Lt.comps.forEach(c => { if (vary[c.id]) Object.assign(c.p, vary[c.id]); });
   Object.assign(P, { comps: Lt.comps, wires: Lt.wires, bench: Lt.bench, inst: Lt.inst, seq: 1, exp: id });
   S.names.B4 = n; S.P = sanitizeProject(P, 'B4') || P; S.P.exp = id; S.undo = []; S.redo = []; S.sel = null;
-  saveNow(); closeModal(); renderDyn(); renderAll(); renderInst(); sendNet();
+  saveNow(); closeModal(); renderBoard(); renderAll(); renderInst(); sendNet();   // renderBoard redraws the bench with the experiment's settings
   if (!test) toast(S.lang === 'ar' ? `✓ رُكّبت «${L(E.t)}» على Board 4 في مشروع جديد — شغّل المحاكاة ثم «قارن النتائج»` : `✓ “${L(E.t)}” built on Board 4 as a new project — run, then “Compare results”`);
 }
 

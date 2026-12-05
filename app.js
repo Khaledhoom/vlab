@@ -199,12 +199,13 @@ addEventListener('error', e => appError(e.message));
 addEventListener('unhandledrejection', e => appError(String(e.reason && e.reason.message || e.reason)));
 function sendNet() { clearTimeout(netTimer); netTimer = setTimeout(() => { if (!W) return; const n = buildNet(); S.netInfo = n; renderStatus._d = 0; setTimeout(() => doctorRun(true), 0); W.postMessage({ type: 'net', net: { N: n.N, elements: n.elements, observe: n.observe, fmax: n.fmax, fmin: n.fmin } }); }, 40); }
 function setRun(on) {
-  S.running = on; if (!on) { S.last = null; }
+  S.running = on; if (!on) { S.last = null; benchDisplays(); }   // no live figures left on the bench after stopping
   scCfg(); sendNet();
   setTimeout(() => W.postMessage({ type: 'run', run: on }), 60);
   renderHeader(); renderStatus(); renderInst();
 }
 function onBatch(d) {
+  if (!S.running) return;                              // a batch still in flight after Stop must not bring back live figures
   if (d.err) { S.simErr = d.err; renderStatus(); return; }
   S.simErr = null; S.last = d;
   updateMeters(); drawScope(); updateBoardDisplays(); benchDisplays(); benchProtect(); updateInstruments(); checkLimits(); renderStatus();

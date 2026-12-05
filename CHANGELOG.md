@@ -3,6 +3,17 @@
 Every defect found by tests or review is recorded here with how it was found and how it was fixed.
 New bugs are tracked in GitHub Issues; once fixed they are summarised here.
 
+## 2026-12-05 (11) — from the trainee's screen recording
+
+### Fixed
+- After “Build on Board 4” the bench still showed the previous settings (5.00 V) while the experiment had set 10 V:
+  the board, with its bench, is now redrawn when an experiment is built.
+- Simulation batches that arrived just after Stop brought live figures back onto the bench and meters of a stopped
+  simulation: they are now ignored.
+- Experiments were built in the top-left corner, where the probe flags hid the parts: the circuit is centred on
+  Board 4, probes on the rails sit next to it, and probes take the lower holes of a column so the leads stay visible.
+- Formulas on experiment pages are right-aligned in Arabic (they sat at the far left edge).
+
 ## 2026-12-05 (10) — the ten reviewed defects
 
 ### Fixed
