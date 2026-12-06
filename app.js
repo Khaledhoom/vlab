@@ -68,7 +68,8 @@ function defaultInst() {
 }
 function defaultSrc(b) {
   const B = BOARDS[b], tp = B.sources.find(s => s.kind === '3ph') || { Vph: 0, f: 50 };
-  return { var: 5, gen: { kind: 'sine', f: 1000, amp: b === 'B1' ? 5 : 2, offs: 0, duty: 0.5, fixed1k: false }, tp: { V: tp.Vph, f: tp.f } };
+  return { var: 5, gen: { kind: 'sine', f: 1000, amp: b === 'B1' ? 5 : 2, offs: 0, duty: 0.5, fixed1k: false }, tp: { V: tp.Vph, f: tp.f },
+    d5: { sw: [0, 0, 0, 0, 0, 0, 0, 0], key: [0, 0], clk: 1, mono: 1, hex: true } };   // d5: Board 5 switches, keys, clock (Hz), monoflop (s), display mode
 }
 function emptyProject(b) { return { v: 2, board: b, mains: false, comps: [], wires: [], src: defaultSrc(b), inst: defaultInst(), bench: defaultBench(), seq: 1 }; }
 // Every project that enters the lab (local storage or an imported file) is rebuilt from known structure:
@@ -197,7 +198,7 @@ function appError(msg) {
 }
 addEventListener('error', e => appError(e.message));
 addEventListener('unhandledrejection', e => appError(String(e.reason && e.reason.message || e.reason)));
-function sendNet() { clearTimeout(netTimer); netTimer = setTimeout(() => { if (!W) return; const n = buildNet(); S.netInfo = n; renderStatus._d = 0; setTimeout(() => doctorRun(true), 0); W.postMessage({ type: 'net', net: { N: n.N, elements: n.elements, observe: n.observe, fmax: n.fmax, fmin: n.fmin } }); }, 40); }
+function sendNet() { clearTimeout(netTimer); netTimer = setTimeout(() => { if (!W) return; const n = buildNet(); S.netInfo = n; renderStatus._d = 0; setTimeout(() => doctorRun(true), 0); W.postMessage({ type: 'net', net: { N: n.N, elements: n.elements, observe: n.observe, fmax: n.fmax, fmin: n.fmin, logic: n.logic } }); }, 40); }
 function setRun(on) {
   S.running = on; if (!on) { S.last = null; benchDisplays(); }   // no live figures left on the bench after stopping
   scCfg(); sendNet();
@@ -229,7 +230,7 @@ function renderBoard(refit = true) {
   for (const s of S.sockets) {
     if (s.kind === 'bb') { h += `<use class="sock" data-id="${s.id}" href="#skB" x="${s.x - 6}" y="${s.y - 6}" width="12" height="12"/>`; continue; }
     if (s.kind === 'post') { h += `<circle cx="${s.x}" cy="${s.y + 3}" r="27" fill="#000" opacity=".4"/><circle cx="${s.x}" cy="${s.y}" r="25" fill="${s.post}" stroke="rgba(0,0,0,.5)" stroke-width="2"/>${Array.from({ length: 12 }, (_, i) => { const a = i * Math.PI / 6; return `<path d="M${s.x + 21 * Math.cos(a)} ${s.y + 21 * Math.sin(a)}L${s.x + 25 * Math.cos(a)} ${s.y + 25 * Math.sin(a)}" stroke="rgba(0,0,0,.35)" stroke-width="2"/>`; }).join('')}<circle cx="${s.x}" cy="${s.y}" r="25" fill="url(#gPlug)"/><use class="sock" data-id="${s.id}" href="#sk" x="${s.x - 12}" y="${s.y - 12}" width="24" height="24"/>`; continue; }
-    const r = s.kind === 'grid' ? 9.5 : 11;
+    const r = s.kind === 'grid' ? 9.5 : s.kind === 'jack' ? 6.5 : 11;
     if (s.kind === 'grid' && S.board === 'B1') {           // small plug-in holes printed around each node
       const hp = B.pitch * 0.3; h += `<g fill="#0a1428">` + [[hp, 0], [-hp, 0], [0, hp], [0, -hp]].map(([dx, dy]) => `<circle cx="${s.x + dx}" cy="${s.y + dy}" r="2.3"/>`).join('') + '</g>';
     }
@@ -463,6 +464,9 @@ function powerPanel() {
       else h += `<small>Vph = ${s.Vph} Vrms, VL = ${(s.Vph * Math.sqrt(3)).toFixed(1)} Vrms, f = ${s.f} Hz</small>`;
     }
     if (s.kind === 'dc') h += `<small>${s.V} V, I<sub>lim</sub> ${s.Ilim} A${s.floating ? (ar ? ' — معزول' : ' — floating') : ''}</small>`;
+    if (s.kind === 'd5in') { const d = P.src.d5; h += `<div class="row">${d.sw.map((v, i) => `<button class="${v ? 'on' : ''}" onclick="d5Toggle(${i})">S${i} ${v ? 'H' : 'L'}</button>`).join('')}</div><div class="row">${[0, 1].map(i => `<button onpointerdown="d5Key(${i},1)" onpointerup="d5Key(${i},0)" onpointerleave="d5Key(${i},0)">${ar ? 'نبضة' : 'Pulse'} ${i + 1}</button>`).join('')}</div>`; }
+    if (s.kind === 'd5clk') h += `<label>F = ${fmtSI(P.src.d5.clk, 'Hz')} <input type="range" min="0" max="4" step="0.01" value="${Math.log10(P.src.d5.clk)}" oninput="d5Set('clk',+Math.pow(10,+this.value).toPrecision(3));this.previousSibling.textContent='F = '+fmtSI(S.P.src.d5.clk,'Hz')+' '"></label>`;
+    if (s.kind === 'd5logic') h += `<label>${ar ? 'زمن المونوفلوب' : 'Monoflop time'} = ${fmtSI(P.src.d5.mono, 's')} <input type="range" min="${Math.log10(0.05)}" max="${Math.log10(5)}" step="0.01" value="${Math.log10(P.src.d5.mono)}" oninput="d5Set('mono',+Math.pow(10,+this.value).toPrecision(3));this.previousSibling.textContent='${ar ? 'زمن المونوفلوب' : 'Monoflop time'} = '+fmtSI(S.P.src.d5.mono,'s')+' '"></label><label class="chk"><input type="checkbox" ${P.src.d5.hex ? 'checked' : ''} onchange="d5Hex()"> ${ar ? 'شاشة 7 مقاطع: سداسي عشري (Hex)' : '7-segment: hexadecimal'}</label>`;
     if (s.kind === 'ac') h += `<small>${s.Vrms} Vrms, ${s.f} Hz${ar ? ' — مخرج معزول' : ' — isolated output'}</small>`;
     const I = S.last && S.last.el && S.last.el['S_' + id];
     if (I && P.mains) h += `<small class="live">I = ${fmtSI(I.Imean, 'A')} (rms ${fmtSI(I.Irms, 'A')})${s.Ilim && Math.abs(I.Imean) > 0.97 * s.Ilim ? ' ⚠ CC' : ''}</small>`;
@@ -484,6 +488,7 @@ function updateBoardDisplays() {
   set('lcdGen', on ? `${{ sine: 'Sinus', tri: 'Dreieck', square: 'Rechteck', ttl: 'TTL' }[g.kind]} ${f >= 1000 ? (f / 1000).toFixed(2) + 'kHz' : f.toFixed(1) + 'Hz'}` : '');
   set('lcdGen2', on ? `Up= ${g.amp.toFixed(2)}V` : '');
   set('lcd3p', on ? `Frequenz:  ${P.src.tp.f}Hz` : ''); set('lcd3p2', on ? `${P.src.tp.V > 0 ? 'EIN' : 'AUS'} Ueff= ${(P.src.tp.V || 0).toFixed(2)}` : '');
+  d5Live();
 }
 
 // ---------- experiments (guides only: the trainee builds every circuit) ----------

@@ -24,6 +24,7 @@ function buildNet() {
     for (const e of D.net(c, n, nn)) add(e);
   }
   sourceElems(P, B, nodeOf, add);
+  const fclk = B.logic ? d5Elems(P, keyOf, nodeOf, add, obs) : 0;
   benchElems(P, nodeOf, add);
   for (const M of ['M1', 'M2', 'M3']) {
     const m = P.inst[M], D = METERS[m.model]; if (m.dial === 'OFF' || !m.red || !m.black) continue;
@@ -50,7 +51,7 @@ function buildNet() {
   if (P.mains) for (const s of B.sources) { if (s.kind === 'ac') fr.push(s.f); if (s.kind === '3ph' && P.src.tp.V > 0) fr.push(P.src.tp.f); if (s.kind === 'gen') fr.push(P.src.gen.fixed1k ? 1000 : P.src.gen.f); }
   for (const c of P.comps) if (c.type === 'XO') fr.push(c.p.f);
   instrBuild(P, keyOf, nodeOf, add, obs, nn, fr.length ? Math.min(...fr) : 50);
-  return { N, elements: els, observe: obs, fmax: fr.length ? Math.max(...fr) : 0, fmin: fr.length ? Math.min(...fr) : 0, nodeOf, keyRoot: f, idx };
+  return { N, elements: els, observe: obs, fmax: fr.length ? Math.max(...fr) : 0, fmin: fr.length ? Math.min(...fr) : 0, logic: B.logic ? Math.max(fclk, 1) : 0, nodeOf, keyRoot: f, idx };
 }
 
 // ---------- drawing ----------

@@ -48,7 +48,37 @@ const DIG = {   // pins: inputs first, then outputs, then VCC, GND
   CNT4: { ins: 2, outs: 4, clk: 0, f: (i, s, edge) => { if (!i[1]) s.c = 0; else if (edge[0]) s.c = ((s.c || 0) + 1) & 15; const c = s.c || 0; return [c & 1, c & 2, c & 4, c & 8].map(Boolean); } },
   MUX4: { ins: 6, outs: 1, f: i => [i[(i[4] ? 1 : 0) + (i[5] ? 2 : 0)]] },
   DEC24: { ins: 3, outs: 4, f: i => { const k = (i[0] ? 1 : 0) + (i[1] ? 2 : 0); return [0, 1, 2, 3].map(j => !(!i[2] && j === k)); } },
-  SR4: { ins: 3, outs: 4, clk: 1, f: (i, s, edge) => { if (!i[2]) s.r = [0, 0, 0, 0]; else if (edge[1]) s.r = [i[0] ? 1 : 0, ...(s.r || [0, 0, 0, 0]).slice(0, 3)]; return (s.r || [0, 0, 0, 0]).map(Boolean); } }
+  SR4: { ins: 3, outs: 4, clk: 1, f: (i, s, edge) => { if (!i[2]) s.r = [0, 0, 0, 0]; else if (edge[1]) s.r = [i[0] ? 1 : 0, ...(s.r || [0, 0, 0, 0]).slice(0, 3)]; return (s.r || [0, 0, 0, 0]).map(Boolean); } },
+  // Board 5 (digital trainer) blocks: gates with true and inverted outputs, flip-flops, counters, adder, monoflop
+  AND2N: { ins: 2, outs: 2, f: i => { const y = i[0] && i[1]; return [y, !y]; } }, AND4N: { ins: 4, outs: 2, f: i => { const y = i.every(Boolean); return [y, !y]; } },
+  OR2N: { ins: 2, outs: 2, f: i => { const y = i[0] || i[1]; return [y, !y]; } }, OR4N: { ins: 4, outs: 2, f: i => { const y = i.some(Boolean); return [y, !y]; } },
+  JKSR: { ins: 5, outs: 2, f: (i, s, edge, fall) => {           // S̅ J C K R̅: asynchronous set/reset (active low), J/K taken on the falling clock edge
+    const [S, J, , K, R] = i;
+    if (!S && !R) return [true, true];
+    if (!S) s.q = true; else if (!R) s.q = false; else if (fall[2]) s.q = J && K ? !s.q : J ? true : K ? false : !!s.q;
+    return [!!s.q, !s.q];
+  } },
+  JKR: { ins: 4, outs: 2, f: (i, s, edge, fall) => {            // J C K R̅
+    const [J, , K, R] = i;
+    if (!R) s.q = false; else if (fall[1]) s.q = J && K ? !s.q : J ? true : K ? false : !!s.q;
+    return [!!s.q, !s.q];
+  } },
+  UDC: { ins: 8, outs: 6, f: (i, s, edge) => {                   // EN U/D C LD̅ A B C D → Max/Min, RCO, QA–QD; load is asynchronous
+    const [EN, UP, , LD] = i; let c = s.c || 0;
+    if (!LD) c = (i[4] ? 1 : 0) + (i[5] ? 2 : 0) + (i[6] ? 4 : 0) + (i[7] ? 8 : 0);
+    else if (EN && edge[2]) c = (c + (UP ? 1 : 15)) & 15;
+    s.c = c; const mm = UP ? c === 15 : c === 0;
+    return [mm, mm && EN, c & 1, c & 2, c & 4, c & 8].map(Boolean);
+  } },
+  BCD: { ins: 2, outs: 4, f: (i, s, edge) => { if (i[1] && edge[0]) s.c = ((s.c || 0) + 1) % 10; const c = s.c || 0; return [c & 1, c & 2, c & 4, c & 8].map(Boolean); } },
+  ADD4: { ins: 9, outs: 5, f: i => {
+    const x = i.slice(0, 4).reduce((a, b, k) => a + (b ? 1 << k : 0), 0), y = i.slice(4, 8).reduce((a, b, k) => a + (b ? 1 << k : 0), 0), r = x + y + (i[8] ? 1 : 0);
+    return [r & 1, r & 2, r & 4, r & 8, r & 16].map(Boolean);
+  } },
+  MONO: { ins: 2, outs: 2, f: (i, s, edge, fall, t, p) => {       // retriggerable monoflop: ↑ on A or ↓ on B starts a pulse of p.T seconds
+    if (edge[0] || fall[1]) s.until = t + p.T;
+    const q = s.until != null && t < s.until; return [q, !q];
+  } }
 };
 const DEVICES = {
   // single-pole op-amp macro-model: input resistance, slew-limited transconductance into an RC (sets A0 and GBW),
@@ -84,8 +114,9 @@ const DEVICES = {
     stamp(sim, e) {
       const D = DIG[e.p.fn], n = e.n, s = e.s, v = sim.v, vcc = n.length - 2, gnd = n.length - 1, lo = v[n[gnd]], hi = v[n[vcc]];
       const ins = Array.from({ length: D.ins }, (_, k) => bit(v[n[k]], lo, hi));
-      const edge = ins.map((b, k) => b && !(s.prev || [])[k]);
-      if (!s.out || s._t !== sim.t) { s.out = D.f(ins, s, edge); s.prev = ins; s._t = sim.t; }
+      const edge = ins.map((b, k) => b && !(s.prev || [])[k]), fall = ins.map((b, k) => !b && !!(s.prev || [])[k]);
+      // the first step after a rebuild starts from zero node voltages: keep the carried outputs and edge memory until a real solution exists
+      if (!s.out || (s._t !== sim.t && !(sim.first && s.prev))) { s.out = D.f(ins, s, edge, fall, sim.t, e.p); s.prev = ins; s._t = sim.t; }
       s.out.forEach((o, k) => digOut(sim, e, D.ins + k, o, vcc, gnd, e.p.Rout));
       sim.G(n[vcc], n[gnd], 1e-6);
     }

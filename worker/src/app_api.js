@@ -2,7 +2,7 @@
 import { now, rand, clean, fail, limited, audit, sendMail, mailReady } from './core.js';
 import { KB_DIRECT, kbMatch, kbText } from './kb.js';
 
-const BOARDS = ['B1', 'B2', 'B3', 'B4'];
+const BOARDS = ['B1', 'B2', 'B3', 'B4', 'B5'];
 const STATUS = ['new', 'review', 'work', 'info', 'solved', 'closed'];
 const num = v => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 const staff = u => ['owner', 'admin', 'supervisor'].includes(u.role);

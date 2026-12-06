@@ -11,6 +11,7 @@ function timing() {
   const Wd = 10 * cfg.tdiv;                       // one screen; the batch holds two screens plus the horizontal offset
   const D = Math.max(2 * Wd + 2 * Math.abs(cfg.hpos || 0), net.fmin ? 3 / net.fmin : 0.02);
   let dt = Wd / 1000; if (net.fmax) dt = Math.min(dt, 1 / (net.fmax * 100));
+  if (net.logic) dt = Math.max(dt, Math.min(2e-4, 1 / (net.logic * 40)));   // logic trainer: 40 steps per clock period is enough
   if (D / dt > 40000) dt = D / 40000;
   return { D, dt, n: Math.max(10, Math.round(D / dt)) };
 }

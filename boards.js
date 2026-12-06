@@ -202,5 +202,6 @@ function boardArt(id) {
       g += Array.from({ length: 13 }, (_, j) => Array.from({ length: 13 }, (_, i) => `<circle cx="${730 + 47 * i + 23.5}" cy="${70 + 50 * j}" r="3" fill="#2a2a2a"/>`).join('')).join('') + Array.from({ length: 12 }, (_, j) => Array.from({ length: 14 }, (_, i) => `<circle cx="${730 + 47 * i}" cy="${70 + 50 * j + 25}" r="3" fill="#2a2a2a"/>`).join('')).join('');
     }
   }
+  if (id === 'B5') g += B5.art;                          // board5.js
   return g;
 }
