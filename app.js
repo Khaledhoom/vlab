@@ -89,7 +89,7 @@ function cleanVal(v, depth = 0) {
 const PARAM_LIM = {
   R: [1e-3, 1e10, 'Ω'], C: [1e-15, 10, 'F'], L: [1e-12, 1e3, 'H'], L1: [1e-12, 1e3, 'H'], L2: [1e-12, 1e3, 'H'], k: [0, 0.9999, ''], P: [1e-4, 1e5, 'W'], Pmax: [1e-4, 1e5, 'W'], Prated: [1e-4, 1e5, 'W'],
   Vmax: [0, 1e5, 'V'], IS: [1e-30, 1e-2, 'A'], N: [0.3, 10, ''], RS: [0, 1e4, 'Ω'], BV: [0.1, 1e5, 'V'], IBV: [1e-15, 10, 'A'], Imax: [1e-7, 1e4, 'A'], Icmax: [1e-7, 1e4, 'A'],
-  BF: [0.1, 1e5, ''], BR: [0.01, 1e5, ''], Vth: [-100, 100, 'V'], K: [1e-9, 1e4, 'A/V²'], lam: [0, 1, '1/V'], Rth: [0, 1e4, '°C/W'], Vp: [-100, 100, 'V'], Idss: [1e-9, 1e3, 'A'],
+  BF: [0.1, 1e5, ''], BR: [0.01, 1e5, ''], VAF: [1, 1e4, 'V'], Vth: [-100, 100, 'V'], K: [1e-9, 1e4, 'A/V²'], lam: [0, 1, '1/V'], Rth: [0, 1e4, '°C/W'], Vp: [-100, 100, 'V'], Idss: [1e-9, 1e3, 'A'],
   In: [1e-4, 1e4, 'A'], pos: [0, 1, ''], T: [-55, 300, '°C'], lux: [0, 2e5, 'lx'], Rc: [1e-3, 1e8, 'Ω'], Rh: [1e-3, 1e8, 'Ω'], tau: [1e-6, 1e3, 's'], Rdc: [0, 1e8, 'Ω'], f: [1e-3, 1e9, 'Hz']
 };
 function paramOK(k, v, def) {              // true when v is a finite number inside the engineering range of parameter k
@@ -130,7 +130,8 @@ function sanitizeProject(raw, b) {
   bn.ps.forEach(c => { c.v = inRange(c.v, 0, 30, 5); c.i = inRange(c.i, 0.001, 3, 0.5); c.ovp = inRange(c.ovp, 1, 32, 31); c.trip = c.trip === 'OVP' || c.trip === 'OCP' ? c.trip : ''; });
   Object.assign(bn.fg, { f: inRange(bn.fg.f, 0.1, 1e6, 1000), vpp: inRange(bn.fg.vpp, 0, 20, 2), offs: inRange(bn.fg.offs, -10, 10, 0), duty: inRange(bn.fg.duty, 0.01, 0.99, 0.5), phase: inRange(bn.fg.phase, 0, 360, 0) });
   if (!['sine', 'square', 'tri', 'saw', 'pulse'].includes(bn.fg.kind)) bn.fg.kind = 'sine';
-  Object.assign(bn.ac, { v: inRange(bn.ac.v, 0, 30, 12), f: [50, 60].includes(bn.ac.f) ? bn.ac.f : 60 });
+  bn.ac.mains = bn.ac.mains === true;                 // 220 V 60 Hz outlet (transformer primary only)
+  Object.assign(bn.ac, bn.ac.mains ? { v: 220, f: 60 } : { v: inRange(bn.ac.v, 0, 30, 12), f: [50, 60].includes(bn.ac.f) ? bn.ac.f : 60 });
   if (!(typeof P.exp === 'string' && /^\w{1,30}$/.test(P.exp))) delete P.exp;          // the library experiment this project was built from
   const T = P.test;                                                                         // a practical test in progress or finished
   if (!(T && typeof T === 'object' && T.exp === P.exp && expById(T.exp) && T.vals && typeof T.vals === 'object' && T.ans && typeof T.ans === 'object' && Number.isFinite(T.t0))) delete P.test;
@@ -641,9 +642,8 @@ function meterReading(M) {
     if (!I) return m.fuseOK && m.fuseOK[m.jack] === false ? { v: 'OL', u: '', mode: ar ? 'الفيوز منصهر' : 'fuse blown' } : { v: '----', u: 'A', mode: ar ? 'بانتظار أول قراءة' : 'waiting for a sample' };
     const ac = m.dial === 'AAC' || acSel, x = ac ? (ut ? I.acrms : I.rms) : I.mean;
     if (!ut && m.dial === 'AAC' && m.sel) return { ...fmtHz(I.freq), mode: 'Hz' };
-    const rg = ut ? (m.dial === 'UA' ? R.UA : m.dial === 'MA' ? R.MA : R.A) : R.A, f = fmtCounts(x, rg, cn, 'A');
-    if (!ut && Math.abs(x) >= 6 && f.t !== 'OL') return { v: x.toFixed(2), u: 'A', mode: (ac ? 'AC' : 'DC') + (Math.abs(x) > 10 ? (ar ? ' — فوق 10A: 30 ثانية كحد أقصى، دقة غير محددة' : ' — above 10 A: 30 s max, unspecified') : '') };   // 10.00 A range
-    return { v: f.t, u: f.u, mode: ac ? 'AC' : 'DC' };
+    const rg = ut ? (m.dial === 'UA' ? R.UA : m.dial === 'MA' ? R.MA : R.A) : R.A, f = fmtCounts(x, rg, cn, 'A', D.res.A);
+    return { v: f.t, u: f.u, mode: (ac ? 'AC' : 'DC') + (!ut && Math.abs(x) > 10 && f.t !== 'OL' ? (ar ? ' — فوق 10A: 30 ثانية كحد أقصى، دقة غير محددة' : ' — above 10 A: 30 s max, unspecified') : '') };
   }
   if (m.jack !== 'V') return { v: '0.000', u: '', mode: ar ? 'المجس الأحمر في منفذ التيار!' : 'red lead in current jack!' };
   if (m.dial === 'CAP') { if (m._cap == null) return { v: '----', u: 'F', mode: '⊣⊢' }; if (!isFinite(m._cap) || m._cap > 9999e-6) return { v: 'OL', u: 'F', mode: '⊣⊢' }; const f = fmtCounts(m._cap, [1e-6, 10e-6, 100e-6, 9999e-6], 1000, 'F'); return { v: f.t, u: f.u, mode: '⊣⊢' }; }
@@ -654,17 +654,17 @@ function meterReading(M) {
     if (!O) return { v: '----', u: 'Ω', mode: ar ? 'بانتظار أول قراءة' : 'waiting for a sample' };
     const Iq = O.mean, r = Iq > 1e-12 ? V.mean / Iq : Infinity;
     if (cont) { const f = fmtCounts(r, R.CONT, cn, 'Ω'); return { v: f.t, u: f.u, mode: '•)))', beep: r < D.contOn }; }
-    const f = fmtCounts(r < 0 ? NaN : r, R.OHM, cn, 'Ω'); return { v: f.t, u: f.u, mode: 'Ω' };
+    const f = fmtCounts(r < 0 ? NaN : r, R.OHM, cn, 'Ω', D.res.OHM); return { v: f.t, u: f.u, mode: 'Ω', raw: r };
   }
-  if (m.dial === 'LOZ') { const dc = Math.abs(V.mean) >= V.acrms; const f = fmtCounts(dc ? V.mean : V.rms, R.V, cn, 'V'); return { v: f.t, u: f.u, mode: 'LoZ ' + (dc ? 'DC' : 'AC') }; }
+  const band = D.acBand && V.freq && (V.freq < D.acBand[0] || V.freq > D.acBand[1]) ? (ar ? ' (خارج نطاق التردد المحدد)' : ' (outside specified band)') : '';
+  if (m.dial === 'LOZ') { const dc = Math.abs(V.mean) >= V.acrms; const f = fmtCounts(dc ? V.mean : V.rms, R.V, cn, 'V', D.res.V); return { v: f.t, u: f.u, mode: 'LoZ ' + (dc ? 'DC' : 'AC' + band) }; }
   if (m.dial === 'VAC' || ((m.dial === 'MV') && acSel)) {
     if (!ut && m.sel) return { ...fmtHz(V.freq), mode: 'Hz' };
-    const f = fmtCounts(V.acrms, m.dial === 'MV' ? R.MV : R.V, cn, 'V');
-    const band = D.acBand && V.freq && (V.freq < D.acBand[0] || V.freq > D.acBand[1]) ? (ar ? ' (خارج نطاق التردد المحدد)' : ' (outside specified band)') : '';
+    const f = fmtCounts(V.acrms, m.dial === 'MV' ? R.MV : R.V, cn, 'V', D.res.V);
     return { v: f.t, u: f.u, mode: 'AC' + band };
   }
-  if (m.dial === 'MVDC' && m.sel) { const f = fmtCounts(V.rms, R.MV, cn, 'V'); return { v: f.t, u: f.u, mode: 'AC mV' }; }   // Fluke: AC mV is true-rms, dc-coupled
-  const f = fmtCounts(V.mean, m.dial === 'MVDC' || m.dial === 'MV' ? R.MV : R.V, cn, 'V');
+  if (m.dial === 'MVDC' && m.sel) { const f = fmtCounts(V.rms, R.MV, cn, 'V'); return { v: f.t, u: f.u, mode: 'AC mV' + band }; }   // Fluke: AC mV is true-rms, dc-coupled
+  const f = fmtCounts(V.mean, m.dial === 'MVDC' || m.dial === 'MV' ? R.MV : R.V, cn, 'V', D.res.V);
   return { v: f.t, u: f.u, mode: 'DC' };
 }
 function fmtHz(f) { if (!f) return { v: '0.00', u: 'Hz' }; return f >= 1000 ? { v: (f / 1000).toFixed(3), u: 'kHz' } : { v: f.toFixed(2), u: 'Hz' }; }
@@ -763,19 +763,19 @@ function closeModal() { $('#modal').classList.remove('show'); }
 function about() {
   const ar = S.lang === 'ar', I = IDENT;
   const rows = ar ? [
-    ['✔', 'محرك محاكاة MNA (نيوتن-رافسون + تكامل شبه منحرف) في Web Worker: 58 اختبارًا علميًا ناجحًا مقابل الحلول النظرية، و18 مقارنة مطابقة مع محاكي ngspice-42 المستقل (أكبر فرق 0.01%)، وتصدير Netlist SPICE للتحقق الخارجي'], ['✔', 'أربعة بوردات مستقلة (ثلاث لوحات تدريب + محطة التجارب الحرة)، تبدأ فارغة، مشروع مستقل لكل بورد، حفظ تلقائي وسجل إصدارات وتراجع/إعادة'],
+    ['✔', 'محرك محاكاة MNA (نيوتن-رافسون + تكامل شبه منحرف) في Web Worker: 58 اختبارًا علميًا ناجحًا مقابل الحلول النظرية، و20 مقارنة مطابقة مع محاكي ngspice-42 المستقل (أكبر فرق 0.01%)، وتصدير Netlist SPICE للتحقق الخارجي'], ['✔', 'أربعة بوردات مستقلة (ثلاث لوحات تدريب + محطة التجارب الحرة)، تبدأ فارغة، مشروع مستقل لكل بورد، حفظ تلقائي وسجل إصدارات وتراجع/إعادة'],
     ['✔', 'ثمانية ألوان أسلاك، مكتبة عناصر (مقاومات، مكثفات، ملفات، دايودات، ترانزستورات، مفتاح، جسر توصيل)'], ['✔', 'ملتيميتران Fluke 117 وملتيميتر UNI-T UT139A مستقلة، وأوسيلسكوب TDS 2002B بلوحة أمامية كاملة: قوائم جانبية، 11 نوع قياس آلي، مؤشرات، MATH (جمع/طرح/FFT)، متوسط، استمرارية عرض، XY، التقاط مفرد'],
     ['✔', 'قياس السعة في Fluke 117 (حقن تيار متردد ثم حساب C)'], ['◐', 'المعايرة: الأجهزة محاكاة تعليمية لا معايرة مخبرية. المُمثَّل من مواصفات المصنع المنشورة: عدد العدّات (6000 لـ Fluke 117 و1999 لـ UT139A)، النطاقات، مقاومة الدخل، حد الاستمرارية، حد اختبار الدايود، فيوزات المنافذ، ونطاقات VOLTS/DIV وSEC/DIV للأوسيلسكوب. واقعية القياس اختيارية: خطأ ضمن دقة الصانع المنشورة (Fluke 117 وUT139A)، ورجفة الرقم الأخير، وللأوسيلسكوب ربح ±3% ودقة 8 بت وضجيج. غير المُمثَّل: الاستجابة الترددية للجهاز، عرض النطاق 60 MHz، ومعدل العينات 1 GS/s'],
     ['✔', 'المتدرب الآلي داخل البرنامج: يعرف أقسام البرنامج ويقرأ الدائرة الحالية وقياساتها عند موافقة المتدرب، مع وضع تعليمي خطوة بخطوة'], ['✔', 'التذاكر: تُحفظ في قاعدة بيانات البرنامج، ولا يرى المتدرب إلا تذاكره، ولوحة مشرف لتغيير الحالة والرد والتصدير مع سجل لعمليات الإدارة'],
     ['⏳', 'إرسال إشعار بريدي آلي إلى البريد الجامعي — يحتاج خادم SMTP (حاليًا تظهر التذاكر في لوحة المشرف، وزر البريد متاح عند تعذر قاعدة البيانات)'],
-    ['✔', 'مكتبة 26 تجربة تُركّب نفسها على Board 4، ونتائج كل منها مطابقة للحساب النظري في الاختبارات الآلية'], ['✔', 'مركز الشروحات الهندسية: استخدام الموقع، والبوردات، و98 عنصرًا، والتجارب؛ الفيديو يُضاف من المالكين (أصلي أو مرخّص)'],
+    ['✔', `مكتبة ${EXP_LIB.length} تجربة، منها تجارب المقرر 1–11، تُركّب نفسها على Board 4، ونتائج كل منها مطابقة للحساب النظري في الاختبارات الآلية`], ['✔', `مركز الشروحات الهندسية: استخدام الموقع، والبوردات، و${Object.keys(PARTS).length} عنصرًا، والتجارب؛ الفيديو يُضاف من المالكين (أصلي أو مرخّص)`],
     ['✔', 'المتدرب الآلي: أوامر مباشرة بأزرار وتأكيد قبل الحذف، ويقرأ نتائج فحص الدائرة والتجربة المحمّلة'], ['✔', 'اختبارات عملية بدرجة: قيم عناصر خاصة بكل محاولة، تصحيح الحساب والقراءة، ونتائج يراها المشرفون'], ['✔', 'تقرير التجربة ملف PDF مباشر، بالإضافة إلى HTML والطباعة'], ['◐', 'نظام الحسابات ولوحة المالكين وإدارة المحتوى: مكتملة ومختبرة؛ التشغيل على الإنترنت ينتظر نطاق المالكين واستضافتهم']] : [
-    ['✔', 'MNA engine (Newton-Raphson + trapezoidal) in a Web Worker: 58 scientific tests passed against theory, 18 matched comparisons with the independent ngspice-42 simulator (max Δ 0.01%), SPICE netlist export for external verification'], ['✔', 'Four independent boards (three trainers + free prototyping station), empty at start, separate projects, autosave, version history, undo/redo'],
+    ['✔', 'MNA engine (Newton-Raphson + trapezoidal) in a Web Worker: 58 scientific tests passed against theory, 20 matched comparisons with the independent ngspice-42 simulator (max Δ 0.01%), SPICE netlist export for external verification'], ['✔', 'Four independent boards (three trainers + free prototyping station), empty at start, separate projects, autosave, version history, undo/redo'],
     ['✔', '8 wire colours; parts library (R, C, L, diodes, BJTs, switch, jumper)'], ['✔', 'Two Fluke 117, one UNI-T UT139A, TDS 2002B-style 2-channel scope with full front panel: soft menus, MEASURE (11 types), cursors, MATH ±/FFT, average, persistence, XY, single sequence'],
     ['✔', 'Fluke 117 capacitance (AC excitation, C computed from impedance)'], ['◐', 'Calibration: the instruments are educational simulations, not laboratory-calibrated. Modelled from published specifications: display counts (6000 Fluke 117, 1999 UT139A), ranges, input impedance, continuity threshold, diode-test limit, jack fuses, scope VOLTS/DIV and SEC/DIV ranges. Optional measurement realism: errors within the published accuracy (Fluke 117, UT139A), last-digit flicker, scope ±3 % gain, 8-bit resolution and noise. Not modelled: instrument frequency response, 60 MHz bandwidth, 1 GS/s sampling'],
     ['✔', 'Built-in AI engineering assistant: knows the program, reads the current circuit and readings with the trainee\'s consent, step-by-step teaching mode'], ['✔', 'Tickets stored in the program database; trainees see only their own; supervisor panel with status, replies, CSV export and an admin log'],
     ['⏳', 'Automatic e-mail notification to the college address — needs an SMTP server (tickets appear in the supervisor panel meanwhile)'],
-    ['✔', 'Library of 26 experiments that build themselves on Board 4; each matches theory in the automated tests'], ['✔', 'Engineering tutorials centre: site usage, boards, 98 parts, experiments; videos added by the owners (original or licensed)'],
+    ['✔', `Library of ${EXP_LIB.length} experiments, including course experiments 1–11, that build themselves on Board 4; each matches theory in the automated tests`], ['✔', `Engineering tutorials centre: site usage, boards, ${Object.keys(PARTS).length} parts, experiments; videos added by the owners (original or licensed)`],
     ['✔', 'AI Engineering Assistant: direct commands as buttons, confirmation before deleting; reads circuit-doctor findings and the loaded experiment'], ['✔', 'Graded practical tests: own part values per attempt, calculation and reading graded, results visible to supervisors'], ['✔', 'Lab report as a direct PDF file, besides HTML and printing'], ['◐', 'Accounts, owners\' dashboard and content management: complete and tested; going live waits for the owners\' domain and hosting']];
   modal(t('about'), `<div class="logoSlot"><img src="__LOGO__" alt="TVTC"></div><h3>${I[S.lang].app}</h3><p>${I[S.lang].org}<br>${I[S.lang].college}</p>
     <p><b>${ar ? 'إعداد المتدربين' : 'Prepared by'}:</b> ${I.trainees.join(' — ')}</p><p><b>${ar ? 'البريد المعتمد' : 'Contact'}:</b> ${I.email}</p>

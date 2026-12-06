@@ -1,9 +1,9 @@
 // ===== SPICE netlist export: the circuit currently on the board as an ngspice/LTspice deck =====
 // Built from the same element list the lab engine solves (buildNet), so both simulators see one circuit.
-// Exact for R, C, L, coupled windings, sources, diodes, BJTs (Ebers-Moll = SPICE Gummel-Poon with defaults);
+// Exact for R, C, L, coupled windings, sources, diodes, BJTs (Ebers-Moll, plus the Early voltage VAF where a part has one = SPICE Gummel-Poon with defaults);
 // FETs map to level-1 / Shichman-Hodges (the lab smooths the threshold corner); behavioural ICs are listed, not exported.
-const SPICE_SKIP = /^(M\d_|X\d|SC|CH\d)/;       // instrument loading is left out: the deck describes the circuit itself
-function spiceNum(x) { return Number(x).toPrecision(7).replace(/\.?0+(e|$)/, '$1'); }
+// Instrument loading (ammeter shunts, voltmeter and scope input resistance, ohmmeter source) is exported: it is part of the measured circuit.
+function spiceNum(x) { return Number(x).toPrecision(7).replace(/(\.\d*?)0+(e|$)/, '$1$2').replace(/\.(e|$)/, '$1'); }   // trailing zeros only after a decimal point (1e6 → 1000000)
 function spiceWave(w) {
   const f = w.freq || 1, T = 1 / f, ph = ((w.phase || 0) % 360 + 360) % 360, td = ph ? (1 - ph / 360) * T : 0, o = w.offs || 0, A = w.amp || 0, d = w.duty == null ? 0.5 : w.duty, e = T * 1e-4;
   switch (w.kind) {
@@ -23,7 +23,6 @@ function spiceDeck() {
   const model = (kind, params) => { const body = Object.entries(params).filter(([, v]) => v != null).map(([k, v]) => `${k}=${spiceNum(v)}`).join(' '), key = kind + body;
     if (!models.has(key)) models.set(key, { n: `${kind === 'D' ? 'DM' : kind}${models.size + 1}`, line: `${kind}(${body})` }); return models.get(key).n; };
   for (const e of net.elements) {
-    if (SPICE_SKIP.test(e.id)) continue;
     const p = e.p, n = e.n.map(node), id = name(e.id);
     switch (e.type) {
       case 'R': L.push(`R${id} ${n[0]} ${n[1]} ${spiceNum(Math.max(p.R, 1e-6))}`); break;
@@ -37,7 +36,7 @@ function spiceDeck() {
         if (Number.isFinite(p.Ilim)) L.push(`* note: V${id} has a ${spiceNum(p.Ilim)} A current limit (CC mode) in the lab; SPICE source above is unlimited`); break; }
       case 'IS': if (p.ref) skipped.push(`${e.id} (controlled source)`); else L.push(`I${id} ${n[0]} ${n[1]} DC ${spiceNum(p.I)}`); break;
       case 'D': L.push(`D${id} ${n[0]} ${n[1]} ${model('D', { IS: p.IS, N: p.N || 1, RS: p.RS || null, BV: p.BV || null, IBV: p.BV ? (p.IBV || 1e-3) : null })}`); break;
-      case 'Q': L.push(`Q${id} ${n[0]} ${n[1]} ${n[2]} ${model(p.pol > 0 ? 'NPN' : 'PNP', { IS: p.IS, BF: p.BF, BR: p.BR })}`); break;
+      case 'Q': L.push(`Q${id} ${n[0]} ${n[1]} ${n[2]} ${model(p.pol > 0 ? 'NPN' : 'PNP', { IS: p.IS, BF: p.BF, BR: p.BR, VAF: p.VAF || null })}`); break;
       case 'M': L.push(`M${id} ${n[0]} ${n[1]} ${n[2]} ${n[2]} ${model(p.pol > 0 ? 'NMOS' : 'PMOS', { LEVEL: 1, VTO: p.pol * p.Vth, KP: p.K, LAMBDA: p.lam || 0 })} W=1 L=1`); break;
       case 'J': L.push(`J${id} ${n[0]} ${n[1]} ${n[2]} ${model(p.pol > 0 ? 'NJF' : 'PJF', { VTO: -Math.abs(p.Vp), BETA: p.Idss / (p.Vp * p.Vp), LAMBDA: p.lam || 0 })}`); break;
       default: skipped.push(`${e.id} (${e.type === 'DEV' ? p.dev : e.type})`);

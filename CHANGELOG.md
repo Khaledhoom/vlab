@@ -3,6 +3,18 @@
 Every defect found by tests or review is recorded here with how it was found and how it was fixed.
 New bugs are tracked in GitHub Issues; once fixed they are summarised here.
 
+## 2026-12-06 — reviewed changes ported from the v5.2 fork
+- Course experiments 1–11 (15 pages, category «تجارب المقرر») with the manual's printed values; values the manual does
+  not print are marked as suggested. New parts AA118 (Ge), 1N4735A (6.2 V/1 W Zener), BC140 (with Early voltage VAF).
+  Six more library experiments: forward diode, LED, clipper, clamper, CE amplifier, capacitance and frequency.
+- BJT model: optional Early effect (VAF), exported to SPICE; parts without VAF solve exactly as before (ngspice 20/20).
+- Bench AC supply: 220 V 60 Hz mains outlet for a transformer primary; the circuit doctor flags anything else on it.
+- Fixed: SPICE export wrote 1e6 as "1" (trailing zeros stripped before the decimal point); instrument loading is now
+  exported. Circuit doctor warned on a pot wired as a rheostat and on 3-pin parts with two pins joined.
+- Meters: manual resolution (Fluke 40 MΩ 0.01 MΩ, 10 A 0.01 A; UT139A 600 V 1 V, 10 A 0.01 A); Fluke V~ outside
+  45 Hz–1 kHz flagged; realism uses the Fluke 600 Ω and 40 MΩ accuracies. Scope Freq/Period interpolate between
+  samples and use falling edges when only one rising edge is on screen.
+
 ## 2026-12-05 (12)
 - Experiments are built on the board the trainee picks (Board 4: placed automatically; Boards 1–3: bench and meters
   set, circuit built by hand, since their socket connections are unverified). The lab no longer switches boards by itself.

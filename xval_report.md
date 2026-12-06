@@ -8,6 +8,8 @@
 | NPN active VBE | 0.695399 | 0.695399 | 0.000% | PASS |
 | NPN active VCE | 7.18953 | 7.18953 | 0.000% | PASS |
 | NPN saturated VCE(sat) | 0.00947851 | 0.00947851 | 0.000% | PASS |
+| NPN Early effect IC @ VCE 2 V | 0.00573616 | 0.00573616 | 0.000% | PASS |
+| NPN Early effect IC @ VCE 20 V | 0.00663119 | 0.00663119 | 0.000% | PASS |
 | RC charge v(τ) | 3.16060 | 3.16060 | 0.000% | PASS |
 | RC charge v(5τ) | 4.96631 | 4.96631 | 0.000% | PASS |
 | Series RLC Ipk at f0 | 0.100000 | 0.0999980 | 0.002% | PASS |

@@ -11,7 +11,7 @@ const TEST_FIXED = new Set(['logicAnd']);          // gate output: a lower LED r
 const e12 = v => { const d = Math.pow(10, Math.floor(Math.log10(v))); return E12.reduce((b, x) => Math.abs(Math.log(x * d / v)) < Math.abs(Math.log(b / v)) ? x * d : b, d); };
 function testVariant(E, seed) {                       // part id → new value, from a seeded sequence
   let s = seed >>> 0; const rnd = () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296);
-  if (TEST_FIXED.has(E.id)) return {};
+  if (TEST_FIXED.has(E.id) || E.cat === 'course') return {};   // course experiments keep the manual's printed values
   const out = {};
   for (const [id, type, p] of E.parts) {
     const k = type === 'R' ? 'R' : type === 'CC' ? 'C' : null; if (!k) continue;

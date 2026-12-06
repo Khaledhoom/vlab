@@ -31,6 +31,13 @@ r = read(meter({ dial: 'OHM' }), { obs: { M1_V: V(2.5) } }); ok('ohms without a 
 r = read(meter({ dial: 'OHM' }), { obs: { M1_V: V(2.5), M1_O: V(0) } }); ok('open leads on ohms read OL', r.v === 'OL', r.v);
 r = read(meter({ dial: 'DIODE' }), { obs: { M1_V: V(0.62) } }); ok('diode test shows the forward drop in 1 mV steps (0.620 V)', r.v === '0.620', r.v);
 r = read(meter({ dial: 'DIODE' }), { obs: { M1_V: V(2.6) } }); ok('diode test above 2.0 V reads OL (Fluke 117 limit)', r.v === 'OL', r.v);
+// display resolution from the manuals, coarser than the counts imply on some ranges
+r = read(meter({ dial: 'OHM' }), { obs: { M1_V: V(2.4990), M1_O: V(2.4990 / 12.3456e6) } }); ok('Fluke 40 MΩ range shows 0.01 MΩ steps (12.35 MΩ)', r.v === '12.35' && r.u === 'MΩ', r.v + ' ' + r.u);
+r = read(meter({ model: 'UT139A' }), { obs: { M1_V: V(345.6) } }); ok('UT139A 600 V range shows 1 V steps (346 V)', r.v === '346', r.v);
+r = read(meter({ model: 'UT139A', dial: 'AA', jack: 'A' }), { obs: { M1_I: V(5.678) } }); ok('UT139A 10 A range shows 10 mA steps (5.68 A)', r.v === '5.68' && r.u === 'A', r.v + ' ' + r.u);
+r = read(meter({ dial: 'ADC', jack: 'A' }), { obs: { M1_I: V(7.5) } }); ok('Fluke 10.00 A range: 7.50 A', r.v === '7.50' && r.mode === 'DC', r.v + ' ' + r.mode);
+r = read(meter({ dial: 'ADC', jack: 'A' }), { obs: { M1_I: V(15) } }); ok('Fluke above 10 A: 15.00 A with the 30 s note', r.v === '15.00' && /above 10 A/.test(r.mode), r.v + ' ' + r.mode);
+r = read(meter({ dial: 'VAC' }), { obs: { M1_V: V(0, 1, 1, 2000) } }); ok('Fluke V~ above 1 kHz is flagged outside its specified band', /outside specified band/.test(r.mode), r.mode);
 // --- oscilloscope automatic measurements (sine 1 kHz, 3 V peak, +2 V offset, 200 samples per period)
 const dt = 5e-6, n = 2000, f = 1000, sine = ph => Array.from({ length: n }, (_, i) => 2 + 3 * Math.sin(2 * Math.PI * f * i * dt + ph));
 const a = sine(0), M = t => ctx.scMeasure(a, dt, t);
@@ -45,5 +52,7 @@ const sq = Array.from({ length: n }, (_, i) => (i * dt * f) % 1 < 0.25 ? 5 : 0);
 const rc = Array.from({ length: n }, (_, i) => { const t = (i * dt) % 1e-3; return t < 5e-4 ? 1 - Math.exp(-t / 5e-5) : Math.exp(-(t - 5e-4) / 5e-5); });
 ok('scope Rise time of an RC edge ≈ 2.2·τ = 110 µs', Math.abs(ctx.scMeasure(rc, dt, 'rise') - 2.2 * 5e-5) < 1e-5, ctx.scMeasure(rc, dt, 'rise'));
 ctx.SCR.frame = { chs: [a, sine(-Math.PI / 2)], dt }; ok('scope phase CH1→CH2 = 90° (CH2 lags)', Math.abs(Math.abs(ctx.scPhase()) - 90) < 2, ctx.scPhase());
+const odd = Array.from({ length: 1000 }, (_, i) => Math.sin(2 * Math.PI * f * i * 7e-6)); ok('scope Freq interpolates between samples (7 µs step, 1 kHz)', Math.abs(ctx.scMeasure(odd, 7e-6, 'freq') - 1000) < 0.5, ctx.scMeasure(odd, 7e-6, 'freq'));
+const one = Array.from({ length: 320 }, (_, i) => Math.cos(2 * Math.PI * f * i * dt)); ok('scope Period from falling edges when only one rising edge is on screen', Math.abs(ctx.scMeasure(one, dt, 'period') - 1e-3) < 2e-6, ctx.scMeasure(one, dt, 'period'));
 ok('scope flat line: Freq unavailable (?)', ctx.scMeasure(Array(n).fill(1.5), dt, 'freq') === null);
 console.log(`\n${bad ? bad + ' failed' : 'all passed'}`); process.exit(bad ? 1 : 0);

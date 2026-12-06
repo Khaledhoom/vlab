@@ -4,7 +4,7 @@
 // gain error, 8-bit vertical resolution and a little noise. Accuracy ±(% of reading + counts) from the manufacturers' data:
 // Fluke 117 technical data; UNI-T UT139 series specifications; Tektronix TDS2000B (DC gain ±3 %, 8-bit vertical).
 const REAL_SPEC = {
-  F117: { VDC: [0.5, 2], MVDC: [0.5, 2], MVAC: [1, 3], LOZ: [2, 3], VAC: [1, 3], OHM: [0.9, 1], DIODE: [0.9, 2], ADC: [1, 3], AAC: [1.5, 3], CAP: [1.9, 2] },
+  F117: { VDC: [0.5, 2], MVDC: [0.5, 2], MVAC: [1, 3], LOZ: [2, 3], VAC: [1, 3], OHM: [0.9, 1], OHM600: [0.9, 2], OHM40M: [5, 2], DIODE: [0.9, 2], ADC: [1, 3], AAC: [1.5, 3], CAP: [1.9, 2] },
   UT139A: { VDC: [0.5, 2], MV: [0.5, 2], VAC: [1, 3], OHM: [1, 2], UA: [0.7, 2], MA: [0.7, 2], AA: [0.7, 2], ACA: [1, 3] }
 };
 const REAL = { on: !!store.get('realism', false), seed: Math.floor(Math.random() * 2 ** 31), flick: {} };
@@ -20,6 +20,7 @@ function realSpec(M, r) {                             // [% of reading, counts] 
   const key = cur && /^AC/.test(r.mode || '') ? 'ACA' : m.dial === 'MVDC' && m.sel ? 'MVAC' : m.dial, sp = REAL_SPEC[m.model][key];
   if (!sp || (m.model === 'F117' && /Hz/.test(r.mode || ''))) return null;
   const V = S.last && S.last.obs[M + '_V'];               // Fluke: AC volts and AC mV 2 % + 3 from 500 Hz to 1 kHz, LoZ 4 % + 3
+  if (m.model === 'F117' && key === 'OHM' && r.raw != null) return r.raw >= 6e6 ? REAL_SPEC.F117.OHM40M : r.raw < 600 ? REAL_SPEC.F117.OHM600 : sp;   // 600 Ω and 40 MΩ ranges
   if (m.model === 'F117' && V && V.freq > 500 && ['VAC', 'MVAC', 'LOZ'].includes(key) && /AC/.test(r.mode || '')) return key === 'LOZ' ? [4, 3] : [2, 3];
   return sp;
 }

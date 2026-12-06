@@ -334,10 +334,12 @@ class Sim {
           s._vbe = vbe; s._vbc = vbc;
           const If = p.IS * (sexp(vbe / VT) - 1) + GMIN * vbe, gf = p.IS * dsexp(vbe / VT) / VT + GMIN;
           const Ir = p.IS * (sexp(vbc / VT) - 1) + GMIN * vbc, gr = p.IS * dsexp(vbc / VT) / VT + GMIN;
-          const k = 1 + 1 / p.BR;
-          const Ic = sg * (If - Ir * k), Ib = sg * (If / p.BF + Ir / p.BR), Ie = -(Ic + Ib);
+          // optional forward Early effect (Gummel-Poon with VAF only): Ict = (If − Ir)·(1 − vbc/VAF); parts without VAF are unchanged
+          const q = p.VAF ? Math.max(1 - vbc / p.VAF, 0.05) : 1, dq = p.VAF && 1 - vbc / p.VAF > 0.05 ? -1 / p.VAF : 0;
+          const Ic = sg * ((If - Ir) * q - Ir / p.BR), Ib = sg * (If / p.BF + Ir / p.BR), Ie = -(Ic + Ib);
           const Vb = v[B], Ve = Vb - sg * vbe, Vc = Vb - sg * vbc;
-          const Jc = [gr * k, gf - gr * k, -gf], Jb = [-gr / p.BR, gf / p.BF + gr / p.BR, -gf / p.BF];
+          const dA = gf * q, dB = -gr * q + (If - Ir) * dq - gr / p.BR;
+          const Jc = [-dB, dA + dB, -dA], Jb = [-gr / p.BR, gf / p.BF + gr / p.BR, -gf / p.BF];
           const Je = [-(Jc[0] + Jb[0]), -(Jc[1] + Jb[1]), -(Jc[2] + Jb[2])];
           this.nl([C, B, Em], [Ic, Ib, Ie], [Jc, Jb, Je], [Vc, Vb, Ve]); break;
         }
@@ -465,7 +467,8 @@ class Sim {
         let id = p.IS * (sexp(vd / nvt) - 1); if (p.BV) id -= (p.IBV || 1e-3) * sexp(-(vd + p.BV) / nvt); return id; }
       case 'Q': { const sg = p.pol, vbe = sg * (v[b] - v[c]), vbc = sg * (v[b] - v[a]);
         const If = p.IS * (sexp(vbe / VT) - 1), Ir = p.IS * (sexp(vbc / VT) - 1);
-        return sg * (If - Ir * (1 + 1 / p.BR)); }  // collector current
+        const q = p.VAF ? Math.max(1 - vbc / p.VAF, 0.05) : 1;
+        return sg * ((If - Ir) * q - Ir / p.BR); }  // collector current
       case 'M': case 'J': return this.fet(e, v).id;  // drain current
       case 'DEV': { const s = e.s;
         if (p.dev === 'motor' || p.dev === 'relay') return s.i || 0;

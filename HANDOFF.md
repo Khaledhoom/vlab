@@ -135,3 +135,11 @@ engine.js (محرك MNA + نيوتن + تكامل شبه منحرف + noncon) ·
 - expLoad(id, vary, test, board='B4'); expPrepare() لـ Board 1–3 (يدوي). المختار من #expBoard في صفحة التجربة.
 - draw.js: مقاومة الأميتر 0.01Ω، و1Ω لمنفذ mA مع الواقعية فقط. realToggle يعيد بناء الشبكة.
 - expLayout: partHole() يمد خطوط التغذية بعمود وسلك؛ fitView يترك مساحة للأزرار.
+
+## 2026-12-06 — نقل بنود مراجَعة من نسخة v5.2
+- experiments.js: تجارب المقرر c01f…c11 (cat 'course'، أول EXP_LIB)، COURSE_SCH للمخططات، دوال النظرية cDio/cRev/cReg/cVp/cBjt/cAmp وdiodeOP؛ cAm() = ammeterR('mA') (meters.js، نفس قيمة draw.js). العنصر الخامس في meters = طراز الجهاز.
+- tests.js: تجارب المقرر بلا قيم اختبار متغيرة. parts.js: DAA118 وDZ4735 وBC140 (VAF). engine.js/worker.js/spice.js: تأثير إيرلي VAF وst.Vbe.
+- bench.ac.mains (220V 60Hz) + قاعدة doctor؛ doctor: البوتنشيوميتر مقصور فقط إذا A=B.
+- لم يُنقل: أكاديمية الفيديو، تصحيح الخادم، الوضع المتقدم، SFG-1013، المجيب الآلي دون اتصال.
+- تحتاج تأكيد المالكين من المقرر المطبوع: جهد ثانوي المحول 12V والمكثفات في التجارب 3–5، المقاومة المتغيرة 1k في 7(ب)، كل قيم 10 و11.
+

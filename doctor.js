@@ -47,10 +47,18 @@ function doctor() {
     else if (!used && s.kind !== 'board') add('warn', T(`${s.name} مُشغّل لكنه غير موصول بالدائرة`, `${s.name} is on but not connected to the circuit`), T('لا يصل أي سلك من طرفي المصدر إلى عناصر الدائرة.', 'No wire runs from its terminals to the circuit.'),
       [T('اختر سلك «موز» ثم اضغط طرف المصدر ثم نقطة في الدائرة (أو طرف V+ في Board 4).', 'Pick a banana wire, tap the supply terminal, then a point in the circuit (or V+ on Board 4).')]);
   }
+  // --- 220 V mains outlet: it may feed only a transformer primary
+  if (P.bench && P.bench.ac.on && P.bench.ac.mains) {
+    const outlet = [net('bACa'), net('bACb')], bad = P.comps.filter(c => c.pins.some((pp, i) => outlet.includes(net(pp)) && (c.type !== 'XFMR' || i > 1)));   // any pin but a primary P1/P2
+    if (bad.length) add('err', T('جهد الشبكة 220V موصول بغير ابتدائي المحول', '220 V mains is connected to something other than a transformer primary'), T('مأخذ 220V خطر على الحياة ويجب أن يغذي ابتدائي المحول فقط؛ الدائرة تُبنى على الثانوي المعزول.', '220 V is lethal and must feed only the transformer primary; the circuit is built on the isolated secondary.'),
+      [T('وصّل طرفي المأخذ بطرفي P1 وP2 للمحول فقط.', 'Wire the outlet only to the transformer P1 and P2.')], { t: 'c', id: bad[0].id });
+  }
   // --- part topology
   for (const c of P.comps) {
     const D = PARTS[c.type], rs = c.pins.map(net);
-    if (c.type !== 'JMP' && c.pins.length >= 2 && new Set(rs).size < rs.length)
+    // shorted: a 2-pin part with both pins on one node, a pot with its A and B ends tied (wiper to an end is a rheostat), any other part with every pin on one node
+    const shorted = c.type !== 'JMP' && rs.length >= 2 && (c.type === 'POT' ? rs[0] === rs[2] : new Set(rs).size === 1);
+    if (shorted)
       add('warn', T(`${name(c)}: الطرفان على نفس النقطة`, `${name(c)}: pins on the same node`), T('العنصر مقصور: التيار يمر حوله لا خلاله، فلا يعمل ولا يقاس عليه جهد.', 'The part is shorted: current bypasses it, so it does nothing and shows no voltage.'),
         [T('انقل أحد الطرفين إلى عمود آخر — في Board 4 كل عمود من 5 ثقوب (a–e) نقطة واحدة.', 'Move one pin to another column — on Board 4 each 5-hole column (a–e) is one node.'), T('افحص أن السلك لا يربط طرفي العنصر ببعضهما.', 'Check no wire joins the two pins.')], { t: 'c', id: c.id });
     c.pins.forEach((p, i) => { if ((deg[net(p)] || 0) <= 1 && !instPins.some(q => net(q) === net(p)) && !P.wires.some(w => net(w.a) === net(p) || net(w.b) === net(p)))

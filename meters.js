@@ -10,7 +10,8 @@ const METERS = {
     ranges: { V: [6, 60, 600], MV: [0.6], A: [6, 20], OHM: [600, 6e3, 60e3, 600e3, 6e6, 40e6], CONT: [600] },
     // A: 6.000 A then 10.00 A; 10–20 A is shown (flashing, unspecified) for at most 30 s; above 20 A "OL". The 11 A fuse
     // carries that overload, so it blows here above 20 A (the 30-second limit is not timed).
-    contOn: 20, diodeOL: 2.0, fuse: { A: 11 }, fuseTrip: { A: 20 }, hz: true
+    contOn: 20, diodeOL: 2.0, fuse: { A: 11 }, fuseTrip: { A: 20 }, hz: true,
+    acBand: [45, 1000], res: { OHM: { 40e6: 0.01 }, A: { 20: 0.01 } }   // V~ specified 45 Hz–1 kHz; 40.00 MΩ and 10.00 A resolution
   },
   UT139A: {
     title: 'UNI-T UT139A  1999 Counts True RMS', body: 'red', counts: 2000,
@@ -20,19 +21,21 @@ const METERS = {
       { k: 'BAT', l: '9V / 1.5V' }, { k: 'UA', l: 'µA' }, { k: 'MA', l: 'mA' }, { k: 'AA', l: 'A' }, { k: 'NCV', l: 'NCV' }],
     zin: { VDC: 10e6, MV: 10e6, VAC: 10e6 },
     ranges: { V: [2, 20, 200, 600], MV: [0.02, 0.2], UA: [200e-6, 2000e-6], MA: [0.02, 0.2], A: [2, 10], OHM: [200, 2e3, 20e3, 200e3, 2e6, 20e6], CONT: [200] },
-    contOn: 10, diodeOL: 2.0, fuse: { mA: 0.2, A: 10 }, acBand: [45, 400]   // buzzer at ≤ 10 Ω, silent above 150 Ω (between: unspecified, silent here)
+    contOn: 10, diodeOL: 2.0, fuse: { mA: 0.2, A: 10 }, acBand: [45, 400], res: { V: { 600: 1 }, A: { 10: 0.01 } },   // 600 V range 1 V, 10 A range 10 mA; buzzer at ≤ 10 Ω, silent above 150 Ω (between: unspecified, silent here)
   }
 };
+// learning mode: a near-ideal ammeter, so readings match theory; realism: the mA/µA jack's shunt and fuse (≈1 Ω, typical)
+function ammeterR(jack) { return jack !== 'A' && REAL.on ? 1 : 0.01; }
 const OHM_VOC = 2.5, OHM_RS = 10e3, DIODE_RS = 1.9e3; // test source: below the documented 2.7 V open-circuit limit
 
-function fmtCounts(x, ranges, counts, unit) {
+function fmtCounts(x, ranges, counts, unit, res) {   // res: { fullScale: display step } where the manual's resolution is coarser than counts imply
   if (!isFinite(x)) return { t: 'OL', u: unit };
   const a = Math.abs(x); let fs = null;
   for (const r of ranges) if (a < r) { fs = r; break; }
   if (fs === null) return { t: 'OL', u: unit };
   let mul = 1, pre = '';
   if (fs >= 1e6) { mul = 1e-6; pre = 'M'; } else if (fs >= 1e3) { mul = 1e-3; pre = 'k'; } else if (fs < 1e-3) { mul = 1e6; pre = 'µ'; } else if (fs < 1) { mul = 1e3; pre = 'm'; }
-  const res = Math.pow(10, Math.floor(Math.log10(fs * mul / counts) + 1e-9));
-  const dec = Math.max(0, -Math.round(Math.log10(res)));
+  const step = (res && res[fs]) || Math.pow(10, Math.floor(Math.log10(fs * mul / counts) + 1e-9));
+  const dec = Math.max(0, -Math.round(Math.log10(step)));
   return { t: (x * mul).toFixed(dec), u: pre + unit };
 }

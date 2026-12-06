@@ -46,6 +46,11 @@ const D4007 = { IS: 7.02767e-9, N: 1.80803, RS: 0.0341512 }, DM = '.model D4007 
   cmp('NPN active VBE', x[2], r['v(2)'], 2e-3); cmp('NPN active VCE', x[3], r['v(3)'], 5e-3);
   s = new Sim({ N: 4, elements: [VS('v', 1, 0, DC(5)), { id: 'rb', type: 'R', n: [1, 2], p: { R: 1000 } }, { id: 'rc', type: 'R', n: [1, 3], p: { R: 1000 } }, { id: 'q', type: 'Q', n: [3, 2, 0], p: qp }] }); x = s.op();
   r = spice(`V1 1 0 5\nRB 1 2 1k\nRC 1 3 1k\nQ1 3 2 0 QN\n${QM}\n.control\nop\nprint v(3)\n.endc`); cmp('NPN saturated VCE(sat)', x[3], r['v(3)'], 0.05, 2e-3); }
+// 5b NPN with Early voltage (BC140 model: IS=102f BF=130 BR=4 VAF=114): collector current at two VCE
+{ const qp = { pol: 1, IS: 1.02e-13, BF: 130, BR: 4, VAF: 114 };
+  for (const vc of [2, 20]) { const s = new Sim({ N: 4, elements: [VS('vb', 1, 0, DC(5)), VS('vc', 3, 0, DC(vc)), { id: 'rb', type: 'R', n: [1, 2], p: { R: 100e3 } }, { id: 'q', type: 'Q', n: [3, 2, 0], p: qp }] }); s.op();
+    const r = spice(`VB 1 0 5\nVC 3 0 ${vc}\nRB 1 2 100k\nQ1 3 2 0 QE\n.model QE NPN(IS=1.02e-13 BF=130 BR=4 VAF=114)\n.control\nop\nlet ic=-i(VC)\nprint ic\n.endc`);
+    cmp(`NPN Early effect IC @ VCE ${vc} V`, s.cur(s.el[3]), r.ic, 2e-3); } }
 // 6 RC step response v(τ) and v(5τ)
 { const R = 1000, C = 1e-6, tau = R * C, s = new Sim({ N: 3, elements: [VS('v', 1, 0, DC(5)), { id: 'r', type: 'R', n: [1, 2], p: { R } }, { id: 'c', type: 'C', n: [2, 0], p: { C } }] });
   const dt = tau / 2000; let vt = 0; for (let i = 1; i <= 10000; i++) { s.step(dt); if (i === 2000) vt = s.v[2]; }

@@ -103,7 +103,7 @@ function benchDisplays() {
   b.ps.forEach((c, k) => { const st = d && d.el['S_bps' + k], on = c.on && !c.trip, I = st ? Math.abs(st.Imean) : 0;
     set(`bps${k}V`, on ? `${(st ? Math.max(0, c.v - I * 0.01) : c.v).toFixed(2)} V` : `${c.v.toFixed(2)} V`); set(`bps${k}A`, on ? `${I.toFixed(3)} A` : `${c.i.toFixed(3)} A`);
     set(`bps${k}M`, on && st ? (I > 0.97 * c.i ? 'CC' : 'CV') : ''); });
-  const a = d && d.el.S_bac; set('bacD1', b.ac.on && !b.ac.blown ? `${b.ac.v.toFixed(1)} V~` : 'OFF'); set('bacD2', b.ac.on && !b.ac.blown ? `${b.ac.f} Hz  ${a ? a.Irms.toFixed(3) : '0.000'} A` : '');
+  const a = d && d.el.S_bac; set('bacD1', b.ac.on && !b.ac.blown ? `${b.ac.v.toFixed(1)} V~${b.ac.mains ? ' MAINS' : ''}` : 'OFF'); set('bacD2', b.ac.on && !b.ac.blown ? `${b.ac.f} Hz  ${a ? a.Irms.toFixed(3) : '0.000'} A` : '');
 }
 function benchPanel() {
   const ar = S.lang === 'ar', b = S.P.bench, fg = b.fg, sw = (on, js) => `<button class="mains ${on ? 'on' : ''}" onclick="${js}">${on ? 'I  ' + t('on') : 'O  ' + t('off')}</button>`;
@@ -124,11 +124,13 @@ function benchPanel() {
     ${c.trip ? `<button onclick="setPS(${k},'trip','')">${ar ? 'إعادة تمكين المخرج' : 'Re-enable output'} (${c.trip})</button>` : ''}<small>${ar ? 'حماية القصر: التيار الثابت CC أو الفصل OCP' : 'Short-circuit protection: CC or OCP shutdown'}</small></div>`;
   });
   h += `<div class="pw"><div class="pwh"><b>${ar ? 'المصدر المتردد المتغير' : 'Variable AC supply'}</b><span class="sp"></span>${sw(b.ac.on, "setBench('ac','on',!S.P.bench.ac.on)")}</div>
-    <label>V = ${b.ac.v.toFixed(1)} Vrms <input type="range" min="0" max="30" step="0.1" value="${b.ac.v}" oninput="setBench('ac','v',+this.value,1)"></label>
-    <div class="row"><button class="${b.ac.f === 50 ? 'on' : ''}" onclick="setBench('ac','f',50)">50 Hz</button><button class="${b.ac.f === 60 ? 'on' : ''}" onclick="setBench('ac','f',60)">60 Hz</button></div>
+    <label class="chk"><input type="checkbox" ${b.ac.mains ? 'checked' : ''} onchange="setMains(this.checked)"> ${ar ? 'مأخذ الشبكة 220V 60Hz — لابتدائي المحول فقط' : 'Mains outlet 220 V 60 Hz — transformer primary only'}</label>
+    ${b.ac.mains ? '' : `<label>V = ${b.ac.v.toFixed(1)} Vrms <input type="range" min="0" max="30" step="0.1" value="${b.ac.v}" oninput="setBench('ac','v',+this.value,1)"></label>
+    <div class="row"><button class="${b.ac.f === 50 ? 'on' : ''}" onclick="setBench('ac','f',50)">50 Hz</button><button class="${b.ac.f === 60 ? 'on' : ''}" onclick="setBench('ac','f',60)">60 Hz</button></div>`}
     ${b.ac.blown ? `<button onclick="setBench('ac','blown',false)">${ar ? 'استبدال الفيوز 2A' : 'Replace 2 A fuse'}</button>` : ''}<small>${ar ? 'مخرج معزول، فيوز 2A' : 'isolated output, 2 A fuse'}</small></div>`;
   return h;
 }
+function setMains(on) { Object.assign(S.P.bench.ac, on ? { mains: true, v: 220, f: 60 } : { mains: false, v: 12 }); scheduleSave(); sendNet(); refreshBench(); }   // 220 V outlet: feeds a transformer primary only
 function setBench(dev, k, v, light) { S.P.bench[dev][k] = v; scheduleSave(); sendNet(); refreshBench(light); }
 function setPS(i, k, v, light) { S.P.bench.ps[i][k] = v; if (k === 'on' && v) S.P.bench.ps[i].trip = ''; scheduleSave(); sendNet(); refreshBench(light); }
 function refreshBench(light) { if (!light) { renderBoard(); renderLib(); } else { clearTimeout(refreshBench._t); refreshBench._t = setTimeout(() => { renderLib(); }, 300); } benchDisplays(); }

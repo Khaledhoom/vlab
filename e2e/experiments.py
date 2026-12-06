@@ -34,7 +34,7 @@ async def main():
         await pg.evaluate("setRun(false);closeModal()")
         # tutorials centre
         n = await pg.evaluate("tutItems().reduce((a,x)=>(a[x.kind]=(a[x.kind]||0)+1,a),{})")
-        check('tutorials centre lists site usage, 4 boards, every part and every experiment', n.get('board') == 4 and n.get('part') == await pg.evaluate('Object.keys(PARTS).length') and n.get('exp') == len(ids) and n.get('use', 0) >= 10, str(n))
+        check('tutorials centre lists site usage, every board, every part and every experiment', n.get('board') == await pg.evaluate('Object.keys(BOARDS).length') and n.get('part') == await pg.evaluate('Object.keys(PARTS).length') and n.get('exp') == len(ids) and n.get('use', 0) >= 10, str(n))
         await pg.evaluate("tutorials('part');tutorials.q='LED';tutorials()"); t2 = await pg.inner_text('#modalB')
         check('tutorials search filters by name', 'LED' in t2 and 'مقاومة كربونية' not in t2)
         await pg.evaluate("tutorials.q='';tutPart('NE555')"); t3 = await pg.inner_text('#modalB')
@@ -72,7 +72,7 @@ async def main():
                 await pg.wait_for_timeout(2300)
                 for real in [False, True]:
                     wrong += await pg.evaluate("""([id,f,real])=>{REAL.on=real;REAL.flick={};const E=expById(id),{c}=testCtx(S.P.test),el=S.last.el,out=[];
-                      E.expect.forEach(x=>{const sim=typeof x.f==='function'?x.f(el[x.el],c):el[x.el][x.f];
+                      E.expect.filter(x=>!x.scope&&!x.calc).forEach(x=>{const sim=typeof x.f==='function'?x.f(el[x.el],c):el[x.el][x.f];
                         for(const M of ['M1','M2','M3']){const t=meterReading(M);if(!(t.u||'').endsWith(x.u)||!/^-?\d/.test(t.v))continue;const pre=parseSI('1'+t.u.slice(0,-x.u.length)),v=parseFloat(t.v)*pre;
                           if(Math.abs(v-sim)>0.1*Math.abs(sim)+pre*1e-3)continue;
                           for(let k=0;k<6;k++){window.__hn=(window.__hn||0)+1;REAL.flick={};const shown=realReading(M,t);const ans=parseFloat(shown.v)*pre;if(!(Math.abs(ans-sim)<=testMeasTol(sim,x.u)))out.push(`${id} ×${f}${real?' realism':''}: ${x.l.en} true ${sim.toPrecision(4)} shown ${shown.v} ${t.u}`)}}});

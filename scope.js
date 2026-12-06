@@ -74,14 +74,18 @@ function scMeasure(x, dt, type) {
   const st = sigStats(x), mid = (st.max + st.min) / 2, amp = st.max - st.min, hy = amp * 0.05;
   if (type === 'mean') return st.mean; if (type === 'pp') return amp; if (type === 'min') return st.min; if (type === 'max') return st.max;
   const ups = [], dns = []; let s = x[0] > mid;
-  if (amp > 1e-9) for (let i = 1; i < x.length; i++) { if (!s && x[i] > mid + hy) { s = true; ups.push(i); } else if (s && x[i] < mid - hy) { s = false; dns.push(i); } }
-  const T = ups.length > 1 ? (ups[ups.length - 1] - ups[0]) * dt / (ups.length - 1) : null;
+  const at = (i, lv) => { let k = i; while (k > 1 && (x[k - 1] - lv) * (x[i] - lv) > 0) k--; const a = x[k - 1], b = x[k]; return k - 1 + (b !== a ? (lv - a) / (b - a) : 0); };   // sub-sample crossing
+  if (amp > 1e-9) for (let i = 1; i < x.length; i++) { if (!s && x[i] > mid + hy) { s = true; ups.push(at(i, mid)); } else if (s && x[i] < mid - hy) { s = false; dns.push(at(i, mid)); } }
+  const per = e => e.length > 1 ? (e[e.length - 1] - e[0]) * dt / (e.length - 1) : null;
+  const T = ups.length > 1 && ups.length >= dns.length ? per(ups) : per(dns) || per(ups);   // falling edges when only one rising edge is on screen
   if (type === 'freq') return T ? 1 / T : null; if (type === 'period') return T;
-  if (type === 'cycrms') { if (ups.length < 2) return st.rms; const seg = x.slice(ups[0], ups[ups.length - 1]); return sigStats(seg).rms; }
-  if (type === 'pwid' || type === 'nwid') {
-    const a = type === 'pwid' ? ups : dns, b = type === 'pwid' ? dns : ups; for (const i of a) { const j = b.find(k => k > i); if (j) return (j - i) * dt; } return null; }
+  if (type === 'cycrms') { if (ups.length < 2) return st.rms; return sigStats(x.slice(Math.ceil(ups[0]), Math.ceil(ups[ups.length - 1]))).rms; }
+  if (type === 'pwid' || type === 'nwid') { const a = type === 'pwid' ? ups : dns, b = type === 'pwid' ? dns : ups; for (const i of a) { const j = b.find(k => k > i); if (j != null) return (j - i) * dt; } return null; }
   const lo = st.min + 0.1 * amp, hi = st.min + 0.9 * amp, up = type === 'rise';
-  for (let i = 1; i < x.length; i++) if (up ? (x[i - 1] <= lo && x[i] > lo) : (x[i - 1] >= hi && x[i] < hi)) { for (let j = i; j < x.length; j++) if (up ? x[j] >= hi : x[j] <= lo) return (j - i) * dt; return null; }
+  for (let i = 1; i < x.length; i++) if (up ? (x[i - 1] <= lo && x[i] > lo) : (x[i - 1] >= hi && x[i] < hi)) {
+    const t0 = i - 1 + (up ? (lo - x[i - 1]) / (x[i] - x[i - 1]) : (x[i - 1] - hi) / (x[i - 1] - x[i]));
+    for (let j = i; j < x.length; j++) if (up ? x[j] >= hi : x[j] <= lo) { const lv = up ? hi : lo; return (j - 1 + (x[j] !== x[j - 1] ? (lv - x[j - 1]) / (x[j] - x[j - 1]) : 0) - t0) * dt; }
+    return null; }
   return null;
 }
 const scUnit = t => ['freq'].includes(t) ? 'Hz' : ['period', 'rise', 'fall', 'pwid', 'nwid'].includes(t) ? 's' : 'V';

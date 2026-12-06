@@ -27,7 +27,7 @@ function loop() {
   const t0 = Date.now(), { D, dt, n } = timing();
   const obs = net.observe, byId = sim.byId;
   const bufs = obs.map(() => new Float32Array(n));
-  const tracked = sim.el.filter(e => e.type !== 'POT'), acc = tracked.map(() => ({ sv: 0, sv2: 0, si: 0, si2: 0, sp: 0, vmin: Infinity, vmax: -Infinity, imax: 0, sib: 0, svce: 0 }));
+  const tracked = sim.el.filter(e => e.type !== 'POT'), acc = tracked.map(() => ({ sv: 0, sv2: 0, si: 0, si2: 0, sp: 0, vmin: Infinity, vmax: -Infinity, imax: 0, sib: 0, svce: 0, svbe: 0 }));
   let fails = 0, done = 0;
   for (let k = 0; k < n; k++) {
     const r = sim.step(dt); if (!r.ok) { fails++; if (fails > 20) break; continue; }
@@ -37,14 +37,14 @@ function loop() {
     for (let j = 0; j < tracked.length; j++) {
       const e = tracked[j], a = acc[j], vv = e.type === 'Q' ? v[e.n[0]] - v[e.n[2]] : e.type === 'M' || e.type === 'J' ? v[e.n[0]] - v[e.n[2]] : v[e.n[0]] - v[e.n[1]], i = sim.cur(e);
       a.sv += vv; a.sv2 += vv * vv; a.si += i; a.si2 += i * i; a.sp += vv * i; if (vv < a.vmin) a.vmin = vv; if (vv > a.vmax) a.vmax = vv; if (Math.abs(i) > a.imax) a.imax = Math.abs(i);
-      if (e.type === 'Q') { a.sib += sim.qbase(e); a.svce += vv; }
+      if (e.type === 'Q') { a.sib += sim.qbase(e); a.svce += vv; a.svbe += v[e.n[1]] - v[e.n[2]]; }
     }
   }
   if (fails > 20 && done < n / 2) { postMessage({ err: 'noconv' }); running = false; return; }
   const N = Math.max(done, 1), el = {};
   tracked.forEach((e, j) => {
     const a = acc[j], st = { Vmean: a.sv / N, Vrms: Math.sqrt(a.sv2 / N), Imean: a.si / N, Irms: Math.sqrt(a.si2 / N), Ipk: a.imax, P: Math.abs(a.sp / N), Vmin: a.vmin, Vmax: a.vmax };
-    if (e.type === 'Q') { st.Ib = a.sib / N; st.Vce = a.svce / N; }
+    if (e.type === 'Q') { st.Ib = a.sib / N; st.Vce = a.svce / N; st.Vbe = a.svbe / N; }
     if (e.type === 'DEV') { const s = e.s; if (s.w != null && e.p.dev === 'motor') st.rpm = s.w * 60 / (2 * Math.PI); if (s.th != null) st.th = s.th; if (s.on != null) st.on = s.on; if (s.q != null) st.q = s.q; if (s.out) st.out = s.out.map(Boolean); }
     el[e.id] = st;
   });
