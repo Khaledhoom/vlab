@@ -23,6 +23,7 @@ SUITES = [  # name, command, needs, what it proves
     ('Browser: experiments & tutorials', ['python3', 'e2e/experiments.py', PAGE], 'playwright', 'every library experiment built on Board 4 and matched to theory by simulation, also at both extremes of the test variants; practical-test grading; measurement realism within published accuracy; PDF report; tutorials centre, experiment pages, assistant commands; Board 5 logic (gates, JK, adder, monoflop, BCD counter); lesson videos'),
     ('Browser: import validation', ['python3', 'e2e/import_guard.py', PAGE], 'playwright', 'hostile/broken project files, engineering limits, round-trip'),
     ('Browser: private site', 'API', 'playwright', 'login page → sign-up → activation link → lab → ticket → server project → owner recovery link → dashboard → suspend/re-activate → reply → owner content (video, hidden part, announcement) → sign-out'),
+    ('Self-hosted server', ['python3', 'e2e/selfhost.py'], 'playwright', 'the site on its own server behind HTTPS (as on Oracle Cloud): closed before sign-in, owner sign-in, seekable lesson videos, caller address from the proxy only, path tricks refused, backup, restart keeps data, migrations once'),
 ]
 def count(out):
     p = len(re.findall(r'^(?:PASS|ok \d+)', out, re.M)); f = len(re.findall(r'^(?:FAIL|not ok \d+)', out, re.M))

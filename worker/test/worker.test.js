@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import worker from '../src/index.js';
 import { totp, audit, auditIntegrity } from '../src/core.js';
-import { d1 } from './d1_shim.mjs';
+import { openD1 as d1 } from '../node/d1.mjs';
 import { createHash } from 'node:crypto';
 
 const PWO = 'Owner-pass-2026x', PW = 'Lab-pass-2026x', PW2 = 'New-pass-2027y';

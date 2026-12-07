@@ -3,7 +3,7 @@
 // this process (SQLite in memory): it measures the application's own work, not Cloudflare's network.
 import worker from '../worker/src/index.js';
 import { auditIntegrity } from '../worker/src/core.js';
-import { d1 } from '../worker/test/d1_shim.mjs';
+import { openD1 as d1 } from '../worker/node/d1.mjs';
 globalThis.fetch = async () => new Response('{"id":"t"}');           // mail provider stand-in
 const ASSETS = { fetch: async () => new Response('<!doctype html>') };
 const env = { DB: d1(), ASSETS, RESEND_API_KEY: 'k', MAIL_FROM: 'Lab <no-reply@lab.test>', SITE_URL: 'https://lab.test' };   // default PW_STAGES/PW_ITER = 6 × 100,000

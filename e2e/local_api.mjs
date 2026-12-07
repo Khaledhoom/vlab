@@ -4,7 +4,7 @@
 import http from 'node:http';
 import fs from 'node:fs';
 import worker from '../worker/src/index.js';
-import { d1 } from '../worker/test/d1_shim.mjs';
+import { openD1 as d1 } from '../worker/node/d1.mjs';
 const port = +(process.argv[2] || 8787), outbox = [];
 const ASSETS = { fetch: async r => { const f = new URL('../dist' + new URL(r.url).pathname, import.meta.url);
   return fs.existsSync(f) ? new Response(fs.readFileSync(f), { headers: { 'content-type': 'text/html; charset=utf-8' } }) : new Response('missing', { status: 404 }); } };

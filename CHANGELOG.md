@@ -3,6 +3,14 @@
 Every defect found by tests or review is recorded here with how it was found and how it was fixed.
 New bugs are tracked in GitHub Issues; once fixed they are summarised here.
 
+## 2026-12-07 (3) — the full site on an ordinary server (trial on Oracle Cloud's free tier)
+- `worker/node/server.mjs` runs the same Worker code on Node.js 22: D1 as an SQLite file, the pages from dist/ with
+  byte ranges for the videos, the caller's address from the proxy only, the daily clean-up plus a database backup
+  (also on demand with SIGUSR2). `worker/node/d1.mjs` is shared with the tests (each migration applied once).
+- `tools/oracle/install.sh`: Node.js, Caddy (HTTPS renewed by itself), firewall, a hardened systemd service and the
+  owners' first passwords, on Ubuntu, in one run; running it again updates after a backup. Guide: docs/ORACLE_AR.md.
+- New test suite `e2e/selfhost.py` (14 checks) behind an HTTPS proxy that adds Caddy's headers.
+
 ## 2026-12-07 (2) — one-command deployment, last review items
 - `tools/deploy.sh`: database, tables, pages + backend, owners' first passwords (checked with the site's own rules),
   optional e-mail and own domain, in one run; works on the free workers.dev address. Cost options in docs/DEPLOY_AR.md.

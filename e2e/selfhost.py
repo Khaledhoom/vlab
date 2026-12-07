@@ -1,0 +1,77 @@
+"""The site on its own server (worker/node/server.mjs behind an HTTPS proxy, as on Oracle Cloud with Caddy):
+closed before sign-in, owner sign-in with the seeded password, the lab and its lesson videos (byte ranges), the
+caller's address taken from the proxy and never from a client header, path tricks refused, the on-demand backup,
+and data kept across a restart with each migration applied once.
+usage: python3 e2e/selfhost.py"""
+import asyncio, base64, json, os, signal, subprocess, sys, tempfile, time, urllib.request, ssl
+from playwright.async_api import async_playwright
+
+ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+APP, PROXY, BASE = 8791, 8443, 'https://localhost:8443/'
+PW = 'Owner-trial-2026x'
+fails = []
+def check(name, ok, info=''):
+    print(('PASS ' if ok else 'FAIL ') + name + (f' — {info}' if info and not ok else ''))
+    if not ok: fails.append(name)
+
+tmp = tempfile.mkdtemp(prefix='vlab-selfhost-')
+subprocess.run(['openssl', 'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1', '-subj', '/CN=localhost',
+                '-keyout', f'{tmp}/key.pem', '-out', f'{tmp}/cert.pem'], check=True, capture_output=True)
+env = {**os.environ, 'VLAB_PORT': str(APP), 'VLAB_DATA': f'{tmp}/data', 'VLAB_DIST': f'{ROOT_DIR}/dist',
+       'ADMIN_SEED_B64': base64.b64encode(json.dumps([{'username': 'rakan', 'password': PW}]).encode()).decode()}   # as tools/oracle/install.sh writes it
+
+def start_app():
+    p = subprocess.Popen(['node', f'{ROOT_DIR}/worker/node/server.mjs'], env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    for line in p.stdout:                                       # Node's notice that node:sqlite is experimental comes first
+        if 'listening' in line: return p
+    raise RuntimeError('the server did not start')
+def db(sql):
+    return json.loads(subprocess.run(['node', '--input-type=module', '-e',
+        f"import {{DatabaseSync}} from 'node:sqlite';const d=new DatabaseSync('{tmp}/data/vlab.db');console.log(JSON.stringify(d.prepare({json.dumps(sql)}).all()))"],
+        capture_output=True, text=True).stdout)
+def raw(path, headers={}):
+    req = urllib.request.Request(BASE + path, headers=headers)
+    try: return urllib.request.urlopen(req, context=ssl._create_unverified_context()).status
+    except urllib.error.HTTPError as e: return e.code
+
+app = start_app()
+proxy = subprocess.Popen(['node', f'{ROOT_DIR}/e2e/tls_proxy.mjs', str(PROXY), str(APP), f'{tmp}/cert.pem', f'{tmp}/key.pem'], stdout=subprocess.PIPE, text=True)
+proxy.stdout.readline()
+
+async def main():
+    global app
+    async with async_playwright() as p:
+        b = await p.chromium.launch(); c = await b.new_context(ignore_https_errors=True); pg = await c.new_page()
+        errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
+        await pg.goto(BASE); check('the lab is closed before signing in (sent to /login)', pg.url.endswith('/login'), pg.url)
+        check('a lesson video is closed before signing in', raw('videos/ohmlaw.mp4') == 404)
+        await pg.fill('#username', 'rakan'); await pg.fill('#password', PW); await pg.click('#f button.pri'); await pg.wait_for_timeout(1500)
+        if await pg.locator('#terms').count(): await pg.check('#terms'); await pg.click('#f button.pri'); await pg.wait_for_timeout(1200)
+        await pg.goto(BASE); await pg.wait_for_timeout(1500)
+        check('the owner signs in with the seeded password and reaches the lab', not pg.url.endswith('/login') and await pg.locator('#board').count() == 1, pg.url)
+        cookie = next((x for x in await c.cookies() if x['name'].startswith('__Host-')), None)
+        check('the session cookie is __Host-, Secure, HttpOnly', bool(cookie) and cookie['secure'] and cookie['httpOnly'], str(cookie))
+        r = await pg.request.get(BASE + 'videos/ohmlaw.mp4', headers={'range': 'bytes=0-99'})
+        check('a signed-in user gets the video by byte range (seekable)', r.status == 206 and r.headers.get('content-range', '').startswith('bytes 0-99/') and len(await r.body()) == 100, f'{r.status} {r.headers}')
+        await pg.evaluate("closeModal();expPage('ohm')"); await pg.wait_for_timeout(2500)
+        vids = await pg.evaluate("[...document.querySelectorAll('#modalB video')].map(v=>v.readyState>0&&v.duration>40)")
+        check('Ohm\'s law page plays both lesson videos', vids == [True, True], str(vids))
+        check('no page errors in the lab', not errs, '; '.join(errs))
+        for path in ['..%2f..%2fetc%2fpasswd', 'videos/..%2f..%2fworker%2fnode%2fserver.mjs', '%2e%2e/%2e%2e/etc/passwd']:
+            check(f'path trick refused: /{path}', (await pg.request.get(BASE + path)).status == 404)
+        await pg.request.post(BASE + 'api/auth/login', data={'username': 'rakan', 'password': 'Wrong-pass-123'}, headers={'cf-connecting-ip': '9.9.9.9', 'x-vlab': '1'})
+        ips = {x['ip'] for x in db("SELECT ip FROM login_log")}
+        check('the caller\'s address comes from the proxy, not a client header', ips == {'127.0.0.1'}, str(ips))
+        app.send_signal(signal.SIGUSR2); time.sleep(1.5)
+        bk = os.listdir(f'{tmp}/data/backups')
+        check('the on-demand backup writes a dated copy of the database', len(bk) == 1 and bk[0].startswith('vlab-'), str(bk))
+        app.terminate(); app.wait(); app = start_app()
+        await pg.goto(BASE); await pg.wait_for_timeout(1500)
+        check('data and the session survive a restart', not pg.url.endswith('/login'), pg.url)
+        check('each migration is applied once', [x['n'] for x in db('SELECT COUNT(*) n FROM d1_migrations')] == [len([f for f in os.listdir(f'{ROOT_DIR}/worker/migrations') if f.endswith('.sql')])])
+        await b.close()
+
+try: asyncio.run(main())
+finally:
+    app.terminate(); proxy.terminate()
+print('all passed' if not fails else f'{len(fails)} failed'); sys.exit(1 if fails else 0)

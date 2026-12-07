@@ -155,3 +155,10 @@ engine.js (محرك MNA + نيوتن + تكامل شبه منحرف + noncon) ·
 - السكربت مُختبر: bash -n وshellcheck و wrangler deploy --dry-run للحالتين؛ لم يُجرَّب على حساب Cloudflare حقيقي (لا يوجد حساب هنا).
 - Board 5: مخارج تقسيم الساعة على الحافة الهابطة لـF، وإصلاح تداخل تسميات Q̅ و+5V. build.py يمسح dist/videos قبل النسخ.
 - لم يُنفَّذ (قرار): تعديل نصوص التجارب ونماذج القطع من لوحة الإدارة — ميزة كبيرة غير مطلوبة في RAT؛ التعديل عبر الكود.
+
+## 2026-12-07 (3) — تجربة على سيرفر عادي (Oracle المجاني) قبل Cloudflare
+- worker/node/server.mjs (نفس كود الـWorker على Node 22 + SQLite) و worker/node/d1.mjs (مشترك مع الاختبارات؛ حُذف test/d1_shim.mjs).
+- tools/oracle/install.sh: Node 22 + Caddy + iptables + systemd (vlab.service) + /etc/vlab/vlab.env (ADMIN_SEED_B64). البيانات /var/lib/vlab، نسخ يومية 14 يومًا، USR2 = نسخة الآن.
+- tools/owner_passwords.sh مشترك بين deploy.sh وinstall.sh. الدليل docs/ORACLE_AR.md.
+- اختبار e2e/selfhost.py (14 فحصًا) عبر بروكسي HTTPS يحاكي Caddy. install.sh مفحوص بـshellcheck فقط؛ لم يُشغَّل على Ubuntu حقيقي بعد.
+- الخطة: تجربة على Nemo_chk بعنوان sslip.io ← إصلاح العيوب ← النشر على Cloudflare بقاعدة جديدة.
