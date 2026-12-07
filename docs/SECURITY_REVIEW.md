@@ -7,7 +7,7 @@ by the automated tests named in brackets.
 |---|---|---|
 | Passwords | PBKDF2-SHA256 600,000 iterations, random salt, constant-time compare; same work for unknown accounts; length, letters+digits, common-password and user-name checks | worker.test.js |
 | Accounts | No self sign-up; admins create accounts; generated temporary password shown once; first sign-in forces an own password and the terms; owners protected | worker.test.js, smoke.py |
-| Sign-in | Generic errors; 5 attempts → 15-minute lock, counted in one statement before the password check so simultaneous guesses cannot exceed it; per-IP limits; every attempt logged | worker.test.js |
+| Sign-in | Generic errors; 5 attempts per account and address → 15-minute lock (and 50 per account from all addresses), so a stranger cannot lock an owner out; counted in one statement before the password check so simultaneous guesses cannot exceed it; per-IP limits; every attempt logged | worker.test.js |
 | Sessions | `__Host-` cookie, HttpOnly, Secure, SameSite=Strict; stored as a hash; new id per sign-in; idle timeout; sign-out everywhere; suspension and password changes end sessions | worker.test.js, smoke.py |
 | Tokens | Recovery and e-mail links: 256-bit random, stored as a hash, single use, expire (30 min / 24 h) | worker.test.js |
 | Two-step | TOTP for owners and admins, codes not replayable | worker.test.js |
@@ -19,7 +19,10 @@ by the automated tests named in brackets.
 | Audit | Append-only (database triggers), hash-chained; each row can have only one successor (unique index) so simultaneous writers cannot fork the chain; the check requires one unbroken chain; no secrets recorded | worker.test.js, load60.mjs |
 | Backups | JSON backup and exports never include password hashes, 2-step secrets, sessions or tokens | worker.test.js |
 | Capacity | Hard limit of simultaneous users checked before and after the session is created | load60.mjs |
-| Projects | Imported and saved projects pass a validator: known parts and sockets only, engineering limits on every number, safe identifiers and strings | import_guard.py |
+| Projects | Imported and saved projects pass a validator: known parts and sockets only, engineering limits on every number, safe identifiers and strings; import files over 2 MB refused; at most 60 saved projects per account | import_guard.py, worker.test.js |
+| Lesson videos | `/videos/<name>.mp4|vtt` only: strict name pattern, signed-in users only, closed during maintenance, private cache 1 hour | worker.test.js |
+| Deleted accounts | Identity removed; name and e-mail removed from tickets and the sign-in log; the audit log holds no e-mail addresses | worker.test.js |
+| Staff limits | Admins cannot change, suspend, delete or sign out owners or other admins (single session, user sessions, "end all") | worker.test.js |
 
 ## Remaining risks
 - The lab page (`/`) needs `'unsafe-inline'` scripts because its controls use inline handlers. All text that reaches it

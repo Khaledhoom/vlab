@@ -1,6 +1,5 @@
 // Shared building blocks of the site backend: crypto, passwords, TOTP, sessions, rate limits, audit chain, e-mail.
 export const enc = new TextEncoder();
-const dec = new TextDecoder();
 export const now = () => Date.now();
 export const hex = buf => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
 export const unhex = s => new Uint8Array((s.match(/../g) || []).map(h => parseInt(h, 16)));
@@ -12,7 +11,6 @@ export function same(a, b) {                 // constant-time string comparison
   return d === 0;
 }
 export const clean = (v, max) => String(v == null ? '' : v).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '').trim().slice(0, max);
-export const list = s => String(s || '').split(',').map(x => x.trim().toLowerCase()).filter(Boolean);
 export const normEmail = e => clean(e, 120).toLowerCase();
 export const EMAIL_RE = /^[a-z0-9._%+-]{1,64}@[a-z0-9.-]{1,190}\.[a-z]{2,24}$/;
 export const USER_RE = /^[a-z0-9][a-z0-9._-]{2,31}$/;          // user names: 3–32 of a–z 0–9 . _ -, not an e-mail
@@ -173,4 +171,3 @@ export async function sendMail(env, to, subject, text) {
   return !!(r && r.ok);
 }
 export const siteURL = (env, req) => (env.SITE_URL || new URL(req.url).origin).replace(/\/$/, '');
-export const decode = s => dec.decode(s);

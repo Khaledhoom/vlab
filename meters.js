@@ -28,14 +28,17 @@ const METERS = {
 function ammeterR(jack) { return jack !== 'A' && REAL.on ? 1 : 0.01; }
 const OHM_VOC = 2.5, OHM_RS = 10e3, DIODE_RS = 1.9e3; // test source: below the documented 2.7 V open-circuit limit
 
-function fmtCounts(x, ranges, counts, unit, res) {   // res: { fullScale: display step } where the manual's resolution is coarser than counts imply
+const PREFIX = { n: 1e9, 'µ': 1e6, m: 1e3, '': 1, k: 1e-3, M: 1e-6 };
+// res: { fullScale: display step } where the manual's resolution is coarser than counts imply; pre(fs): the range's own prefix where the meter shows one
+function fmtCounts(x, ranges, counts, unit, res, pre) {
   if (!isFinite(x)) return { t: 'OL', u: unit };
-  const a = Math.abs(x); let fs = null;
-  for (const r of ranges) if (a < r) { fs = r; break; }
-  if (fs === null) return { t: 'OL', u: unit };
-  let mul = 1, pre = '';
-  if (fs >= 1e6) { mul = 1e-6; pre = 'M'; } else if (fs >= 1e3) { mul = 1e-3; pre = 'k'; } else if (fs < 1e-3) { mul = 1e6; pre = 'µ'; } else if (fs < 1) { mul = 1e3; pre = 'm'; }
-  const step = (res && res[fs]) || Math.pow(10, Math.floor(Math.log10(fs * mul / counts) + 1e-9));
-  const dec = Math.max(0, -Math.round(Math.log10(step)));
-  return { t: (x * mul).toFixed(dec), u: pre + unit };
+  const a = Math.abs(x);
+  for (const fs of ranges) {
+    if (a >= fs) continue;
+    const p = (pre && pre(fs)) ?? (fs >= 1e6 ? 'M' : fs >= 1e3 ? 'k' : fs < 1e-3 ? 'µ' : fs < 1 ? 'm' : ''), mul = PREFIX[p];
+    const step = (res && res[fs]) || Math.pow(10, Math.floor(Math.log10(fs * mul / counts) + 1e-9));
+    if (Math.round(a * mul / step) * step >= fs * mul) continue;   // a reading that rounds to full scale belongs to the next range
+    return { t: (x * mul).toFixed(Math.max(0, -Math.round(Math.log10(step)))), u: p + unit };
+  }
+  return { t: 'OL', u: unit };
 }

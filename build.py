@@ -1,6 +1,6 @@
 # Builds dist/: index.html (the lab, one self-contained page) and, for the website, login.html, owner.html, terms.html.
 # VLAB_API=self builds the lab for the project's own website (accounts + backend on the same origin).
-import base64, datetime, os, re, subprocess
+import base64, datetime, os, re, shutil, subprocess
 
 logo = 'data:image/png;base64,' + base64.b64encode(open('assets/tvtc_logo.png', 'rb').read()).decode()   # official TVTC logo as supplied (margins cropped only)
 sha = os.environ.get('GITHUB_SHA', '')[:7] or subprocess.run(['git', 'rev-parse', '--short', 'HEAD'], capture_output=True, text=True).stdout.strip() or 'local'
@@ -25,4 +25,5 @@ for page in ['login', 'owner', 'terms']:
     h = open(f'site/{page}.html').read().replace('/*COMMON*/', common).replace('__LOGO__', logo).replace('__BUILD__', sha).replace('__DATE__', day)
     assert '__' not in re.sub(r'data:image[^"]+', '', h).replace('__proto__', ''), f'unfilled placeholder in {page}.html'
     open(f'dist/{page}.html', 'w').write(h)
+shutil.copytree('site/videos', 'dist/videos', dirs_exist_ok=True)   # the lessons (MP4 + captions), served next to the lab
 print(len(t))

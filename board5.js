@@ -93,10 +93,10 @@ const B5 = (() => {
   });
   // presettable up/down counter (EN, U/D, C, LD, A–D → Max/Min, RCO, QA–QD)
   art.push(R(1180, 52, 60, 214, '#fff'), T(1210, 46, 'Up/Down counter', { fs: 8.5, w: 1 }));
-  const ucIn = ['EN', 'UD', 'C', 'LD', 'A', 'B', 'CC', 'D'], ucLbl = ['EN', 'U/D', '', 'LD', 'A', 'B', 'C', 'D'];
+  const ucIn = ['EN', 'UD', 'C', 'LD', 'A', 'B', 'CC', 'D'], ucLbl = ['EN̅', 'U̅/D', '', 'LD̅', 'A', 'B', 'C', 'D'];
   const ucI = ucIn.map((k, i) => { const y = 64 + i * 26; if (k === 'C') art.push(`<path d="M1100 ${y - 4}l6 4l-6 4" fill="none" stroke="#1d2b3a" stroke-width="1.4"/>`); return pin('UC' + k, 1146, y, 1180, ucLbl[i]); });
-  const ucO = [['MM', 'Max/Min', 64], ['RCO', 'RCO', 90], ['QA', 'QA', 168], ['QB', 'QB', 194], ['QC', 'QC', 220], ['QD', 'QD', 246]].map(([k, l, y]) => pin('UC' + k, 1274, y, 1240, l, 'r'));
-  add('UC', 'UDC', ucI, ucO, [0, 1, 3]);
+  const ucO = [['MM', 'Max/Min', 64], ['RCO', 'RCO̅', 90], ['QA', 'QA', 168], ['QB', 'QB', 194], ['QC', 'QC', 220], ['QD', 'QD', 246]].map(([k, l, y]) => pin('UC' + k, 1274, y, 1240, l, 'r'));
+  add('UC', 'UDC', ucI, ucO, [3]);
   // 4-bit adder
   art.push(R(1180, 528, 60, 206, '#fff'), T(1210, 522, '4-bit adder', { fs: 8.5, w: 1 }), T(1210, 640, 'Σ', { fs: 16 }));
   const adI = ['X0', 'X1', 'X2', 'X3', 'Y0', 'Y1', 'Y2', 'Y3', 'CI'].map((k, i) => pin('AD' + k, 1146, 538 + i * 23, 1180, k === 'CI' ? 'Cin' : k));
@@ -126,8 +126,8 @@ const B5 = (() => {
   [['JK flip-flops with set and reset', ['S̅ R̅ → Q', '0 1 → 1 (set)', '1 0 → 0 (reset)', 'J K on C↓: 00 hold, 10 set, 01 reset, 11 toggle']],
     ['JK flip-flops with reset', ['R̅ = 0 → Q = 0', 'J K on C↓: hold / set / reset / toggle']],
     ['D flip-flops', ['on C↑: Q = D']],
-    ['4-bit BCD counter', ['C↑ with EN = 1: count 0…9 → 0']],
-    ['4-bit binary counter (up/down)', ['LD̅ = 0: Q = DCBA', 'C↑, EN = 1: U/D = 1 up, 0 down', 'Max/Min at 15 (up) or 0 (down)']],
+    ['4-bit BCD counter', ['C↓ with EN = 1: count 0…9 → 0']],
+    ['4-bit binary counter (up/down)', ['LD̅ = 0: Q = DCBA', 'C↑, EN̅ = 0: U̅/D = 0 up, 1 down', 'EN̅ = 1: hold', 'Max/Min at 15 (up) or 0 (down)']],
     ['4-bit binary adder', ['S = X + Y + Cin, carry → Cout']]].forEach(([t, rows], k) => {
     const y = 46 + k * 116;
     art.push(R(1398, y, 168, 108, '#a9b3c4', 'none', { rx: 3 }), T(1406, y + 15, 'Function table', { fs: 9, a: 'start', c: '#fff' }), T(1406, y + 29, t, { fs: 9, a: 'start', w: 1, c: '#fff' }));
@@ -152,22 +152,26 @@ BOARDS.B5 = {
     { id: 'd5logic', kind: 'd5logic', key: ['gates, flip-flops, counters, adder, monoflop'], tag: 'I', label: 'Logic blocks (5 V, behavioural)', note: { ar: 'السلوك من الرموز وجداول الدوال المطبوعة؛ عائلة الدوائر (TTL/CMOS) غير مكتوبة', en: 'Behaviour from the symbols and printed tables; logic family (TTL/CMOS) not printed' } }
   ],
   unverified: {
-    ar: ['المدخل غير الموصول يُقرأ L (منخفض)، عدا S̅ وR̅ وEN وU/D وLD̅ فتُقرأ H. على اللوحة الحقيقية قد يختلف حسب عائلة الدوائر.',
+    ar: ['المدخل غير الموصول يُقرأ L (منخفض)، عدا S̅ وR̅ وLD̅ فتُقرأ H (فالعداد الثنائي غير الموصول يعدّ صعودًا). على اللوحة الحقيقية قد يختلف حسب عائلة الدوائر.',
       'القلابات JK تنقلب على الحافة الهابطة وD على الحافة الصاعدة، وS̅/R̅ فعّالة عند المنخفض — مستنتج من الجداول المطبوعة غير المقروءة بالكامل.',
       'مدى مولد النبضات ومدى زمن المونوفلوب (نُمذج 0.05–5 ثانية) غير مقروءين.',
       'شرائط المقابس الخمسة على الجوانب الرمادية افتُرض أنها موصولة داخليًا كل خمسة معًا.',
-      'وظيفة EN وCLR في شاشة 7 مقاطع: EN=1 تعرض (غير الموصول = 1)، CLR=1 تطفئ — افتراض.'],
-    en: ['An unconnected input reads L, except S̅, R̅, EN, U/D and LD̅, which read H. The real board may differ with its logic family.',
+      'وظيفة EN وCLR في شاشة 7 مقاطع: EN=1 تعرض (غير الموصول = 1)، CLR=1 تطفئ — افتراض.',
+      'مفتاحا النبضة: في الصورة 5 مقابس (غالبًا Q وQ̅)، والنموذج مقبس واحد لكل مفتاح.',
+      'مخارج تقسيم الساعة F/2…F/16 تتغير مع F في اللحظة نفسها، وعلى اللوحة تتأخر قليلًا؛ وقد تكون مفاتيح الإدخال ثلاثية الوضع (H L H).'],
+    en: ['An unconnected input reads L, except S̅, R̅ and LD̅, which read H (so an unconnected binary counter counts up). The real board may differ with its logic family.',
       'JK flip-flops toggle on the falling edge, D on the rising edge, S̅/R̅ active low — inferred from printed tables not fully legible.',
       'Clock range and monoflop time range (modelled 0.05–5 s) not legible.',
       'The five-jack strips beside the grey blocks are assumed joined in fives.',
-      '7-segment EN / CLR: EN = 1 shows (unconnected = 1), CLR = 1 blanks — assumption.']
+      '7-segment EN / CLR: EN = 1 shows (unconnected = 1), CLR = 1 blanks — assumption.',
+      'Pulse keys: the photo shows 5 jacks (probably Q and Q̅); the model has one jack per key.',
+      'Clock outputs F/2…F/16 change at the same instant as F; on the board they lag slightly. The input switches may be three-position (H L H).']
   }
 };
 
 // ---------- controls and live indicators ----------
 function d5Toggle(i) { mutate(P => { P.src.d5.sw[i] = P.src.d5.sw[i] ? 0 : 1; }); d5Live(); }
-function d5Key(i, on) { const k = S.P.src.d5.key; if (!!k[i] === !!on) return; k[i] = on ? 1 : 0; sendNet(); d5Live(); }
+function d5Key(i, on) { const k = S.P.src.d5.key; if (!!k[i] === !!on) return; k[i] = on ? 1 : 0; sendNet(true); d5Live(); }   // no debounce: a quick press must not merge with its release
 function d5Set(k, v) { S.P.src.d5[k] = v; scheduleSave(); sendNet(); }
 function d5Hex() { mutate(P => { P.src.d5.hex = !P.src.d5.hex; }); d5Live(); }
 const D5_SEG = '0123456789AbCdEF';

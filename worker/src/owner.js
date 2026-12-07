@@ -6,7 +6,7 @@ const ROLES = { owner: ['admin', 'supervisor', 'trainee'], admin: ['supervisor',
 const HTTPS = v => typeof v === 'string' && v.length <= 500 && /^https:\/\/[^\s"'<>]{4,}$/.test(v);
 const STR = (v, a, b) => typeof v === 'string' && v.trim().length >= a && v.length <= b;
 const IDS = v => Array.isArray(v) && v.length <= 200 && v.every(x => typeof x === 'string' && /^\w{1,30}$/.test(x));
-export const CONTENT_RULES = {                 // what the owners may store; anything else is refused
+const CONTENT_RULES = {                 // what the owners may store; anything else is refused
   videos: v => v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length <= 500 && Object.entries(v).every(([k, x]) => /^(use|board|part|exp|custom):\w{1,40}$/.test(k)
     && x && HTTPS(x.url) && STR(x.source, 2, 300) && (x.captions === undefined || HTTPS(x.captions)) && Object.keys(x).every(f => ['url', 'source', 'captions'].includes(f))),
   hidden_parts: IDS, hidden_exps: IDS,
@@ -15,7 +15,7 @@ export const CONTENT_RULES = {                 // what the owners may store; any
   announcement: v => v && typeof v === 'object' && typeof v.on === 'boolean' && typeof v.text === 'string' && v.text.length <= 500 && Object.keys(v).length === 2 };
 const SETTINGS = { maintenance: v => v === '0' || v === '1', idle_minutes: v => /^\d+$/.test(v) && +v >= 5 && +v <= 1440,
   max_active_users: v => /^\d+$/.test(v) && +v >= 1 && +v <= 1000, maintenance_msg: v => v.length >= 3 && v.length <= 300 };
-const csv = rows => rows.length ? [Object.keys(rows[0]).join(','), ...rows.map(r => Object.values(r).map(v => `"${String(v == null ? '' : v).replace(/"/g, '""').replace(/^([=+\-@])/, "'$1")}"`).join(','))].join('\n') : '';
+const csv = rows => rows.length ? [Object.keys(rows[0]).join(','), ...rows.map(r => Object.values(r).map(v => `"${String(v == null ? '' : v).replace(/"/g, '""').replace(/^([=+\-@\t\r])/, "'$1")}"`).join(','))].join('\n') : '';
 
 async function target(env, id, by) {
   const u = await env.DB.prepare('SELECT id, username, email, name, role, status FROM users WHERE id=?').bind(+id || 0).first();
@@ -100,7 +100,7 @@ export async function ownerRoutes(req, env, ctx, p, b, url) {
     if (b.email !== undefined) {
       const e = b.email ? normEmail(b.email) : '';
       if (e) await checkEmail(e, u.id);
-      await env.DB.prepare('UPDATE users SET email=?, verified_at=?, email_pending=NULL WHERE id=?').bind(e || null, e ? now() : null, u.id).run(); changes.push(`e-mail ${u.email || '—'} → ${e || '—'}`);
+      await env.DB.prepare('UPDATE users SET email=?, verified_at=?, email_pending=NULL WHERE id=?').bind(e || null, e ? now() : null, u.id).run(); changes.push(e ? 'e-mail set' : 'e-mail removed');
     }
     if (b.role !== undefined) {
       if (!grant.includes(b.role)) fail(400, 'دور غير صالح لك منحه — You cannot grant this role', 'role');
@@ -120,13 +120,14 @@ export async function ownerRoutes(req, env, ctx, p, b, url) {
     await revokeUser(env, u.id);
     await env.DB.prepare('DELETE FROM projects WHERE user_id=?').bind(u.id).run();
     await env.DB.prepare('UPDATE tests SET username=? WHERE user_id=?').bind(`deleted-${u.id}`, u.id).run();
+    await env.DB.prepare('UPDATE tickets SET name=?, username=?, email=NULL WHERE user_id=?').bind('(محذوف)', `deleted-${u.id}`, u.id).run();
+    await env.DB.prepare('UPDATE login_log SET ident=? WHERE user_id=?').bind(`deleted-${u.id}`, u.id).run();
     await env.DB.prepare('UPDATE users SET status=\'deleted\', username=?, email=NULL, email_pending=NULL, name=\'(محذوف)\', pw_hash=NULL, totp_secret=NULL, totp_on=0 WHERE id=?').bind(`deleted-${u.id}`, u.id).run();
     await audit(env, ctx, 'user_delete', u.username, 'ok', 'identity removed; tickets, test results and audit kept');
     return [200, { ok: true }];
   }
   if (m === 'POST' && p === '/api/owner/users/logout') {
-    const u = await env.DB.prepare('SELECT id, username FROM users WHERE id=?').bind(+b.id || 0).first();
-    if (!u) fail(404, 'المستخدم غير موجود');
+    const u = await target(env, +b.id || 0, ctx.user);        // owners protected; only owners act on admins
     await revokeUser(env, u.id, ctx.sid);
     await audit(env, ctx, 'sessions_end_user', u.username, 'ok');
     return [200, { ok: true }];
@@ -136,12 +137,15 @@ export async function ownerRoutes(req, env, ctx, p, b, url) {
       WHERE s.revoked=0 AND s.expires_at>? ORDER BY s.last_seen DESC LIMIT 500`, now()), current: ctx.sid }];
   }
   if (m === 'POST' && p === '/api/owner/sessions/revoke') {
+    const s = await env.DB.prepare('SELECT s.user_id, u.role FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.id=?').bind(clean(b.id, 64)).first();
+    if (s && s.user_id !== ctx.user.id && (s.role === 'owner' || (s.role === 'admin' && ctx.user.role !== 'owner'))) { await audit(env, ctx, 'session_end', clean(b.id, 12), 'denied'); fail(403, 'لا يمكن إنهاء جلسة مالك أو مدير — An owner\'s or admin\'s session cannot be ended here', 'protected'); }
     const r = await env.DB.prepare('UPDATE sessions SET revoked=1 WHERE id=?').bind(clean(b.id, 64)).run();
     await audit(env, ctx, 'session_end', clean(b.id, 12), r.meta.changes ? 'ok' : 'not_found');
     return [200, { ok: true }];
   }
   if (m === 'POST' && p === '/api/owner/sessions/revoke-all') {
-    const r = await env.DB.prepare('UPDATE sessions SET revoked=1 WHERE revoked=0 AND id<>?').bind(ctx.sid).run();
+    const spare = ctx.user.role === 'owner' ? "('owner')" : "('owner', 'admin')";   // everyone else's sessions; owners keep theirs, admins keep managers'
+    const r = await env.DB.prepare(`UPDATE sessions SET revoked=1 WHERE revoked=0 AND id<>? AND (user_id=? OR user_id NOT IN (SELECT id FROM users WHERE role IN ${spare}))`).bind(ctx.sid, ctx.user.id).run();
     await audit(env, ctx, 'sessions_end_all', '*', 'ok', `${r.meta.changes} sessions`);
     return [200, { ok: true, ended: r.meta.changes }];
   }

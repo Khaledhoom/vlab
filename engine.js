@@ -63,14 +63,14 @@ const DIG = {   // pins: inputs first, then outputs, then VCC, GND
     if (!R) s.q = false; else if (fall[1]) s.q = J && K ? !s.q : J ? true : K ? false : !!s.q;
     return [!!s.q, !s.q];
   } },
-  UDC: { ins: 8, outs: 6, f: (i, s, edge) => {                   // EN U/D C LD̅ A B C D → Max/Min, RCO, QA–QD; load is asynchronous
-    const [EN, UP, , LD] = i; let c = s.c || 0;
+  UDC: { ins: 8, outs: 6, f: (i, s, edge) => {                   // 74191: EN̅ U̅/D C LD̅ A B C D → Max/Min, RCO̅, QA–QD; load is asynchronous
+    const [ENn, DN, CK, LD] = i, run = !ENn, up = !DN; let c = s.c || 0;
     if (!LD) c = (i[4] ? 1 : 0) + (i[5] ? 2 : 0) + (i[6] ? 4 : 0) + (i[7] ? 8 : 0);
-    else if (EN && edge[2]) c = (c + (UP ? 1 : 15)) & 15;
-    s.c = c; const mm = UP ? c === 15 : c === 0;
-    return [mm, mm && EN, c & 1, c & 2, c & 4, c & 8].map(Boolean);
+    else if (run && edge[2]) c = (c + (up ? 1 : 15)) & 15;
+    s.c = c; const mm = up ? c === 15 : c === 0;
+    return [mm, !(mm && run && !CK), c & 1, c & 2, c & 4, c & 8].map(Boolean);   // RCO̅: a low pulse while the clock is low
   } },
-  BCD: { ins: 2, outs: 4, f: (i, s, edge) => { if (i[1] && edge[0]) s.c = ((s.c || 0) + 1) % 10; const c = s.c || 0; return [c & 1, c & 2, c & 4, c & 8].map(Boolean); } },
+  BCD: { ins: 2, outs: 4, f: (i, s, edge, fall) => { if (i[1] && fall[0]) s.c = ((s.c || 0) + 1) % 10; const c = s.c || 0; return [c & 1, c & 2, c & 4, c & 8].map(Boolean); } },
   ADD4: { ins: 9, outs: 5, f: i => {
     const x = i.slice(0, 4).reduce((a, b, k) => a + (b ? 1 << k : 0), 0), y = i.slice(4, 8).reduce((a, b, k) => a + (b ? 1 << k : 0), 0), r = x + y + (i[8] ? 1 : 0);
     return [r & 1, r & 2, r & 4, r & 8, r & 16].map(Boolean);

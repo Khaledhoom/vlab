@@ -3,6 +3,25 @@
 Every defect found by tests or review is recorded here with how it was found and how it was fixed.
 New bugs are tracked in GitHub Issues; once fixed they are summarised here.
 
+## 2026-12-07 — Board 5, lesson videos, security review fixes
+- Board 5: Digital Trainer 33 000 (gates, JK/D flip-flops, up/down counter, 4-bit adder, monoflop, BCD decoder with
+  7-segment, LEDs, switches, debounced keys, clock). Only blocks in use enter the circuit; logic uses a coarser step.
+  Fixed: flip-flops lost their state when a switch was toggled (outputs were re-evaluated from zero node voltages on the
+  first step after the circuit was rebuilt).
+- 38 lesson videos with Arabic captions, shown on experiment and tutorial pages for signed-in users only.
+- Security review fixes: deleting an account now also removes the name and e-mail from tickets and the sign-in log; the
+  audit log stores no e-mail addresses; the sign-in lock is per account and address (5) with an account ceiling (50), so a
+  stranger cannot lock an owner out; admins can no longer sign out owners or other admins; 60 projects per account;
+  import files over 2 MB refused; Board 5 settings range-checked on import; CSV export guards tab and CR; the video route
+  closes during maintenance. Terms §4–5 corrected.
+- Fixed: a valid project did not survive the import check unchanged (the default bench lacked the mains field).
+- Engineering review fixes: the binary up/down counter now follows the 74191 polarities printed on the board (EN̅, U̅/D,
+  RCO̅ a low pulse); the BCD counter counts on the falling edge as marked; a short pulse-key press is no longer lost (sent at
+  once and simulated before the next change); fast clocks no longer alias at slow timebases; experiment 10's output fits
+  the screen (0.5 V/div); "Measuring capacitance and frequency" runs at 1 kHz inside the Fluke's V~ band; capacitance
+  reads in nF and the UT139A µA dial in µA; a reading that rounds to full scale moves to the next range; Fluke frequency
+  digits match the meter.
+
 ## 2026-12-06 — reviewed changes ported from the v5.2 fork
 - Course experiments 1–11 (15 pages, category «تجارب المقرر») with the manual's printed values; values the manual does
   not print are marked as suggested. New parts AA118 (Ge), 1N4735A (6.2 V/1 W Zener), BC140 (with Early voltage VAF).

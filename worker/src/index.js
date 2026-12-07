@@ -32,9 +32,9 @@ async function strictCSP(html) {                    // pages with no inline hand
   }
   return CSP.replace("script-src 'self' 'unsafe-inline' blob:; worker-src blob:;", `script-src ${["'self'", ...tags].join(' ')};`);
 }
-async function asset(env, req, file) {
+async function asset(env, req, file, cache = 'no-store') {
   const r = await env.ASSETS.fetch(new Request(new URL(file, req.url), { headers: req.headers })), h = new Headers(r.headers);
-  for (const [k, v] of Object.entries(SEC)) h.set(k, v); h.set('cache-control', 'no-store');
+  for (const [k, v] of Object.entries(SEC)) h.set(k, v); h.set('cache-control', cache);
   if (!/^\/(login|owner|terms)\.html$/.test(file) || !r.ok) return new Response(r.body, { status: r.status, headers: h });
   const html = await r.text(); h.delete('content-length'); h.delete('content-encoding'); h.set('content-security-policy', await strictCSP(html));   // the lab page keeps inline handlers
   return new Response(html, { status: r.status, headers: h });
@@ -100,6 +100,10 @@ export default {
         if (ctx.user.must_change) return redirect('/login?change=1');
         if (st.maintenance === '1' && !isManager(ctx.user)) return page(503, 'صيانة', `<h2>صيانة</h2><p>${clean(st.maintenance_msg, 300).replace(/[<>&]/g, '')}</p><p><a style="color:#7fb2ff" href="/login">صفحة الدخول</a></p>`);
         return asset(env, req, '/index.html');
+      }
+      if (/^\/videos\/[a-z0-9]{1,20}\.(mp4|vtt)$/.test(p)) {        // the lessons, for signed-in users only
+        if (!ctx.user || ctx.user.must_change || (st.maintenance === '1' && !isManager(ctx.user))) return notFound();
+        return asset(env, req, p, 'private, max-age=3600');
       }
       if (p === '/owner' || p === '/owner.html') {
         if (!ctx.user) return redirect('/login');

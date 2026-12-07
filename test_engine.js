@@ -52,4 +52,11 @@ check('RL i(tau)',s.el[2].s.i,0.01*(1-Math.exp(-1)),2e-5);
  {id:'d1',type:'D',n:[1,3],p},{id:'d2',type:'D',n:[2,3],p},{id:'d3',type:'D',n:[4,1],p},{id:'d4',type:'D',n:[4,2],p},{id:'r',type:'R',n:[3,4],p:{R}},{id:'c',type:'C',n:[3,4],p:{C}}]};
  const s=new Sim(net),o=[];for(let i=0;i<300000;i++){s.step(2e-5);if(i>=290000)o.push(s.v[3]-s.v[4]);}const st=sigStats(o);
  check('Bridge+C ripple ~ Vp/(2fRC) (approx formula, 25%)',st.max-st.min,st.max/(2*60*R*C),0.25*st.max/(2*60*R*C));}
+// Board 5 counters (74191 polarities; the BCD counter on the falling edge)
+{const {DIG}=require('./engine.js');const U=DIG.UDC.f,st={},clk=(ENn,DN)=>{U([ENn,DN,0,1,0,0,0,0],st,[0,0,0],[0,0,0]);return U([ENn,DN,1,1,0,0,0,0],st,[0,0,1],[0,0,0]);};
+ for(let k=0;k<3;k++)clk(0,0); check('74191: EN̅=0, U̅/D=0 counts up',st.c,3,0);
+ clk(0,1); check('74191: U̅/D=1 counts down',st.c,2,0); clk(1,0); check('74191: EN̅=1 holds',st.c,2,0);
+ st.c=15; check('74191: RCO̅ low while the clock is low at max',+U([0,0,0,1,0,0,0,0],st,[0,0,0],[0,0,0])[1],0,0);
+ check('74191: RCO̅ high while the clock is high',+U([0,0,1,1,0,0,0,0],st,[0,0,0],[0,0,0])[1],1,0);
+ const B=DIG.BCD.f,b={};B([1,1],b,[1,0],[0,0]); check('BCD counter ignores the rising edge',b.c||0,0,0); B([0,1],b,[0,0],[1,0]); check('BCD counter counts on the falling edge',b.c,1,0);}
 console.log(`\n${pass} passed, ${fail} failed`);process.exit(fail?1:0);

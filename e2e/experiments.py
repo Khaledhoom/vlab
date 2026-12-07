@@ -28,7 +28,10 @@ async def main():
         await pg.evaluate("expLoad('vdiv');setRun(true)"); await pg.wait_for_timeout(1500); await pg.evaluate("expPage('vdiv')")
         txt = await pg.inner_text('#modalB')
         check('experiment page: goal, equipment, components, steps, wiring table, theory, laws, mistakes, questions', all(x in txt for x in ['الهدف', 'الأدوات المطلوبة', 'العناصر المطلوبة', 'خطوات التنفيذ', 'جدول التوصيل', 'النتائج المتوقعة', 'القوانين المستخدمة', 'أخطاء شائعة', 'أسئلة تدريبية']))
-        check('experiment page: honest video slot (no fake video) and a circuit diagram', 'لا يوجد مقطع فيديو أصلي' in txt and await pg.locator('#modalB .schwrap svg').count() == 1)
+        check('experiment page: its lesson video and a circuit diagram', await pg.locator('#modalB video').count() == 1 and await pg.locator('#modalB .schwrap svg').count() == 1)
+        await pg.evaluate("expPage('series')")
+        check('a topic without a lesson says so plainly (no stand-in video)', 'لا يوجد مقطع فيديو' in await pg.inner_text('#modalB') and await pg.locator('#modalB video').count() == 0)
+        await pg.evaluate("expPage('vdiv')")
         await pg.click('#modalB button:has-text("قارن النتائج")'); await pg.wait_for_timeout(300)
         cmp = await pg.inner_text('#expCmp'); check('compare shows theory vs simulation, within tolerance', 'النظرية مقابل المحاكاة' in cmp and '✔' in cmp and '✖' not in cmp, cmp[:120])
         await pg.evaluate("setRun(false);closeModal()")
@@ -171,6 +174,31 @@ async def main():
         await pg.evaluate("switchBoard('B4');expLoad('ohm');setRun(true)"); await pg.wait_for_timeout(2500)
         r = await pg.evaluate("[meterReading('M1').v, meterReading('M3').v]"); await pg.evaluate("setRun(false)")
         check('Ohm\'s law in learning mode: the meters read the theory, 10.00 V and 10.00 mA', r == ['10.00', '10.00'], str(r))
+        # Board 5 (digital trainer): wire real circuits with patch cords and check the logic
+        await pg.evaluate("setRun(false);closeModal();switchBoard('B5')")
+        await pg.evaluate("""(pairs)=>{const sid=k=>S.sockets.find(s=>s.key===k).id;let n=0;mutate(P=>{P.mains=true;P.wires=[];pairs.forEach(([a,b])=>P.wires.push({id:'w'+(n++),color:'#f2c200',a:sid(a),b:sid(b),type:'banana',len:'m'}))});}""",
+            [['SW0','A20I0'],['SW1','A20I1'],['A20Q','LED0'],['A20N','LED1'],['SW2','X0I0'],['SW3','X0I1'],['X0Q','LED2'],['P5','JR0J'],['P5','JR0K'],['KEY0','JR0C'],['JR0Q','LED3'],
+             ['SW4','ADX1'],['SW5','ADY1'],['ADS1','LED4'],['ADS2','LED5'],['CLK0','BCC'],['BCQ0','SG0A'],['BCQ1','SG0B'],['BCQ2','SG0C'],['BCQ3','SG0D'],['KEY1','MOA'],['MOQ','LED6']])
+        await pg.evaluate("d5Set('clk',20);d5Set('mono',2);setRun(true)")
+        async def leds(): await pg.wait_for_timeout(700); return await pg.evaluate("[0,1,2,3,4,5,6].map(i=>{const o=S.last&&S.last.obs['D5L'+i];return o?+(o.mean>2.5):'-'}).join('')")
+        seq = [await leds()]
+        for act in ["d5Toggle(0)", "d5Toggle(1)", "d5Toggle(2)"]: await pg.evaluate(act); seq.append(await leds())
+        for _ in range(2):
+            await pg.evaluate("d5Key(0,1)"); await pg.wait_for_timeout(300); await pg.evaluate("d5Key(0,0)"); seq.append(await leds())
+        await pg.evaluate("d5Toggle(4);d5Toggle(5)"); seq.append(await leds())
+        await pg.evaluate("d5Key(1,1)"); await pg.wait_for_timeout(250); await pg.evaluate("d5Key(1,0)"); seq.append(await leds()); await pg.wait_for_timeout(2600); seq.append(await leds())
+        check('Board 5: AND/NAND and XOR follow their truth tables', seq[0][:3] == '010' and seq[1][:3] == '010' and seq[2][:3] == '100' and seq[3][:3] == '101', ' '.join(seq))
+        check('Board 5: the JK flip-flop (J=K=1) toggles on each pulse-key press', seq[4][3] == '1' and seq[5][3] == '0', ' '.join(seq))
+        check('Board 5: the adder gives 2+2 = 4 (S1 = 0, S2 = 1)', seq[6][4:6] == '01', seq[6])
+        check('Board 5: the monoflop output lasts its set time, then drops', seq[7][6] == '1' and seq[8][6] == '0', ' '.join(seq))
+        ds = []
+        for _ in range(6): ds.append(await pg.evaluate("document.getElementById('d5seg0').textContent")); await pg.wait_for_timeout(130)   # 20 Hz: 130 ms is not a whole decade
+        check('Board 5: the BCD counter, clocked by the generator, counts on the 7-segment display', len(set(ds)) >= 3 and all(len(d) == 1 and d in '0123456789' for d in ds), '→'.join(ds))
+        await pg.evaluate("setRun(false);switchBoard('B4')")
+        await pg.evaluate("expPage('ohm')"); await pg.wait_for_timeout(1500)
+        vid = await pg.evaluate("[...document.querySelectorAll('#modalB video')].map(v=>[v.readyState>0, v.duration>40, v.querySelector('track')&&v.querySelector('track').getAttribute('src')])")
+        check('Ohm\'s law page plays its two lessons with Arabic captions (videos folder beside the page)', len(vid) == 2 and all(v[0] and v[1] and v[2].endswith('.vtt') for v in vid), str(vid))
+        await pg.evaluate("closeModal()")
         check('no page errors', not errs, '; '.join(errs)[:300])
         await b.close()
     sys.exit(1 if fails else 0)

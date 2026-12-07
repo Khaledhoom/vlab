@@ -20,7 +20,7 @@ SUITES = [  # name, command, needs, what it proves
     ('Load: 60 simultaneous users', ['node', 'e2e/load60.mjs'], None, '60 sign-ins at once with production password hashing, 60 users working together, a 70-person rush never exceeds 60, owners still enter'),
     ('Browser: lab', ['python3', 'e2e/smoke.py', PAGE], 'playwright', 'circuit on Board 4, Fluke 117 reading, no page errors'),
     ('Browser: circuit doctor', ['python3', 'e2e/faults.py', PAGE], 'playwright', '20 deliberate wiring/measurement faults + one correct circuit'),
-    ('Browser: experiments & tutorials', ['python3', 'e2e/experiments.py', PAGE], 'playwright', 'all 26 library experiments built on Board 4 and matched to theory by simulation, also at both extremes of the test variants; practical-test grading; measurement realism within published accuracy; PDF report; tutorials centre, experiment pages, assistant commands'),
+    ('Browser: experiments & tutorials', ['python3', 'e2e/experiments.py', PAGE], 'playwright', 'every library experiment built on Board 4 and matched to theory by simulation, also at both extremes of the test variants; practical-test grading; measurement realism within published accuracy; PDF report; tutorials centre, experiment pages, assistant commands; Board 5 logic (gates, JK, adder, monoflop, BCD counter); lesson videos'),
     ('Browser: import validation', ['python3', 'e2e/import_guard.py', PAGE], 'playwright', 'hostile/broken project files, engineering limits, round-trip'),
     ('Browser: private site', 'API', 'playwright', 'login page → sign-up → activation link → lab → ticket → server project → owner recovery link → dashboard → suspend/re-activate → reply → owner content (video, hidden part, announcement) → sign-out'),
 ]

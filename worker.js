@@ -2,17 +2,20 @@
 let sim = null, net = null, running = false, cfg = { tdiv: 1e-3, hpos: 0 }, timer = null;
 onmessage = e => {
   const m = e.data;
-  if (m.type === 'net') { net = m.net; const carry = sim && running ? sim.carry() : null; sim = new Sim(net, carry); }
+  if (m.type === 'net') {
+    net = m.net; const carry = sim && running ? sim.carry() : null; sim = new Sim(net, carry);
+    if (net.logic && running) for (let k = 0; k < 5; k++) sim.step(1e-4);   // a key level is simulated before the next change can replace it
+  }
   else if (m.type === 'cfg') cfg = { ...cfg, ...m.cfg };
   else if (m.type === 'run') { running = m.run; clearTimeout(timer); if (running) { if (net) sim = new Sim(net); loop(); } }
   else if (m.type === 'analysis') { let res; try { res = analysis(m); } catch (err) { res = { error: String(err && err.message || err) }; } postMessage({ analysis: m.id, ...res }); }
 };
 function timing() {
   const Wd = 10 * cfg.tdiv;                       // one screen; the batch holds two screens plus the horizontal offset
-  const D = Math.max(2 * Wd + 2 * Math.abs(cfg.hpos || 0), net.fmin ? 3 / net.fmin : 0.02);
+  let D = Math.max(2 * Wd + 2 * Math.abs(cfg.hpos || 0), net.fmin ? 3 / net.fmin : 0.02);
   let dt = Wd / 1000; if (net.fmax) dt = Math.min(dt, 1 / (net.fmax * 100));
-  if (net.logic) dt = Math.max(dt, Math.min(2e-4, 1 / (net.logic * 40)));   // logic trainer: 40 steps per clock period is enough
-  if (D / dt > 40000) dt = D / 40000;
+  if (net.logic) dt = Math.min(Math.max(dt, 2e-4), 1 / (net.logic * 40));   // logic trainer: coarse steps, but 40 per clock period
+  if (D / dt > 40000) { if (net.logic) D = 40000 * dt; else dt = D / 40000; }   // logic keeps its step and shows a shorter window
   return { D, dt, n: Math.max(10, Math.round(D / dt)) };
 }
 function sample(o, s, byId) {

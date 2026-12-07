@@ -1,23 +1,23 @@
 # Test report — Virtual Engineering Lab
 
-- Date: 2026-12-05 12:28 UTC
-- Commit: `23d6284`
-- Result: **ALL PASSED** — 265/265 checks passed
+- Date: 2026-12-07 02:18 UTC
+- Commit: `61457c1`
+- Result: **ALL PASSED** — 387/387 checks passed
 - Environment: Node v22.23.5, Python 3.13.18, ngspice present
 
 | Suite | Result | Checks | Time | What it proves |
 |---|---|---|---|---|
-| Engine vs theory | PASS | 25/25 | 1.7 s | Ohm/KVL/KCL, RC/RL/RLC, diodes, rectifiers, BJT, power — against closed-form results |
+| Engine vs theory | PASS | 32/32 | 1.5 s | Ohm/KVL/KCL, RC/RL/RLC, diodes, rectifiers, BJT, power — against closed-form results; Board 5 counters |
 | Devices vs theory | PASS | 33/33 | 0.3 s | op-amps, logic, 555, regulators, relay, motor, lamp, sensors |
-| Instrument read-outs | PASS | 27/27 | 0.1 s | multimeter display logic and oscilloscope automatic measurements |
-| Cross-validation with ngspice | PASS | 18/18 | 2.1 s | same circuits solved by the independent ngspice simulator |
-| Website backend | PASS | 23/23 | 0.6 s | accounts on the real D1 schema: sign-up policy, verification, sign-in, lockout, sessions, recovery, 2-step, CSRF, owners only, protected owners, audit chain, tickets, projects, backup, content |
-| Load: 60 simultaneous users | PASS | 8/8 | 12.3 s | 60 sign-ins at once with production password hashing, 60 users working together, a 70-person rush never exceeds 60, owners still enter |
-| Browser: lab | PASS | 10/10 | 5.3 s | circuit on Board 4, Fluke 117 reading, no page errors |
-| Browser: circuit doctor | PASS | 21/21 | 44.6 s | 20 deliberate wiring/measurement faults + one correct circuit |
-| Browser: experiments & tutorials | PASS | 39/39 | 79.6 s | all 26 library experiments built on Board 4 and matched to theory by simulation; tutorials centre, experiment pages, assistant commands |
-| Browser: import validation | PASS | 17/17 | 2.4 s | hostile/broken project files, engineering limits, round-trip |
-| Browser: private site | PASS | 44/44 | 35.1 s | login page → sign-up → activation link → lab → ticket → server project → owner recovery link → dashboard → suspend/re-activate → reply → owner content (video, hidden part, announcement) → sign-out |
+| Instrument read-outs | PASS | 35/35 | 0.0 s | multimeter display logic and oscilloscope automatic measurements |
+| Cross-validation with ngspice | PASS | 20/20 | 2.4 s | same circuits solved by the independent ngspice simulator |
+| Website backend | PASS | 30/30 | 1.1 s | accounts on the real D1 schema: user names, generated passwords, optional e-mail, sign-in, lockout, sessions, recovery, 2-step, CSRF, owners only, protected owners, audit chain, tickets, projects, practical-test results, backup, content |
+| Load: 60 simultaneous users | PASS | 10/10 | 12.2 s | 60 sign-ins at once with production password hashing, 60 users working together, a 70-person rush never exceeds 60, owners still enter |
+| Browser: lab | PASS | 10/10 | 4.5 s | circuit on Board 4, Fluke 117 reading, no page errors |
+| Browser: circuit doctor | PASS | 21/21 | 43.4 s | 20 deliberate wiring/measurement faults + one correct circuit |
+| Browser: experiments & tutorials | PASS | 127/127 | 654.6 s | every library experiment built on Board 4 and matched to theory by simulation, also at both extremes of the test variants; practical-test grading; measurement realism within published accuracy; PDF report; tutorials centre, experiment pages, assistant commands |
+| Browser: import validation | PASS | 17/17 | 2.5 s | hostile/broken project files, engineering limits, round-trip |
+| Browser: private site | PASS | 52/52 | 52.2 s | login page → sign-up → activation link → lab → ticket → server project → owner recovery link → dashboard → suspend/re-activate → reply → owner content (video, hidden part, announcement) → sign-out |
 
 ## Engine vs ngspice (independent reference)
 
@@ -31,6 +31,8 @@
 | NPN active VBE | 0.695399 | 0.695399 | 0.000% | PASS |
 | NPN active VCE | 7.18953 | 7.18953 | 0.000% | PASS |
 | NPN saturated VCE(sat) | 0.00947851 | 0.00947851 | 0.000% | PASS |
+| NPN Early effect IC @ VCE 2 V | 0.00573616 | 0.00573616 | 0.000% | PASS |
+| NPN Early effect IC @ VCE 20 V | 0.00663119 | 0.00663119 | 0.000% | PASS |
 | RC charge v(τ) | 3.16060 | 3.16060 | 0.000% | PASS |
 | RC charge v(5τ) | 4.96631 | 4.96631 | 0.000% | PASS |
 | Series RLC Ipk at f0 | 0.100000 | 0.0999980 | 0.002% | PASS |

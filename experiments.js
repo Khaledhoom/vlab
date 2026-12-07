@@ -1,4 +1,4 @@
-// ===== Experiments library: each experiment builds itself on Board 4, states its theory and is checked against the simulator =====
+// ===== Experiments library: each experiment builds itself on Board 4 (or prepares the board the trainee picks), states its theory and is checked against the simulator =====
 // An experiment lists its parts as [id, type, params, nets-per-pin]. expLayout() places them on the breadboard: every
 // named net gets a 5-hole column, rails carry VCC / GND / V2 / VEE, DIP ICs straddle the centre channel, and jumpers join
 // a net that spans several columns. Expected values are functions of the parts' actual parameters, so a trainee who edits
@@ -272,7 +272,7 @@ const EXP_LIB = [
     ps: [15, 0.5], fg: { kind: 'sine', f: 1000, vpp: 0.02 },
     parts: [['R1', 'R', { R: 47000 }, ['VCC', 'B']], ['R2', 'R', { R: 10000 }, ['B', 'GND']], ['RC', 'R', { R: 2200 }, ['VCC', 'C']], ['RE', 'R', { R: 1000 }, ['E', 'GND']], ['CEb', 'CE', { C: 100e-6 }, ['E', 'GND']],
       ['C1', 'CE', { C: 10e-6 }, ['B', 'FG']], ['C2', 'CE', { C: 10e-6 }, ['C', 'OUT']], ['Q1', 'BC140', {}, ['E', 'B', 'C']]],
-    meters: { M1: ['VDC', 'V', 'C', 'GND'] }, scope: { tdiv: 250e-6, ch: [['FG', 0.005], ['OUT', 0.2]] },
+    meters: { M1: ['VDC', 'V', 'C', 'GND'] }, scope: { tdiv: 250e-6, ch: [['FG', 0.005], ['OUT', 0.5]] },
     steps: T2(['VCC = 15V؛ R1 من VCC إلى القاعدة وR2 من القاعدة إلى 0V.', 'RC من VCC إلى المجمع؛ RE من الباعث إلى 0V وCe موازٍ لها (الموجب على الباعث).', 'C1 من المولد إلى القاعدة (الموجب نحو القاعدة كما في المخطط)، وC2 من المجمع إلى الخرج والموجب نحو المجمع — تنبيه: المخطط في المقرر يرسم قطبية C2 معكوسة، والمجمع عند نحو +10V فيجب أن يكون الموجب نحوه.', 'مولد الإشارات: جيبية 1kHz و20mVpp.', 'CH1 على الدخل وCH2 على الخرج: الكسب = Vout/Vin وفرق الطور 180°؛ M1 يقرأ VC (نقطة التشغيل).'], ['VCC = 15 V; R1 from VCC to the base, R2 from the base to 0 V.', 'RC from VCC to the collector; RE emitter to 0 V with Ce across it (+ on the emitter).', 'C1 from the generator to the base (+ toward the base as drawn), C2 from the collector to the output with + toward the collector — note: the manual draws C2 reversed; the collector sits near +10 V, so + must face it.', 'Function generator: sine 1 kHz, 20 mVpp.', 'CH1 input, CH2 output: gain = Vout/Vin and 180° phase; M1 reads VC (Q-point).']),
     measure: T2('CH1/CH2 والطور CH1→CH2؛ M1 = VC.', 'CH1/CH2 and the CH1→CH2 phase; M1 = VC.'), laws: ['VTh = VCC·R2/(R1+R2), RTh = R1‖R2', 'IC ≈ β(VTh − VBE)/(RTh + (β+1)RE)', 'gm = IC/VT , Av = −gm·(RC‖ro‖Rprobe)', 'الطور 180°'],
     expect: [{ l: T2('جهد المجمع VC (نقطة التشغيل)', 'Collector voltage VC (Q-point)'), u: 'V', el: 'RC', f: (s, c) => c.V - s.Vmean, v: (p, c) => cAmp(p, c, 'CE').VC, tol: 0.03 },
@@ -509,14 +509,14 @@ const EXP_LIB = [
     sch: () => ring({ t: 'AC', l: 'FG 200 mVpp' }, [{ t: 'C', l: 'Cin 10µF' }, { t: 'R', l: 'Q1 BC547 · RC 2.2k' }, { t: 'C', l: 'Cout 1µF' }], { t: 'R', l: 'RL 10k' }) },
 
   { id: 'measFC', cat: 'ac', lvl: 1, t: T2('قياس السعة والتردد بالأجهزة', 'Measuring capacitance and frequency'), goal: T2('قياس سعة مكثف بالملتيميتر قبل التغذية، ثم قياس التردد والزمن الدوري بالأوسيلوسكوب والملتيميتر، والتحقق من مفاعلة المكثف.', 'Measure a capacitor with the multimeter before powering, then measure frequency and period with the scope and the meter, and check the capacitor reactance.'),
-    fg: { kind: 'sine', f: 2000, vpp: 4 }, parts: [['R1', 'R', { R: 1000 }, ['FG', 'OUT']], ['C1', 'CC', { C: 100e-9 }, ['OUT', 'GND']]], scope: { tdiv: 100e-6, ch: [['FG', 1], ['OUT', 1]] }, meters: { M1: ['VAC', 'V', 'OUT', 'GND'] },
-    steps: T2(['قبل التشغيل: ضع الملتيميتر على وضع السعة (⊣⊢) والمجسين على طرفي C1 والمولد مطفأ — القراءة ≈ 100nF ضمن دقة الجهاز (1.9% + 2).', 'مولد الإشارات: جيبية 2kHz و4Vpp إلى R1=1kΩ ثم C1 إلى الأرضي.', 'شغّل المحاكاة: اقرأ Freq وPeriod من MEASURE على CH1، وانقل الملتيميتر إلى V~ ثم Hz إن توفر.', 'قِس الجهد الفعال على C1 بالملتيميتر وقارنه بالحساب من المفاعلة Xc.'], ['Before powering: set the multimeter to capacitance (⊣⊢) with the probes across C1 and the generator off — about 100 nF within the meter accuracy (1.9 % + 2).', 'Generator: 2 kHz sine, 4 Vpp, into R1 = 1 kΩ then C1 to ground.', 'Run: read Freq and Period from MEASURE on CH1; move the meter to V~ (and Hz where available).', 'Measure the rms voltage on C1 with the meter and compare with the value from the reactance Xc.']),
+    fg: { kind: 'sine', f: 1000, vpp: 4 }, parts: [['R1', 'R', { R: 1000 }, ['FG', 'OUT']], ['C1', 'CC', { C: 100e-9 }, ['OUT', 'GND']]], scope: { tdiv: 200e-6, ch: [['FG', 1], ['OUT', 1]] }, meters: { M1: ['VAC', 'V', 'OUT', 'GND'] },
+    steps: T2(['قبل التشغيل: ضع الملتيميتر على وضع السعة (⊣⊢) والمجسين على طرفي C1 والمولد مطفأ — القراءة ≈ 100nF ضمن دقة الجهاز (1.9% + 2).', 'مولد الإشارات: جيبية 1kHz و4Vpp إلى R1=1kΩ ثم C1 إلى الأرضي.', 'شغّل المحاكاة: اقرأ Freq وPeriod من MEASURE على CH1، وانقل الملتيميتر إلى V~ ثم Hz إن توفر.', 'قِس الجهد الفعال على C1 بالملتيميتر وقارنه بالحساب من المفاعلة Xc.'], ['Before powering: set the multimeter to capacitance (⊣⊢) with the probes across C1 and the generator off — about 100 nF within the meter accuracy (1.9 % + 2).', 'Generator: 1 kHz sine, 4 Vpp, into R1 = 1 kΩ then C1 to ground.', 'Run: read Freq and Period from MEASURE on CH1; move the meter to V~ (and Hz where available).', 'Measure the rms voltage on C1 with the meter and compare with the value from the reactance Xc.']),
     measure: T2('CH1: Freq وPeriod. M1: V~ على C1 (وقبل التشغيل: السعة).', 'CH1: Freq and Period. M1: V~ on C1 (and, before powering, capacitance).'), laws: ['T = 1/f', 'Xc = 1/(2πfC)', 'Vc = Vs · Xc / √(R² + Xc²)'],
     expect: [{ l: T2('الجهد الفعال على المكثف', 'rms voltage on C1'), u: 'V', el: 'C1', f: 'Vrms', v: (p, c) => { const xc = fq(c.f, p.C1.C), r = p.R1.R + 50; return c.Vs * xc / Math.hypot(r, xc); }, tol: 0.02 },
       { l: T2('الجهد الفعال على المقاومة', 'rms voltage on R1'), u: 'V', el: 'R1', f: 'Vrms', v: (p, c) => { const xc = fq(c.f, p.C1.C), r = p.R1.R + 50; return c.Vs * p.R1.R / Math.hypot(r, xc); }, tol: 0.02 }],
     mistakes: T2(['قياس السعة والدائرة مغذاة: القراءة خاطئة وقد يتلف الجهاز.', 'الخلط بين الزمن الدوري والتردد (T = 1/f).', 'جمع جهدي R وC حسابيًا بدل الجمع الاتجاهي (فرق طور 90°).'], ['Measuring capacitance on a powered circuit: wrong reading, possible damage.', 'Mixing up period and frequency (T = 1/f).', 'Adding the R and C voltages arithmetically instead of as phasors (90° apart).']),
-    qs: [{ q: T2('ما الزمن الدوري عند 2kHz؟', 'Period at 2 kHz?'), a: T2('T = 1/2000 = 0.5ms، أي خمس خانات أفقية عند 100µs/div.', 'T = 1/2000 = 0.5 ms: five divisions at 100 µs/div.') }, { q: T2('لماذا لا يساوي VR + VC جهد المصدر؟', 'Why is VR + VC not equal to the source voltage?'), a: T2('لأنهما متعامدان في الطور: Vs² = VR² + VC².', 'They are 90° apart: Vs² = VR² + VC².') }],
-    sch: () => ring({ t: 'AC', l: 'FG 4 Vpp 2 kHz' }, [{ t: 'R', l: 'R1 1k' }], { t: 'C', l: 'C1 100nF' }) },
+    qs: [{ q: T2('ما الزمن الدوري عند 1kHz؟', 'Period at 1 kHz?'), a: T2('T = 1/1000 = 1ms، أي خمس خانات أفقية عند 200µs/div.', 'T = 1/1000 = 1 ms: five divisions at 200 µs/div.') }, { q: T2('لماذا لا يساوي VR + VC جهد المصدر؟', 'Why is VR + VC not equal to the source voltage?'), a: T2('لأنهما متعامدان في الطور: Vs² = VR² + VC².', 'They are 90° apart: Vs² = VR² + VC².') }],
+    sch: () => ring({ t: 'AC', l: 'FG 4 Vpp 1 kHz' }, [{ t: 'R', l: 'R1 1k' }], { t: 'C', l: 'C1 100nF' }) },
 
   { id: 'opamp', cat: 'ic', lvl: 3, t: T2('المضخم العاكس بالمضخم التشغيلي', 'Inverting op-amp amplifier'), goal: T2('تكبير إشارة بكسب −Rf/Rin ومشاهدة انعكاس الطور.', 'Amplify with gain −Rf/Rin and see the phase inversion.'),
     ps: [12, 0.5], ps2: [12, 0.5], fg: { kind: 'sine', f: 1000, vpp: 0.4 },
@@ -703,12 +703,23 @@ function expTools(E) {
   t.push(ar ? 'Board 4 (محطة التجارب الحرة) وأسلاك توصيل' : 'Board 4 (free prototyping station) and jumper wires');
   return t;
 }
+// The owners' recorded lessons shipped with the lab (site/videos: MP4 + Arabic captions). An owner can replace any of
+// them from the dashboard; those entries win. Lessons whose narration no longer matches the lab are left out.
+const LAB_VIDEOS = {
+  'use:boards': ['boards'], 'use:meters': ['dmm', 'ohmm'], 'use:scope': ['scope', 'waves'], 'use:power': ['psu'], 'use:parts': ['parts'], 'use:check': ['safety'],
+  'exp:ohm': ['ohmlaw', 'vcr'], 'exp:vdiv': ['vmeter'], 'exp:bjtBias': ['bias', 'ampc'], 'exp:bjtSwitch': ['bjtc', 'regions'], 'exp:rc': ['capf'], 'exp:rcCharge': ['caps'],
+  'exp:acBasics': ['dcac', 'period', 'pkavg', 'rms'], 'exp:rl': ['induc'], 'exp:halfwave': ['rectc'], 'exp:ceAmp': ['cecbcc'], 'part:XFMR': ['emind'], 'part:D4007': ['diodec'], 'part:DAA118': ['sige'],
+  'exp:c01f': ['c01'], 'exp:c01r': ['c01'], 'exp:c02f': ['c02'], 'exp:c02r': ['c02'], 'exp:c03': ['c03'], 'exp:c04': ['c04'], 'exp:c05': ['c05'], 'exp:c06f': ['c06'], 'exp:c06r': ['c06'],
+  'exp:c07a': ['c07'], 'exp:c07b': ['c07'], 'exp:c08': ['c08'], 'exp:c09': ['c09'], 'exp:c10': ['c10'], 'exp:c11': ['c11']
+};
+const videosFor = key => CONTENT.videos[key] ? [CONTENT.videos[key]]
+  : (LAB_VIDEOS[key] || []).map(f => ({ url: `videos/${f}.mp4`, captions: `videos/${f}.vtt`, source: '' }));
 function expVideo(key) {
-  const v = CONTENT.videos[key], ar = S.lang === 'ar';
-  if (!v || !v.url) return `<p class="hint">🎬 ${ar ? 'لا يوجد مقطع فيديو أصلي لهذا الموضوع بعد؛ الشرح التفاعلي المصوّر أدناه كامل ويغني عنه.' : 'No original video for this topic yet; the illustrated interactive explanation below is complete.'}</p>`;
-  const media = /\.(mp4|webm|ogg)(\?|$)/i.test(v.url);
-  return media ? `<video controls preload="metadata" src="${esc(v.url)}" style="width:100%;max-height:360px;border-radius:10px;background:#000">${v.captions ? `<track kind="subtitles" src="${esc(v.captions)}" srclang="ar" label="العربية" default>` : ''}</video>${v.source ? `<p class="hint">${ar ? 'المصدر' : 'Source'}: ${esc(v.source)}</p>` : ''}`
-    : `<p><a class="btnlink" href="${esc(v.url)}" target="_blank" rel="noopener">▶ ${ar ? 'مشاهدة الفيديو' : 'Watch the video'}</a>${v.source ? ` <span class="hint">${esc(v.source)}</span>` : ''}</p>`;
+  const vs = videosFor(key), ar = S.lang === 'ar';
+  if (!vs.length) return `<p class="hint">🎬 ${ar ? 'لا يوجد مقطع فيديو لهذا الموضوع بعد؛ الشرح التفاعلي المصوّر أدناه كامل.' : 'No video for this topic yet; the illustrated explanation below is complete.'}</p>`;
+  return vs.map(v => /\.(mp4|webm|ogg)(\?|$)/i.test(v.url)
+    ? `<video controls preload="metadata"${/^https?:/.test(v.url) ? ' crossorigin="anonymous"' : ''} src="${esc(v.url)}" style="width:100%;max-height:360px;border-radius:10px;background:#000;margin-bottom:8px">${v.captions ? `<track kind="subtitles" srclang="ar" label="العربية" src="${esc(v.captions)}" default>` : ''}<p class="hint">${ar ? 'يُعرض الفيديو على موقع المعمل، أو إذا كان مجلد videos بجانب هذا الملف.' : 'The video plays on the lab website, or when the videos folder sits beside this file.'}</p></video>${v.source ? `<p class="hint">${ar ? 'المصدر' : 'Source'}: ${esc(v.source)}</p>` : ''}`
+    : `<p><a class="btnlink" href="${esc(v.url)}" target="_blank" rel="noopener">▶ ${ar ? 'مشاهدة الفيديو' : 'Watch the video'}</a>${v.source ? ` <span class="hint">${esc(v.source)}</span>` : ''}</p>`).join('');
 }
 function expPage(id) {
   const E = expById(id); if (!E) return; const ar = S.lang === 'ar', Lt = expLayout(E), { P, c } = expDefaultsCtx(E, Lt);
@@ -744,7 +755,7 @@ function expCompare(id) {
 function expPanel() {
   const ar = S.lang === 'ar', q = (expPanel.q || '').toLowerCase(), cat = expPanel.cat || '';
   const list = EXP_LIB.filter(e => !CONTENT.hidden_exps.includes(e.id) && (!cat || e.cat === cat) && (!q || (e.t.ar + ' ' + e.t.en).toLowerCase().includes(q)));
-  return `<p class="hint">${ar ? `${EXP_LIB.length} تجربة؛ كل تجربة تُركّب نفسها على Board 4 في مشروع جديد وتُقارن نتائجها بالحساب النظري.` : `${EXP_LIB.length} experiments; each builds itself on Board 4 as a new project and compares its results with theory.`}</p>
+  return `<p class="hint">${ar ? `${EXP_LIB.length} تجربة؛ تُركّب التجربة نفسها على Board 4، أو تُجهّز البورد الذي تختاره لتركّبها بيدك، وتُقارن نتائجها بالحساب النظري.` : `${EXP_LIB.length} experiments; each builds itself on Board 4, or prepares the board you pick for you to wire, and compares its results with theory.`}</p>
     <input placeholder="${ar ? 'بحث في التجارب' : 'Search experiments'}" value="${esc(expPanel.q || '')}" oninput="expPanel.q=this.value;renderLib()" style="width:100%">
     <div class="row" style="margin:6px 0">${[['', ar ? 'الكل' : 'All'], ...Object.entries(EXP_CAT).map(([k, v]) => [k, L(v)])].map(([k, v]) => `<button class="mini ${cat === k ? 'on' : ''}" onclick="expPanel.cat='${k}';renderLib()">${v}</button>`).join('')}</div>`
     + list.map(e => `<button class="lst" onclick="expPage('${e.id}')"><b>${L(e.t)}</b><br><small>${L(EXP_CAT[e.cat])} · ${L(EXP_LVL[e.lvl])}</small></button>`).join('')

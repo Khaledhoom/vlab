@@ -129,6 +129,7 @@ export async function appRoutes(req, env, ctx, p, b) {
       if (!b.data || typeof b.data !== 'object' || data.length > 400000) fail(413, 'المشروع كبير جدًا أو غير صالح — Project too large or invalid', 'invalid');
       if (await limited(env, `pj:${u.id}`, 120, 3600e3)) fail(429, 'حفظ متكرر جدًا — Saving too often', 'rate_limited');
       const old = await env.DB.prepare('SELECT updated_at FROM projects WHERE user_id=? AND board=? AND name=?').bind(u.id, board, name).first();
+      if (!old && (await env.DB.prepare('SELECT COUNT(*) n FROM projects WHERE user_id=?').bind(u.id).first()).n >= 60) fail(409, 'وصلت إلى حد المشاريع (60): احذف مشروعًا قديمًا — Project limit (60) reached: delete an old one', 'limit');
       await env.DB.prepare('INSERT INTO projects (user_id, board, name, data, updated_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT(user_id, board, name) DO UPDATE SET data=excluded.data, updated_at=excluded.updated_at')
         .bind(u.id, board, name, data, now()).run();
       if (!old || now() - old.updated_at > 30 * 60e3) await audit(env, ctx, old ? 'project_update' : 'project_create', `${board}/${name}`, 'ok');

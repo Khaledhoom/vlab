@@ -64,7 +64,7 @@ function benchSockets(B) {
   add('bACa', P.ac, 70, '~'); add('bACb', P.ac, 122, '~');
   return s;
 }
-function defaultBench() { return { fg: { on: false, kind: 'sine', f: 1000, vpp: 2, offs: 0, duty: 0.5, phase: 0 }, ps: [{ on: false, v: 5, i: 0.5, ovp: 31, ocp: false, trip: '' }, { on: false, v: 5, i: 0.5, ovp: 31, ocp: false, trip: '' }], ac: { on: false, v: 12, f: 60, blown: false } }; }
+function defaultBench() { return { fg: { on: false, kind: 'sine', f: 1000, vpp: 2, offs: 0, duty: 0.5, phase: 0 }, ps: [{ on: false, v: 5, i: 0.5, ovp: 31, ocp: false, trip: '' }, { on: false, v: 5, i: 0.5, ovp: 31, ocp: false, trip: '' }], ac: { on: false, v: 12, f: 60, blown: false, mains: false } }; }
 function benchArt(B) {
   const Pp = benchPos(B), b = S.P.bench || defaultBench();
   const T = (x, y, s, o = {}) => `<text x="${x}" y="${y}" font-size="${o.fs || 11}" fill="${o.c || '#dfe6ee'}" text-anchor="${o.a || 'start'}" font-family="Arial"${o.w ? ' font-weight="700"' : ''}>${s}</text>`;

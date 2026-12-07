@@ -115,6 +115,8 @@ function sanitizeProject(raw, b) {
     .map(w => ({ id: w.id, a: w.a, b: w.b, color: w.color, ...(w.type ? { type: w.type } : {}), ...(w.len ? { len: w.len } : {}), ...(w.bend ? { bend: inRange(w.bend, -120, 120, 0) } : {}) }));
   const fill = (def, v) => Array.isArray(def) && def.length && Array.isArray(v) ? def.map((x, i) => fill(x, v[i])) : def && typeof def === 'object' && !Array.isArray(def) ? Object.fromEntries([...new Set([...Object.keys(def), ...Object.keys(v && typeof v === 'object' && !Array.isArray(v) ? v : {})])].map(k => [k, fill(def[k], v && v[k])])) : v === undefined || (def !== undefined && def !== null && typeof v !== typeof def) || (def === null && v !== null && typeof v === 'object') ? def : v;   // null defaults (unset leads) accept a primitive; it is validated below
   P.inst = fill(d.inst, P.inst); P.src = fill(d.src, P.src); P.bench = fill(d.bench, P.bench);
+  const d5 = P.src.d5;                                    // Board 5: switch states and the clock / monoflop knobs within their ranges
+  d5.sw = Array.from({ length: 8 }, (_, i) => d5.sw[i] ? 1 : 0); d5.key = [0, 0]; d5.clk = inRange(d5.clk, 1, 1e4, 1); d5.mono = inRange(d5.mono, 0.05, 5, 1); d5.hex = d5.hex !== false;
   // instrument leads must sit on real sockets; instrument settings must be values the instrument has
   for (const M of ['M1', 'M2', 'M3']) { const m = P.inst[M], D = METERS[m.model];
     if (!D) { P.inst[M] = d.inst[M]; continue; }
@@ -199,7 +201,8 @@ function appError(msg) {
 }
 addEventListener('error', e => appError(e.message));
 addEventListener('unhandledrejection', e => appError(String(e.reason && e.reason.message || e.reason)));
-function sendNet() { clearTimeout(netTimer); netTimer = setTimeout(() => { if (!W) return; const n = buildNet(); S.netInfo = n; renderStatus._d = 0; setTimeout(() => doctorRun(true), 0); W.postMessage({ type: 'net', net: { N: n.N, elements: n.elements, observe: n.observe, fmax: n.fmax, fmin: n.fmin, logic: n.logic } }); }, 40); }
+function postNet() { if (!W) return; const n = buildNet(); S.netInfo = n; renderStatus._d = 0; setTimeout(() => doctorRun(true), 0); W.postMessage({ type: 'net', net: { N: n.N, elements: n.elements, observe: n.observe, fmax: n.fmax, fmin: n.fmin, logic: n.logic } }); }
+function sendNet(now) { clearTimeout(netTimer); if (now) postNet(); else netTimer = setTimeout(postNet, 40); }
 function setRun(on) {
   S.running = on; if (!on) { S.last = null; benchDisplays(); }   // no live figures left on the bench after stopping
   scCfg(); sendNet();
@@ -642,11 +645,11 @@ function meterReading(M) {
     if (!I) return m.fuseOK && m.fuseOK[m.jack] === false ? { v: 'OL', u: '', mode: ar ? 'الفيوز منصهر' : 'fuse blown' } : { v: '----', u: 'A', mode: ar ? 'بانتظار أول قراءة' : 'waiting for a sample' };
     const ac = m.dial === 'AAC' || acSel, x = ac ? (ut ? I.acrms : I.rms) : I.mean;
     if (!ut && m.dial === 'AAC' && m.sel) return { ...fmtHz(I.freq), mode: 'Hz' };
-    const rg = ut ? (m.dial === 'UA' ? R.UA : m.dial === 'MA' ? R.MA : R.A) : R.A, f = fmtCounts(x, rg, cn, 'A', D.res.A);
+    const rg = ut ? (m.dial === 'UA' ? R.UA : m.dial === 'MA' ? R.MA : R.A) : R.A, f = fmtCounts(x, rg, cn, 'A', D.res.A, ut && m.dial === 'UA' ? () => 'µ' : null);
     return { v: f.t, u: f.u, mode: (ac ? 'AC' : 'DC') + (!ut && Math.abs(x) > 10 && f.t !== 'OL' ? (ar ? ' — فوق 10A: 30 ثانية كحد أقصى، دقة غير محددة' : ' — above 10 A: 30 s max, unspecified') : '') };
   }
   if (m.jack !== 'V') return { v: '0.000', u: '', mode: ar ? 'المجس الأحمر في منفذ التيار!' : 'red lead in current jack!' };
-  if (m.dial === 'CAP') { if (m._cap == null) return { v: '----', u: 'F', mode: '⊣⊢' }; if (!isFinite(m._cap) || m._cap > 9999e-6) return { v: 'OL', u: 'F', mode: '⊣⊢' }; const f = fmtCounts(m._cap, [1e-6, 10e-6, 100e-6, 9999e-6], 1000, 'F'); return { v: f.t, u: f.u, mode: '⊣⊢' }; }
+  if (m.dial === 'CAP') { if (m._cap == null) return { v: '----', u: 'F', mode: '⊣⊢' }; if (!isFinite(m._cap) || m._cap > 9999e-6) return { v: 'OL', u: 'F', mode: '⊣⊢' }; const f = fmtCounts(m._cap, [1e-6, 10e-6, 100e-6, 9999e-6], 1000, 'F', null, fs => fs <= 1e-6 ? 'n' : null); return { v: f.t, u: f.u, mode: '⊣⊢' }; }
   if (!V) return { v: '----', u: '' };
   if (m.dial === 'OHM' || m.dial === 'CONT' || m.dial === 'DIODE') {
     const diode = m.dial === 'DIODE' || (ut && m.sel === 2), cont = m.dial === 'CONT' || (ut && m.sel === 1);
@@ -667,7 +670,7 @@ function meterReading(M) {
   const f = fmtCounts(V.mean, m.dial === 'MVDC' || m.dial === 'MV' ? R.MV : R.V, cn, 'V', D.res.V);
   return { v: f.t, u: f.u, mode: 'DC' };
 }
-function fmtHz(f) { if (!f) return { v: '0.00', u: 'Hz' }; return f >= 1000 ? { v: (f / 1000).toFixed(3), u: 'kHz' } : { v: f.toFixed(2), u: 'Hz' }; }
+function fmtHz(f) { if (!f) return { v: '0.00', u: 'Hz' }; return f < 100 ? { v: f.toFixed(2), u: 'Hz' } : f < 1000 ? { v: f.toFixed(1), u: 'Hz' } : { v: (f / 1000).toFixed(f < 1e4 ? 3 : 2), u: 'kHz' }; }   // Fluke 117: 99.99 Hz / 999.9 Hz / 9.999 kHz / 99.99 kHz
 function updateMeters() {
   for (const M of ['M1', 'M2', 'M3']) {
     const m = S.P.inst[M], el = $(`#${M}val`); if (!el) continue;
@@ -742,7 +745,7 @@ function doBoardAction(kind) {
   const nm = BOARDS[S.board].short; toast(S.lang === 'ar' ? `✓ ${kind === 'clear' ? 'تم تفريغ' : 'تمت إعادة ضبط'} ${nm}` : `✓ ${nm} ${kind === 'clear' ? 'cleared' : 'reset'}`);
 }
 function exportProject() { saveFile(`${S.board}_${S.names[S.board].replace(/[^\w\u0600-\u06FF -]/g, '')}.vlab.json`, JSON.stringify(S.P), `${t('exportP')} — ${S.board} / ${S.names[S.board]}`); }
-function importProject(file) { const r = new FileReader(); r.onload = () => importText(r.result); r.readAsText(file); }
+function importProject(file) { if (file.size > 2e6) return toast(S.lang === 'ar' ? 'الملف أكبر من 2 MB: ليس ملف مشروع' : 'The file is over 2 MB: not a project file'); const r = new FileReader(); r.onload = () => importText(r.result); r.readAsText(file); }
 function importText(txt) {
     try { const P = JSON.parse(txt); if (P.board !== S.board) { toast(S.lang === 'ar' ? `هذا الملف يخص ${BOARDS[P.board] ? BOARDS[P.board].short : '?'} — بدّل البورد أولًا` : `This file belongs to ${P.board} — switch board first`); return; }
       const C = sanitizeProject(P, S.board); if (!C) throw 0;

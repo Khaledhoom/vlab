@@ -49,7 +49,7 @@ function tutorials(kind) {
     <div class="row">${Object.entries(TUT_KINDS).filter(([x]) => x !== 'custom' || CONTENT.custom.length || CAP.owner).map(([x, v]) => `<button class="mini ${x === k ? 'on' : ''}" onclick="tutorials('${x}')">${L(v)}</button>`).join('')}</div>
     <input placeholder="${ar ? 'ابحث باسم العنصر أو التجربة أو القسم' : 'Search by part, experiment or section'}" value="${esc(tutorials.q || '')}" oninput="tutorials.q=this.value;tutorials()" style="width:100%;margin:8px 0">
     ${k === 'exp' ? `<div class="row">${[['', ar ? 'كل المستويات' : 'All levels'], ...Object.entries(EXP_LVL).map(([n, v]) => [n, L(v)])].map(([n, v]) => `<button class="mini ${lv === n ? 'on' : ''}" onclick="tutorials.lvl='${n}';tutorials()">${v}</button>`).join('')}</div>` : ''}
-    ${items.map(x => `<button class="lst" onclick="${x.open}"><b>${esc(x.title)}</b>${x.sub ? `<br><small>${esc(x.sub)}</small>` : ''}${CONTENT.videos[x.key] ? ' 🎬' : ''}</button>`).join('') || `<p class="hint">${ar ? 'لا نتائج.' : 'No results.'}</p>`}
+    ${items.map(x => `<button class="lst" onclick="${x.open}"><b>${esc(x.title)}</b>${x.sub ? `<br><small>${esc(x.sub)}</small>` : ''}${videosFor(x.key).length ? ' 🎬' : ''}</button>`).join('') || `<p class="hint">${ar ? 'لا نتائج.' : 'No results.'}</p>`}
     ${k === 'custom' && CAP.owner ? `<button class="on" onclick="customEdit(-1)">${ic('plus')}${ar ? 'إضافة شرح جديد' : 'Add a tutorial'}</button>` : ''}`);
   const inp = document.querySelector('#modal input'); if (inp && tutorials.q) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
 }
@@ -86,7 +86,7 @@ function tutPart(t) {
 }
 function customPage(i) {
   const c = CONTENT.custom[i]; if (!c) return; const ar = S.lang === 'ar';
-  modal(c.title, `${CONTENT.videos['custom:' + c.id] ? expVideo('custom:' + c.id) : ''}${c.level ? `<p><span class="chip2">${esc(c.level)}</span></p>` : ''}<div style="white-space:pre-wrap">${esc(c.body)}</div>
+  modal(c.title, `${videosFor('custom:' + c.id).length ? expVideo('custom:' + c.id) : ''}${c.level ? `<p><span class="chip2">${esc(c.level)}</span></p>` : ''}<div style="white-space:pre-wrap">${esc(c.body)}</div>
     ${(c.steps || []).length ? `<h4>${ar ? 'الخطوات' : 'Steps'}</h4><ol>${c.steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol>` : ''}
     <div class="row">${tutBack()}${CAP.owner ? `<button onclick="customEdit(${i})">${ar ? 'تعديل' : 'Edit'}</button><button style="background:#5a1d20;border-color:#8b2c30" onclick="customDelete(${i})">${ar ? 'حذف' : 'Delete'}</button>` : ''}</div>${CAP.owner ? contentEditor('custom:' + c.id) : ''}`);
 }

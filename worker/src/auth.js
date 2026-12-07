@@ -10,7 +10,7 @@ const findUser = (env, ident) => ident.includes('@')
   ? env.DB.prepare('SELECT * FROM users WHERE email=? AND verified_at IS NOT NULL AND status<>\'deleted\'').bind(normEmail(ident)).first()
   : env.DB.prepare('SELECT * FROM users WHERE username=? AND status<>\'deleted\'').bind(normUser(ident)).first();
 
-export async function sendEmailVerify(env, req, user, email) {
+async function sendEmailVerify(env, req, user, email) {
   const tok = await newToken(env, user.id, 'verify', 24 * 3600e3), link = `${siteURL(env, req)}/verify?token=${tok}`;
   return sendMail(env, [email], 'تأكيد البريد في المعمل الهندسي الافتراضي — Confirm your e-mail',
     `مرحبًا ${user.name}،\n\nأُضيف هذا البريد إلى حسابك (${user.username}) في المعمل الهندسي الافتراضي المتكامل. لتأكيده افتح الرابط التالي (صالح 24 ساعة ولمرة واحدة):\n${link}\n\nبعد التأكيد يمكنك استعادة كلمة المرور بنفسك عبر البريد. إذا لم تطلب ذلك فتجاهل الرسالة.\n\n— Open the link above within 24 hours to confirm this e-mail for account ${user.username}.${FOOT}`);
@@ -26,7 +26,7 @@ export async function authRoutes(req, env, ctx, p, b) {
   if (p === '/api/auth/login') {
     const ident = clean(b.username, 120).toLowerCase();
     // the attempt is counted before the password is checked, in one statement, so simultaneous guesses cannot pass the limit
-    if (await limited(env, `login:${ctx.ip}`, 20, 15 * 60e3) || await limited(env, `fail:${ident}`, 5, 15 * 60e3)) {
+    if (await limited(env, `login:${ctx.ip}`, 20, 15 * 60e3) || await limited(env, `fail:${ident}:${ctx.ip}`, 5, 15 * 60e3) || await limited(env, `fail:${ident}`, 50, 15 * 60e3)) {   // a stranger elsewhere cannot lock the account with 5 guesses
       await logLogin(env, ctx, ident, null, false, 'rate_limited');
       fail(429, 'محاولات كثيرة، انتظر 15 دقيقة — Too many attempts, wait 15 minutes', 'rate_limited');
     }
@@ -36,7 +36,7 @@ export async function authRoutes(req, env, ctx, p, b) {
       await logLogin(env, ctx, ident, u && u.id, false, u ? 'password' : 'unknown');
       fail(401, GENERIC_LOGIN, 'auth');
     }
-    await unhit(env, `fail:${ident}`);                         // a right password is not a failed attempt
+    await unhit(env, `fail:${ident}:${ctx.ip}`); await unhit(env, `fail:${ident}`);   // a right password is not a failed attempt
     if (u.status === 'suspended') { await logLogin(env, ctx, ident, u.id, false, 'suspended'); fail(403, 'الحساب موقوف؛ راجع الإدارة — Account suspended', 'suspended'); }
     if (st.maintenance === '1' && !isManager(u)) { await logLogin(env, ctx, ident, u.id, false, 'maintenance'); fail(503, st.maintenance_msg, 'maintenance'); }
     if (!isManager(u) && await activeUsers(env, u.id) >= (+st.max_active_users || 60)) { await logLogin(env, ctx, ident, u.id, false, 'capacity'); fail(503, full(st), 'capacity'); }
@@ -110,7 +110,7 @@ export async function authRoutes(req, env, ctx, p, b) {
     if (await env.DB.prepare('SELECT id FROM users WHERE email=? AND id<>?').bind(email, ctx.user.id).first()) fail(409, 'البريد مستخدم في حساب آخر — E-mail used by another account', 'exists');
     await env.DB.prepare('UPDATE users SET email_pending=? WHERE id=?').bind(email, ctx.user.id).run();
     await sendEmailVerify(env, req, ctx.user, email);
-    await audit(env, ctx, 'email_add', ctx.user.username, 'pending', email);
+    await audit(env, ctx, 'email_add', ctx.user.username, 'pending');   // the audit log is permanent: no addresses in it
     return [200, { ok: true }];
   }
   if (p === '/api/auth/totp/setup' || p === '/api/auth/totp/enable' || p === '/api/auth/totp/disable') {
@@ -151,6 +151,6 @@ export async function verifyLink(env, req, ctx, token) {                      //
   const u = await env.DB.prepare('SELECT id, username, email_pending FROM users WHERE id=?').bind(uid).first();
   if (!u.email_pending || await env.DB.prepare('SELECT id FROM users WHERE email=? AND id<>?').bind(u.email_pending, uid).first()) return '/login?m=badlink';
   await env.DB.prepare('UPDATE users SET email=email_pending, email_pending=NULL, verified_at=? WHERE id=?').bind(now(), uid).run();
-  await audit(env, { ...ctx, user: u }, 'email_verify', u.username, 'ok', u.email_pending);
+  await audit(env, { ...ctx, user: u }, 'email_verify', u.username, 'ok');
   return '/login?m=verified';
 }

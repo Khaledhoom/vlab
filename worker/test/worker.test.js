@@ -196,7 +196,9 @@ test('owner accounts are protected; roles, suspension, deletion with retention, 
   await t.req('/api/projects', { method: 'PUT', body: { board: 'B1', name: 'P', data: { v: 2 } } });
   assert.equal((await o.post('/api/owner/users/delete', { id })).s, 200);
   assert.deepEqual(await e.DB.prepare('SELECT username, email, status, pw_hash FROM users WHERE id=?').bind(id).first(), { username: `deleted-${id}`, email: null, status: 'deleted', pw_hash: null });
-  assert.equal((await e.DB.prepare('SELECT COUNT(*) n FROM tickets WHERE user_id=?').bind(id).first()).n, 1);
+  assert.deepEqual(await e.DB.prepare('SELECT name, username, email, title FROM tickets WHERE user_id=?').bind(id).first(), { name: '(محذوف)', username: `deleted-${id}`, email: null, title: 'kept' });
+  assert.equal((await e.DB.prepare('SELECT COUNT(*) n FROM login_log WHERE user_id=? AND ident<>?').bind(id, `deleted-${id}`).first()).n, 0, 'no typed name left in the sign-in log');
+  assert.equal((await e.DB.prepare("SELECT COUNT(*) n FROM audit WHERE detail LIKE '%@%' OR target LIKE '%@%'").first()).n, 0, 'no e-mail address in the audit log');
   assert.equal((await e.DB.prepare('SELECT COUNT(*) n FROM projects WHERE user_id=?').bind(id).first()).n, 0);
   assert.equal((await t.post('/api/auth/login', { username: 'student1', password: PW })).s, 401);
 });
@@ -209,7 +211,19 @@ test('admins: dashboard and content rights, cannot touch owners or other admins,
   const a2 = await e.DB.prepare('SELECT id, role FROM users WHERE username=\'admin2\'').first(); assert.equal(a2.role, 'trainee');
   await o.post('/api/owner/users/update', { id: a2.id, role: 'admin' });
   for (const p of ['/api/owner/users/update', '/api/owner/users/delete', '/api/owner/users/password']) assert.equal((await a.post(p, { id: a2.id, status: 'suspended' })).j.code, 'protected', p);
+  assert.equal((await a.post('/api/owner/users/logout', { id: a2.id })).j.code, 'protected');
+  const sid = async u => (await e.DB.prepare('SELECT s.id FROM sessions s JOIN users u ON u.id=s.user_id WHERE u.username=? AND s.revoked=0').bind(u).first()).id;
+  assert.equal((await a.post('/api/owner/sessions/revoke', { id: await sid('rakan') })).j.code, 'protected', 'an admin cannot end an owner\'s session');
+  const t = await trainee(e, o, 'student9');
+  await a.post('/api/owner/sessions/revoke-all', {});
+  assert.equal((await o.req('/api/me')).s, 200, 'owners stay signed in'); assert.equal((await a.req('/api/me')).s, 200); assert.equal((await t.req('/api/me')).s, 401, 'trainees signed out');
   assert.equal((await o.post('/api/owner/users/update', { id: a2.id, status: 'suspended' })).s, 200);
+});
+test('projects: at most 60 per account', async () => {
+  const e = env(), o = await ownerClient(e), t = await trainee(e, o);
+  for (let i = 0; i < 60; i++) await e.DB.prepare('INSERT INTO projects (user_id, board, name, data, updated_at) SELECT id, \'B1\', ?, \'{}\', 0 FROM users WHERE username=\'student1\'').bind('p' + i).run();
+  assert.equal((await t.req('/api/projects', { method: 'PUT', body: { board: 'B1', name: 'new', data: { v: 2 } } })).j.code, 'limit');
+  assert.equal((await t.req('/api/projects', { method: 'PUT', body: { board: 'B1', name: 'p3', data: { v: 2 } } })).s, 200, 'an existing project can still be saved');
 });
 test('settings and maintenance mode; owners and admins keep access', async () => {
   const e = env(), o = await ownerClient(e), t = await trainee(e, o);
@@ -258,12 +272,21 @@ test('tickets and projects: each user sees only their own; staff answer; owners 
   assert.deepEqual((await o.req(`/api/owner/project?user=${all[0].user_id}&board=B4&name=LED`)).j.data, { v: 2, comps: [] });
   assert.equal((await a.req('/api/projects', { method: 'DELETE', body: { board: 'B4', name: 'LED' } })).s, 200); assert.equal((await a.req('/api/projects')).j.items.length, 0);
 });
-test('races: simultaneous wrong passwords cannot pass the 5-attempt limit; simultaneous audit writes keep one chain', async () => {
+test('lesson videos: only for signed-in users, only well-formed names, cached privately', async () => {
+  const e = env(), o = await ownerClient(e), a = await trainee(e, o, 'student1');
+  assert.equal((await client(e, '10.8.0.1').req('/videos/ohmlaw.mp4')).s, 404, 'signed out');
+  const r = await a.req('/videos/ohmlaw.mp4'); assert.equal(r.s, 200); assert.equal(r.h.get('cache-control'), 'private, max-age=3600');
+  for (const bad of ['/videos/x.html', '/videos/ohm%2Flaw.mp4', '/videos/OHM.MP4']) assert.equal((await a.req(bad)).s, 404, bad);
+});
+test('races: simultaneous wrong passwords cannot pass the attempt limits; a stranger cannot lock the owner out; simultaneous audit writes keep one chain', async () => {
   const e = env(), o = await ownerClient(e); await trainee(e, o, 'student1');
-  const tries = await Promise.all(Array.from({ length: 15 }, (_, i) => client(e, `10.9.0.${i + 1}`).post('/api/auth/login', { username: 'student1', password: 'Wrong-pass-' + i })));
-  assert.equal(tries.filter(r => r.s === 401).length, 5, 'exactly five guesses reach the password check');
-  assert.equal(tries.filter(r => r.s === 429).length, 10);
-  assert.equal((await client(e, '10.9.1.1').post('/api/auth/login', { username: 'student1', password: PW })).s, 429, 'the account stays locked for the right password too');
+  const one = await Promise.all(Array.from({ length: 15 }, (_, i) => client(e, '10.9.0.1').post('/api/auth/login', { username: 'student1', password: 'Wrong-pass-' + i })));
+  assert.equal(one.filter(r => r.s === 401).length, 5, 'exactly five guesses from one address reach the password check');
+  assert.equal(one.filter(r => r.s === 429).length, 10);
+  assert.equal((await client(e, '10.9.0.1').post('/api/auth/login', { username: 'student1', password: PW })).s, 429, 'that address stays locked for the right password too');
+  assert.equal((await client(e, '10.9.1.1').post('/api/auth/login', { username: 'student1', password: PW })).s, 200, 'the owner, elsewhere, still signs in');
+  const many = await Promise.all(Array.from({ length: 70 }, (_, i) => client(e, `10.8.${i >> 2}.${i + 1}`).post('/api/auth/login', { username: 'student1', password: 'Wrong-pass-' + i })));
+  assert.equal(many.filter(r => r.s === 401).length, 45, 'a spread-out attack stops at the account ceiling of 50 (5 already spent above)');
   const before = (await auditIntegrity(e)).rows;
   await Promise.all(Array.from({ length: 25 }, (_, i) => audit(e, { actor: 'race' }, 'race_test', String(i), 'ok')));
   const r = await auditIntegrity(e); assert.equal(r.rows, before + 25); assert.ok(r.ok, 'one unbroken chain: ' + r.bad.join(','));
