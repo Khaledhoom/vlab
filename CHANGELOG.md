@@ -21,6 +21,12 @@ New bugs are tracked in GitHub Issues; once fixed they are summarised here.
   the screen (0.5 V/div); "Measuring capacitance and frequency" runs at 1 kHz inside the Fluke's V~ band; capacitance
   reads in nF and the UT139A µA dial in µA; a reading that rounds to full scale moves to the next range; Fluke frequency
   digits match the meter.
+- Interface review fixes: Board 5 jacks no longer crowd each other (LED inputs, monoflop outputs) and the clock marks sit
+  on the right blocks; Arabic mode draws schematics left to right (labels beside their parts, "2 V" not "V 2");
+  analog experiments are no longer offered on the digital trainer; mixed Arabic/English text in the power panel, report
+  and support e-mail reads correctly; Board 5 appears in the welcome, guide and assistant; the board selector scrolls on
+  phones; Board 5 switches and pulse keys work from the keyboard; lesson captions are inside the page, so they also load
+  when the lab is opened as a local file, and are on by default only in Arabic.
 
 ## 2026-12-06 — reviewed changes ported from the v5.2 fork
 - Course experiments 1–11 (15 pages, category «تجارب المقرر») with the manual's printed values; values the manual does

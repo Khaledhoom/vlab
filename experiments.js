@@ -658,6 +658,7 @@ function expResults(id) {                            // theory vs simulation for
 }
 function expLoad(id, vary = {}, test = false, board = 'B4') {   // a new project on the board the trainee picked; the open project is kept
   const E = expById(id); if (!E) return;
+  if (!BOARDS[board] || BOARDS[board].logic) board = 'B4';   // the digital trainer has no analog bench: build on Board 4
   if (S.running) setRun(false);
   if (board !== 'B4') return expPrepare(E, board);
   saveNow(); if (S.board !== 'B4') switchBoard('B4');
@@ -713,12 +714,12 @@ const LAB_VIDEOS = {
   'exp:c07a': ['c07'], 'exp:c07b': ['c07'], 'exp:c08': ['c08'], 'exp:c09': ['c09'], 'exp:c10': ['c10'], 'exp:c11': ['c11']
 };
 const videosFor = key => CONTENT.videos[key] ? [CONTENT.videos[key]]
-  : (LAB_VIDEOS[key] || []).map(f => ({ url: `videos/${f}.mp4`, captions: `videos/${f}.vtt`, source: '' }));
+  : (LAB_VIDEOS[key] || []).map(f => ({ url: `videos/${f}.mp4`, captions: LAB_VTT[f] ? 'data:text/vtt;charset=utf-8,' + encodeURIComponent(LAB_VTT[f]) : '', source: '', name: f }));
 function expVideo(key) {
   const vs = videosFor(key), ar = S.lang === 'ar';
   if (!vs.length) return `<p class="hint">🎬 ${ar ? 'لا يوجد مقطع فيديو لهذا الموضوع بعد؛ الشرح التفاعلي المصوّر أدناه كامل.' : 'No video for this topic yet; the illustrated explanation below is complete.'}</p>`;
-  return vs.map(v => /\.(mp4|webm|ogg)(\?|$)/i.test(v.url)
-    ? `<video controls preload="metadata"${/^https?:/.test(v.url) ? ' crossorigin="anonymous"' : ''} src="${esc(v.url)}" style="width:100%;max-height:360px;border-radius:10px;background:#000;margin-bottom:8px">${v.captions ? `<track kind="subtitles" srclang="ar" label="العربية" src="${esc(v.captions)}" default>` : ''}<p class="hint">${ar ? 'يُعرض الفيديو على موقع المعمل، أو إذا كان مجلد videos بجانب هذا الملف.' : 'The video plays on the lab website, or when the videos folder sits beside this file.'}</p></video>${v.source ? `<p class="hint">${ar ? 'المصدر' : 'Source'}: ${esc(v.source)}</p>` : ''}`
+  return vs.map((v, i) => /\.(mp4|webm|ogg)(\?|$)/i.test(v.url)
+    ? `<video controls preload="metadata" aria-label="${ar ? 'فيديو الدرس' : 'Lesson video'} ${i + 1}"${/^https?:/.test(v.url) ? ' crossorigin="anonymous"' : ''} src="${esc(v.url)}" style="width:100%;max-height:360px;border-radius:10px;background:#000;margin-bottom:8px">${v.captions ? `<track kind="subtitles" srclang="ar" label="العربية" src="${esc(v.captions)}"${ar ? ' default' : ''}>` : ''}<p class="hint">${ar ? 'يُعرض الفيديو على موقع المعمل، أو إذا كان مجلد videos بجانب هذا الملف.' : 'The video plays on the lab website, or when the videos folder sits beside this file.'}</p></video>${v.source ? `<p class="hint">${ar ? 'المصدر' : 'Source'}: ${esc(v.source)}</p>` : ''}`
     : `<p><a class="btnlink" href="${esc(v.url)}" target="_blank" rel="noopener">▶ ${ar ? 'مشاهدة الفيديو' : 'Watch the video'}</a>${v.source ? ` <span class="hint">${esc(v.source)}</span>` : ''}</p>`).join('');
 }
 function expPage(id) {
@@ -732,7 +733,7 @@ function expPage(id) {
   const loaded = S.board === 'B4' && S.P.exp === id;
   modal(L(E.t), `<p><span class="chip2">${L(EXP_CAT[E.cat])}</span> <span class="chip2">${L(EXP_LVL[E.lvl])}</span></p>${expVideo('exp:' + id)}
     <p><b>${ar ? 'الهدف' : 'Goal'}:</b> ${L(E.goal)}</p>
-    <div class="row"><label class="row" style="gap:6px">${ar ? 'البورد' : 'Board'} <select id="expBoard">${Object.keys(BOARDS).map(b => `<option value="${b}" ${b === S.board ? 'selected' : ''}>${BOARDS[b].short}${b === 'B4' ? '' : (ar ? ' (تركيب يدوي)' : ' (manual build)')}</option>`).join('')}</select></label><button class="on" onclick="expLoad('${id}',{},false,$('#expBoard').value)">${ic('plus')}${ar ? 'تركيب على البورد المختار' : 'Build on the chosen board'}</button><button onclick="testStart('${id}')">${ic('check')}${ar ? 'اختبار عملي على Board 4 (قيم خاصة ودرجة)' : 'Practical test on Board 4 (own values, graded)'}</button>${loaded ? `<button onclick="expCompare('${id}')">${ic('check')}${ar ? 'قارن النتائج' : 'Compare results'}</button>` : ''}${CAP.sample ? `<button onclick="aiOpenWith('${ar ? 'علمني كيف أنفذ تجربة' : 'Teach me how to do the experiment'}: ${esc(L(E.t))}')">${ic('spark')}${ar ? 'اشرحها لي' : 'Explain it to me'}</button>` : `<button disabled title="${ar ? 'المتدرب الآلي يحتاج خادم المعمل' : 'The AI assistant needs the lab server'}">${ic('spark')}${ar ? 'اشرحها لي (غير متاح هنا)' : 'Explain it to me (not available here)'}</button>`}</div>
+    <div class="row"><label class="row" style="gap:6px">${ar ? 'البورد' : 'Board'} <select id="expBoard">${Object.keys(BOARDS).filter(b => !BOARDS[b].logic).map(b => `<option value="${b}" ${b === (BOARDS[S.board].logic ? 'B4' : S.board) ? 'selected' : ''}>${BOARDS[b].short}${b === 'B4' ? '' : (ar ? ' (تركيب يدوي)' : ' (manual build)')}</option>`).join('')}</select></label><button class="on" onclick="expLoad('${id}',{},false,$('#expBoard').value)">${ic('plus')}${ar ? 'تركيب على البورد المختار' : 'Build on the chosen board'}</button><button onclick="testStart('${id}')">${ic('check')}${ar ? 'اختبار عملي على Board 4 (قيم خاصة ودرجة)' : 'Practical test on Board 4 (own values, graded)'}</button>${loaded ? `<button onclick="expCompare('${id}')">${ic('check')}${ar ? 'قارن النتائج' : 'Compare results'}</button>` : ''}${CAP.sample ? `<button onclick="aiOpenWith('${ar ? 'علمني كيف أنفذ تجربة' : 'Teach me how to do the experiment'}: ${esc(L(E.t))}')">${ic('spark')}${ar ? 'اشرحها لي' : 'Explain it to me'}</button>` : `<button disabled title="${ar ? 'المتدرب الآلي يحتاج خادم المعمل' : 'The AI assistant needs the lab server'}">${ic('spark')}${ar ? 'اشرحها لي (غير متاح هنا)' : 'Explain it to me (not available here)'}</button>`}</div>
     ${E.sch ? `<h4>${ar ? 'مخطط الدائرة' : 'Circuit diagram'}</h4><div class="schwrap">${schSVG(E.sch())}</div>` : ''}
     <h4>${ar ? 'الأدوات المطلوبة' : 'Equipment'}</h4><ul>${expTools(E).map(x => `<li>${x}</li>`).join('')}</ul>
     <h4>${ar ? 'العناصر المطلوبة' : 'Components'}</h4><table class="st">${parts}</table>

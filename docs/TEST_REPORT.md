@@ -1,22 +1,22 @@
 # Test report — Virtual Engineering Lab
 
-- Date: 2026-12-07 02:18 UTC
-- Commit: `61457c1`
+- Date: 2026-12-07 03:00 UTC
+- Commit: `5c972c6`
 - Result: **ALL PASSED** — 387/387 checks passed
 - Environment: Node v22.23.5, Python 3.13.18, ngspice present
 
 | Suite | Result | Checks | Time | What it proves |
 |---|---|---|---|---|
-| Engine vs theory | PASS | 32/32 | 1.5 s | Ohm/KVL/KCL, RC/RL/RLC, diodes, rectifiers, BJT, power — against closed-form results; Board 5 counters |
+| Engine vs theory | PASS | 32/32 | 1.7 s | Ohm/KVL/KCL, RC/RL/RLC, diodes, rectifiers, BJT, power — against closed-form results |
 | Devices vs theory | PASS | 33/33 | 0.3 s | op-amps, logic, 555, regulators, relay, motor, lamp, sensors |
 | Instrument read-outs | PASS | 35/35 | 0.0 s | multimeter display logic and oscilloscope automatic measurements |
-| Cross-validation with ngspice | PASS | 20/20 | 2.4 s | same circuits solved by the independent ngspice simulator |
-| Website backend | PASS | 30/30 | 1.1 s | accounts on the real D1 schema: user names, generated passwords, optional e-mail, sign-in, lockout, sessions, recovery, 2-step, CSRF, owners only, protected owners, audit chain, tickets, projects, practical-test results, backup, content |
-| Load: 60 simultaneous users | PASS | 10/10 | 12.2 s | 60 sign-ins at once with production password hashing, 60 users working together, a 70-person rush never exceeds 60, owners still enter |
-| Browser: lab | PASS | 10/10 | 4.5 s | circuit on Board 4, Fluke 117 reading, no page errors |
-| Browser: circuit doctor | PASS | 21/21 | 43.4 s | 20 deliberate wiring/measurement faults + one correct circuit |
-| Browser: experiments & tutorials | PASS | 127/127 | 654.6 s | every library experiment built on Board 4 and matched to theory by simulation, also at both extremes of the test variants; practical-test grading; measurement realism within published accuracy; PDF report; tutorials centre, experiment pages, assistant commands |
-| Browser: import validation | PASS | 17/17 | 2.5 s | hostile/broken project files, engineering limits, round-trip |
+| Cross-validation with ngspice | PASS | 20/20 | 1.7 s | same circuits solved by the independent ngspice simulator |
+| Website backend | PASS | 30/30 | 1.0 s | accounts on the real D1 schema: user names, generated passwords, optional e-mail, sign-in, lockout, sessions, recovery, 2-step, CSRF, owners only, protected owners, audit chain, tickets, projects, practical-test results, backup, content |
+| Load: 60 simultaneous users | PASS | 10/10 | 11.4 s | 60 sign-ins at once with production password hashing, 60 users working together, a 70-person rush never exceeds 60, owners still enter |
+| Browser: lab | PASS | 10/10 | 4.4 s | circuit on Board 4, Fluke 117 reading, no page errors |
+| Browser: circuit doctor | PASS | 21/21 | 44.8 s | 20 deliberate wiring/measurement faults + one correct circuit |
+| Browser: experiments & tutorials | PASS | 127/127 | 662.5 s | every library experiment built on Board 4 and matched to theory by simulation, also at both extremes of the test variants; practical-test grading; measurement realism within published accuracy; PDF report; tutorials centre, experiment pages, assistant commands; Board 5 logic (gates, JK, adder, monoflop, BCD counter); lesson videos |
+| Browser: import validation | PASS | 17/17 | 2.7 s | hostile/broken project files, engineering limits, round-trip |
 | Browser: private site | PASS | 52/52 | 52.2 s | login page → sign-up → activation link → lab → ticket → server project → owner recovery link → dashboard → suspend/re-activate → reply → owner content (video, hidden part, announcement) → sign-out |
 
 ## Engine vs ngspice (independent reference)
@@ -43,3 +43,4 @@
 | RC low-pass |H| @1 kHz | 0.846733 | 0.846733 | 0.000% | PASS |
 | RC low-pass phase @1 kHz (deg) | -32.1419 | -32.1419 | 0.000% | PASS |
 | RC low-pass |H| @10 kHz | 0.157177 | 0.157177 | 0.000% | PASS |
+

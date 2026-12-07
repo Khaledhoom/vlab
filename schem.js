@@ -62,7 +62,8 @@ function schEl(e, c) {
     case 'BAT': g = `<path d="M${-hl} 0H-4M-4 -16V16M5 -9V9M5 0H${hl}" ${st}/>` + `<text x="-14" y="-12" font-size="13" fill="${c}" transform="rotate(${-ang} -14 -16)">+</text>`; break;
   }
   const mx = (ax + bx) / 2, my = (ay + by) / 2, vert = Math.abs(by - ay) > Math.abs(bx - ax);
-  const lbl = e.l ? T(mx + (vert ? 26 : 0), my + (vert ? 5 : -22), e.l, { a: vert ? 'start' : 'middle', fs: 12 }) : '';
+  const pot = vert && e.t === 'POT';   // the wiper leaves on the right at mid-height: its label sits below it
+  const lbl = e.l ? T(mx + (vert ? (pot ? 14 : 26) : 0), my + (vert ? (pot ? 22 : 5) : -22), e.l, { a: vert ? 'start' : 'middle', fs: 12 }) : '';
   return `<g transform="translate(${mx} ${my}) rotate(${ang})">${lead}${g}</g>` + lbl;
 }
 // ---- layout helpers ----

@@ -48,7 +48,7 @@ test('nothing is reachable before signing in; pages and security headers', async
   assert.equal((await c.req('/owner')).h.get('location'), '/login');
   const login = await c.req('/login'); assert.equal(login.s, 200); assert.match(login.text, /login\.html/);
   const csp = login.h.get('content-security-policy');
-  assert.match(csp, /frame-ancestors 'none'/); assert.match(csp, /connect-src 'self';/); assert.match(csp, /media-src 'self' https:;/); assert.equal(login.h.get('x-frame-options'), 'DENY');
+  assert.match(csp, /frame-ancestors 'none'/); assert.match(csp, /connect-src 'self';/); assert.match(csp, /media-src 'self' https: data:;/); assert.equal(login.h.get('x-frame-options'), 'DENY');
   assert.match(csp, /script-src 'self';/); assert.doesNotMatch(csp, /unsafe-inline' blob/);    // site pages: no inline handlers, scripts by hash only
   assert.equal((await c.req('/terms')).s, 200); assert.equal((await c.req('/wp-admin')).s, 404); assert.equal((await c.req('/api/me')).s, 401);
   assert.notEqual((await c.post('/api/auth/register', { username: 'x', password: 'y' })).s, 200);   // no self sign-up: accounts are created by admins
@@ -276,7 +276,7 @@ test('lesson videos: only for signed-in users, only well-formed names, cached pr
   const e = env(), o = await ownerClient(e), a = await trainee(e, o, 'student1');
   assert.equal((await client(e, '10.8.0.1').req('/videos/ohmlaw.mp4')).s, 404, 'signed out');
   const r = await a.req('/videos/ohmlaw.mp4'); assert.equal(r.s, 200); assert.equal(r.h.get('cache-control'), 'private, max-age=3600');
-  for (const bad of ['/videos/x.html', '/videos/ohm%2Flaw.mp4', '/videos/OHM.MP4']) assert.equal((await a.req(bad)).s, 404, bad);
+  for (const bad of ['/videos/x.html', '/videos/ohm%2Flaw.mp4', '/videos/OHM.MP4', '/videos/ohmlaw.vtt']) assert.equal((await a.req(bad)).s, 404, bad);
 });
 test('races: simultaneous wrong passwords cannot pass the attempt limits; a stranger cannot lock the owner out; simultaneous audit writes keep one chain', async () => {
   const e = env(), o = await ownerClient(e); await trainee(e, o, 'student1');

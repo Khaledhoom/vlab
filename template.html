@@ -126,7 +126,7 @@ main{display:grid;grid-template-columns:292px minmax(0,1fr) 372px;min-height:0}
 <style>
 button.aiAct{display:block;margin:6px 0;background:#2f63b5;border-color:#3d7be0;color:#fff;font-weight:600}#annc{background:#12301f;border-bottom:1px solid #2e7d4f;color:#c9f2d8;padding:6px 14px;font-size:13.5px}.chip2{display:inline-block;background:var(--pan3);border:1px solid var(--line);border-radius:20px;padding:1px 9px;font-size:12px}.schwrap{background:#fff;border-radius:10px;padding:6px;overflow:auto}.schwrap svg{width:100%;max-height:260px}details.qa{background:var(--pan2,#1a2029);border-radius:8px;padding:6px 10px;margin:5px 0}details.qa summary{cursor:pointer;font-weight:600}details.owned{border:1px dashed #b38600;border-radius:10px;padding:8px 10px;margin-top:14px}details.owned summary{cursor:pointer;color:#ffd166}
 #libTabs{display:grid;grid-template-columns:repeat(4,1fr);gap:2px;margin-bottom:10px;background:#0f1318;border:1px solid var(--line);border-radius:10px;padding:3px}
-#libTabs button{border:0;background:transparent;justify-content:center;padding:5px 2px;font-size:12.5px;color:var(--mut);min-height:32px}#libTabs button.on{background:var(--pan3);color:var(--ink)}
+#libTabs button{border:0;background:transparent;justify-content:center;padding:5px 2px;font-size:12px;color:var(--mut);min-height:32px}#libTabs button.on{background:var(--pan3);color:var(--ink)}
 #libQ{width:100%;margin-bottom:8px}
 .cat{margin:14px 2px 6px;color:var(--mut);font-size:12px;font-weight:600;display:flex;align-items:center;gap:8px}.cat::after{content:"";flex:1;height:1px;background:var(--line)}
 .part{display:flex;gap:10px;align-items:center;padding:7px 8px;border:1px solid transparent;border-radius:9px;margin-bottom:3px;cursor:grab;transition:background .12s}
@@ -147,7 +147,7 @@ button.aiAct{display:block;margin:6px 0;background:#2f63b5;border-color:#3d7be0;
 .swb{width:28px;height:28px;border-radius:50%;padding:0;min-height:0;box-shadow:inset 0 -3px 0 rgba(0,0,0,.3)}
 .hint{color:var(--mut);font-size:12.5px;line-height:1.6}
 .pw{border:1px solid var(--line);border-radius:var(--r);padding:10px;margin-bottom:8px;background:var(--pan2)}.pw label,.pw small{display:block;margin-top:6px}.pw input[type=range]{width:100%}
-.pwh{display:flex;gap:7px;align-items:center;flex-wrap:wrap}.pwh small{margin:0;color:var(--dim);font-family:var(--mono);font-size:11px}
+.pw label,.pw small,.pw b{unicode-bidi:plaintext}.schwrap svg{direction:ltr}.pwh{display:flex;gap:7px;align-items:center;flex-wrap:wrap}.pwh small{margin:0;color:var(--dim);font-family:var(--mono);font-size:11px}
 .pw-main{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;padding:10px;border-radius:var(--r);background:#0f1318;border:1px solid var(--line)}
 .mains{min-width:104px;justify-content:center;font-weight:700;background:#26292e;border-color:#3a3f46}.mains.on{background:#1d5a37;border-color:#2fbf71;color:#dfffea}
 .tag{display:inline-flex;width:18px;height:18px;border-radius:50%;align-items:center;justify-content:center;font-size:10.5px;font-weight:700;flex:none}.tC{background:#1d5a37;color:#c8f7da}.tI{background:#5c4410;color:#ffe2a6}.tU{background:#5a1d20;color:#ffc9cb}
@@ -281,7 +281,7 @@ body.focus .drawer,body.focus footer{display:none}body.focus main{grid-template-
 @media (max-width:900px){
  #aiFab{bottom:12px;left:10px;padding:9px 13px}#aiPanel{left:3vw!important;right:3vw;top:auto!important;bottom:70px!important;width:94vw;height:70vh}
  header{flex-wrap:wrap;gap:8px;padding:8px 10px}.brand{flex:1 1 100%}.ident #hApp{font-size:14.5px}.logo{height:40px}.hide-s{display:none!important}
- header .sp{display:none}.seg{flex:1}.seg button{flex:1;justify-content:center;padding:4px 6px}#runBtn{display:none}
+ header .sp{display:none}.seg{flex:1;min-width:0;overflow-x:auto;scrollbar-width:none}.seg button{flex:0 0 auto;justify-content:center;padding:4px 8px;font-size:12px}#runBtn{display:none}
  main{grid-template-columns:1fr}.drawer{position:fixed;top:0;bottom:0;width:min(94vw,390px);z-index:30;transition:transform .25s;left:0;transform:translateX(-105%)}
  #right{left:auto;right:0;transform:translateX(105%)}.drawer.open{transform:none!important;box-shadow:0 0 40px rgba(0,0,0,.7)}
  .mob{display:inline-flex}footer{display:none}

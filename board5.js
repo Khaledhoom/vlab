@@ -38,12 +38,12 @@ const B5 = (() => {
   for (let i = 0; i < 8; i++) {
     const y = 226 + i * 30;
     art.push(T(214, y + 4, 'L', { fs: 8 }), T(250, y + 4, 'H', { fs: 8 }), `<rect x="219" y="${y - 6}" width="26" height="12" rx="6" fill="#3a4048"/>`,
-      `<circle id="d5sw${i}" class="d5ctl" onclick="d5Toggle(${i})" cx="225" cy="${y}" r="7" fill="#e9edf2" stroke="#222" stroke-width="1.5" style="cursor:pointer"/>`);
+      `<circle id="d5sw${i}" class="d5ctl" tabindex="0" role="switch" aria-label="SW${i}" onclick="d5Toggle(${i})" onkeydown="if(event.key===' '||event.key==='Enter'){event.preventDefault();d5Toggle(${i})}" cx="225" cy="${y}" r="7" fill="#e9edf2" stroke="#222" stroke-width="1.5" style="cursor:pointer"/>`);
     art.push(Ln(266, y, 288, y)); jack('SW' + i, 292, y);
   }
   for (let i = 0; i < 2; i++) {
     const y = 470 + i * 26;
-    art.push(`<rect id="d5key${i}" class="d5ctl" onpointerdown="d5Key(${i},1)" onpointerup="d5Key(${i},0)" onpointerleave="d5Key(${i},0)" x="218" y="${y - 9}" width="28" height="18" rx="4" fill="#e9edf2" stroke="#222" stroke-width="1.5" style="cursor:pointer"/>`,
+    art.push(`<rect id="d5key${i}" class="d5ctl" tabindex="0" role="button" aria-label="KEY${i}" onkeydown="if(!event.repeat&&(event.key===' '||event.key==='Enter')){event.preventDefault();d5Key(${i},1)}" onkeyup="d5Key(${i},0)" onpointerdown="d5Key(${i},1)" onpointerup="d5Key(${i},0)" onpointerleave="d5Key(${i},0)" x="218" y="${y - 9}" width="28" height="18" rx="4" fill="#e9edf2" stroke="#222" stroke-width="1.5" style="cursor:pointer"/>`,
       T(232, y + 4, i ? '⎍̅' : '⎍', { fs: 10 }), Ln(266, y, 288, y));
     jack('KEY' + i, 292, y);
   }
@@ -94,7 +94,7 @@ const B5 = (() => {
   // presettable up/down counter (EN, U/D, C, LD, A–D → Max/Min, RCO, QA–QD)
   art.push(R(1180, 52, 60, 214, '#fff'), T(1210, 46, 'Up/Down counter', { fs: 8.5, w: 1 }));
   const ucIn = ['EN', 'UD', 'C', 'LD', 'A', 'B', 'CC', 'D'], ucLbl = ['EN̅', 'U̅/D', '', 'LD̅', 'A', 'B', 'C', 'D'];
-  const ucI = ucIn.map((k, i) => { const y = 64 + i * 26; if (k === 'C') art.push(`<path d="M1100 ${y - 4}l6 4l-6 4" fill="none" stroke="#1d2b3a" stroke-width="1.4"/>`); return pin('UC' + k, 1146, y, 1180, ucLbl[i]); });
+  const ucI = ucIn.map((k, i) => { const y = 64 + i * 26; if (k === 'C') art.push(`<path d="M1180 ${y - 4}l6 4l-6 4" fill="none" stroke="#1d2b3a" stroke-width="1.4"/>`); return pin('UC' + k, 1146, y, 1180, ucLbl[i]); });
   const ucO = [['MM', 'Max/Min', 64], ['RCO', 'RCO̅', 90], ['QA', 'QA', 168], ['QB', 'QB', 194], ['QC', 'QC', 220], ['QD', 'QD', 246]].map(([k, l, y]) => pin('UC' + k, 1274, y, 1240, l, 'r'));
   add('UC', 'UDC', ucI, ucO, [3]);
   // 4-bit adder
@@ -105,22 +105,22 @@ const B5 = (() => {
   // monoflop (trigger ↑ / ↓, time set by the knob) and BCD counter (C, EN → Q0–Q3, with LEDs)
   art.push(R(910, 584, 50, 70, '#fff'), T(935, 578, 'Monoflop', { fs: 8.5, w: 1 }), T(935, 624, '1⎍', { fs: 10 }));
   const moI = [pin('MOA', 876, 596, 910, '↑'), pin('MOB', 876, 640, 910, '↓')];
-  art.push(bubble(960, 640)); const moO = [pin('MOQ', 994, 596, 960, 'Q', 'r'), pin('MON', 994, 640, 966, '', 'r')];
+  art.push(bubble(960, 640)); const moO = [pin('MOQ', 982, 596, 960, 'Q', 'r'), pin('MON', 982, 640, 966, '', 'r')];
   art.push(`<circle cx="935" cy="690" r="17" fill="#1c1d1f"/><circle cx="935" cy="690" r="12" fill="#f4f4f2" stroke="#bbb"/>`, T(906, 712, 't min', { fs: 7.5 }), T(966, 712, 't max', { fs: 7.5 }));
   add('MO', 'MONO', moI, moO);
-  art.push(R(1040, 584, 50, 110, '#fff'), T(1065, 578, 'BCD Counter', { fs: 8.5, w: 1 }), `<path d="M960 592l6 4l-6 4" fill="none" stroke="#1d2b3a" stroke-width="1.4"/>`);
+  art.push(R(1040, 584, 50, 110, '#fff'), T(1065, 578, 'BCD Counter', { fs: 8.5, w: 1 }), `<path d="M1040 592l6 4l-6 4" fill="none" stroke="#1d2b3a" stroke-width="1.4"/>`);
   const bcI = [pin('BCC', 1006, 596, 1040, ''), pin('BCEN', 1006, 640, 1040, 'EN')];
   const bcO = [0, 1, 2, 3].map(i => { art.push(`<circle id="d5bcl${i}" cx="1110" cy="${596 + i * 26}" r="4.5" fill="#5a1c1c"/>`); return pin('BCQ' + i, 1124, 596 + i * 26, 1090, 'Q' + i, 'r'); });
   add('BC', 'BCD', bcI, bcO, [1]);
 
   // ---------- digital outputs (8 LED indicators) and two-digit 7-segment display ----------
   art.push(R(1306, 46, 56, 300, '#a9b3c4', 'none', { rx: 4 }), T(1334, 362, 'Digital Output', { fs: 10, w: 1 }));
-  for (let i = 0; i < 8; i++) { const y = 66 + i * 34; art.push(R(1320, y - 10, 22, 20, '#fff'), T(1331, y + 4, '1', { fs: 9 }), `<circle id="d5led${i}" cx="1352" cy="${y}" r="6" fill="#3b1212" stroke="#111"/>`, Ln(1286, y, 1320, y)); jack('LED' + i, 1282, y); }
+  for (let i = 0; i < 8; i++) { const y = 66 + i * 34; art.push(R(1320, y - 10, 22, 20, '#fff'), T(1331, y + 4, '1', { fs: 9 }), `<circle id="d5led${i}" cx="1352" cy="${y}" r="6" fill="#3b1212" stroke="#111"/>`, Ln(1300, y, 1320, y)); jack('LED' + i, 1296, y); }
   art.push(R(1286, 470, 96, 232, '#a9b3c4', 'none', { rx: 4 }), `<rect x="1296" y="478" width="76" height="46" rx="3" fill="#1a1414"/>`);
   art.push(T(1315, 516, '', { fs: 34 }).replace('<text', '<text id="d5seg0" fill="#ff3b30"'), T(1351, 516, '', { fs: 34 }).replace('<text', '<text id="d5seg1" fill="#ff3b30"'));
   ['A', 'B', 'C', 'D'].forEach((l, i) => { const y = 544 + i * 22; art.push(T(1304, y + 3, l, { fs: 9 }), T(1342, y + 3, l, { fs: 9 })); jack('SG1' + l, 1320, y); jack('SG0' + l, 1358, y); });
   art.push(T(1306, 640, 'EN', { fs: 9 }), T(1366, 640, 'CLR', { fs: 9 })); jack('SGEN', 1324, 636); jack('SGCLR', 1346, 636);
-  art.push(`<g class="d5ctl" onclick="d5Hex()" style="cursor:pointer"><rect x="1312" y="656" width="44" height="16" rx="8" fill="#3a4048"/><circle id="d5hex" cx="1320" cy="664" r="7" fill="#e9edf2" stroke="#222"/></g>`, T(1306, 690, 'Hex', { fs: 9 }), T(1364, 690, 'Dec', { fs: 9 }), T(1334, 712, '7 Segment Display', { fs: 9.5, w: 1 }));
+  art.push(`<g class="d5ctl" tabindex="0" role="switch" aria-label="Hex" onclick="d5Hex()" onkeydown="if(event.key===' '||event.key==='Enter'){event.preventDefault();d5Hex()}" style="cursor:pointer"><rect x="1312" y="656" width="44" height="16" rx="8" fill="#3a4048"/><circle id="d5hex" cx="1320" cy="664" r="7" fill="#e9edf2" stroke="#222"/></g>`, T(1306, 690, 'Hex', { fs: 9 }), T(1364, 690, 'Dec', { fs: 9 }), T(1334, 712, '7 Segment Display', { fs: 9.5, w: 1 }));
 
   // ---------- function tables on the right (titles as printed; contents follow the modelled behaviour) ----------
   [['JK flip-flops with set and reset', ['S̅ R̅ → Q', '0 1 → 1 (set)', '1 0 → 0 (reset)', 'J K on C↓: 00 hold, 10 set, 01 reset, 11 toggle']],
@@ -147,9 +147,9 @@ BOARDS.B5 = {
   build() { return B5.sockets.map(s => ({ ...s })); },
   sources: [
     { id: 'p5', key: ['P5', 'GND'], kind: 'dc', V: 5, Ilim: 1, tag: 'C', label: '+5V DC (internal supply)', note: { ar: 'الحد 1A افتراض؛ الجهد مطبوع على اللوحة', en: 'The 1 A limit is an assumption; 5 V is printed on the board' } },
-    { id: 'd5in', kind: 'd5in', key: ['SW0…SW7', 'KEY0', 'KEY1'], tag: 'C', label: 'Digital Input: 8 switches, 2 pulse keys' },
-    { id: 'd5clk', kind: 'd5clk', key: ['F', 'F/2', 'F/4', 'F/8', 'F/16'], tag: 'U', label: 'Clock generator', note: { ar: 'مدى التردد غير مقروء في الصورة؛ نُمذج 1Hz–10kHz', en: 'Frequency range not legible; modelled 1 Hz–10 kHz' } },
-    { id: 'd5logic', kind: 'd5logic', key: ['gates, flip-flops, counters, adder, monoflop'], tag: 'I', label: 'Logic blocks (5 V, behavioural)', note: { ar: 'السلوك من الرموز وجداول الدوال المطبوعة؛ عائلة الدوائر (TTL/CMOS) غير مكتوبة', en: 'Behaviour from the symbols and printed tables; logic family (TTL/CMOS) not printed' } }
+    { id: 'd5in', kind: 'd5in', key: ['SW0…SW7', 'KEY0', 'KEY1'], tag: 'C', get label() { return L({ ar: 'مدخلات رقمية: 8 مفاتيح ومفتاحا نبضة', en: 'Digital Input: 8 switches, 2 pulse keys' }); } },
+    { id: 'd5clk', kind: 'd5clk', key: ['F', 'F/2', 'F/4', 'F/8', 'F/16'], tag: 'U', get label() { return L({ ar: 'مولد الساعة', en: 'Clock generator' }); }, note: { ar: 'مدى التردد غير مقروء في الصورة؛ نُمذج 1Hz–10kHz', en: 'Frequency range not legible; modelled 1 Hz–10 kHz' } },
+    { id: 'd5logic', kind: 'd5logic', key: ['gates, flip-flops, counters, adder, monoflop'], tag: 'I', get label() { return L({ ar: 'الكتل المنطقية (5 V، نموذج سلوكي)', en: 'Logic blocks (5 V, behavioural)' }); }, note: { ar: 'السلوك من الرموز وجداول الدوال المطبوعة؛ عائلة الدوائر (TTL/CMOS) غير مكتوبة', en: 'Behaviour from the symbols and printed tables; logic family (TTL/CMOS) not printed' } }
   ],
   unverified: {
     ar: ['المدخل غير الموصول يُقرأ L (منخفض)، عدا S̅ وR̅ وLD̅ فتُقرأ H (فالعداد الثنائي غير الموصول يعدّ صعودًا). على اللوحة الحقيقية قد يختلف حسب عائلة الدوائر.',
@@ -180,7 +180,7 @@ function d5Live() {
   const P = S.P, d = P.src.d5, on = P.mains, o = S.last && S.last.obs, hi = k => !!(o && o[k] && o[k].mean > 2.5);
   const set = (id, a, v) => { const e = document.getElementById(id); if (e) e.setAttribute(a, v); };
   set('d5pwr', 'fill', on ? '#38e07b' : '#20313b');
-  for (let i = 0; i < 8; i++) { set('d5sw' + i, 'cx', d.sw[i] ? 239 : 225); set('d5led' + i, 'fill', on && hi('D5L' + i) ? '#ff3030' : '#3b1212'); }
+  for (let i = 0; i < 8; i++) { set('d5sw' + i, 'cx', d.sw[i] ? 239 : 225); set('d5sw' + i, 'aria-checked', d.sw[i] ? 'true' : 'false'); set('d5led' + i, 'fill', on && hi('D5L' + i) ? '#ff3030' : '#3b1212'); }
   for (let i = 0; i < 2; i++) set('d5key' + i, 'fill', d.key[i] ? '#9fd3ff' : '#e9edf2');
   for (let i = 0; i < 4; i++) set('d5bcl' + i, 'fill', on && hi('D5B' + i) ? '#ff3030' : '#5a1c1c');
   set('d5hex', 'cx', d.hex ? 1320 : 1348);

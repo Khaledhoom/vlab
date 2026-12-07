@@ -14,7 +14,7 @@ import { appRoutes } from './app_api.js';
 import { ownerRoutes } from './owner.js';
 
 const CSP = "default-src 'self'; script-src 'self' 'unsafe-inline' blob:; worker-src blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; " +
-  "connect-src 'self'; media-src 'self' https:; font-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
+  "connect-src 'self'; media-src 'self' https: data:; font-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 const SEC = { 'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer', 'x-robots-tag': 'noindex, nofollow',
   'content-security-policy': CSP, 'strict-transport-security': 'max-age=31536000; includeSubDomains', 'permissions-policy': 'camera=(), microphone=(), geolocation=()',
   'cross-origin-opener-policy': 'same-origin' };
@@ -101,7 +101,7 @@ export default {
         if (st.maintenance === '1' && !isManager(ctx.user)) return page(503, 'صيانة', `<h2>صيانة</h2><p>${clean(st.maintenance_msg, 300).replace(/[<>&]/g, '')}</p><p><a style="color:#7fb2ff" href="/login">صفحة الدخول</a></p>`);
         return asset(env, req, '/index.html');
       }
-      if (/^\/videos\/[a-z0-9]{1,20}\.(mp4|vtt)$/.test(p)) {        // the lessons, for signed-in users only
+      if (/^\/videos\/[a-z0-9]{1,20}\.mp4$/.test(p)) {        // the lessons, for signed-in users only
         if (!ctx.user || ctx.user.must_change || (st.maintenance === '1' && !isManager(ctx.user))) return notFound();
         return asset(env, req, p, 'private, max-age=3600');
       }

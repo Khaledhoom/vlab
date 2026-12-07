@@ -1,14 +1,14 @@
 // ===== In-app user guide (Arabic / English): every section describes a control that exists in this build =====
 const GUIDE = [
   { id: 'start', ar: ['البدء السريع', `<ol>
-    <li>اختر البورد من أعلى الصفحة: <b>Board 1</b> أو <b>2</b> أو <b>3</b> (لوحات التدريب) أو <b>Board 4</b> (محطة التجارب الحرة). كل بورد مشروع مستقل ويبدأ فارغًا.</li>
+    <li>اختر البورد من أعلى الصفحة: <b>Board 1</b> أو <b>2</b> أو <b>3</b> (لوحات التدريب) أو <b>Board 4</b> (محطة التجارب الحرة) أو <b>Board 5</b> (مدرب المنطق الرقمي: بوابات وقلابات وعدادات ثابتة، و+5V داخلي، ومفاتيح إدخال ومصابيح). كل بورد مشروع مستقل ويبدأ فارغًا.</li>
     <li>من تبويب <b>العناصر</b> ركّب المكونات على الثقوب.</li>
     <li>من تبويب <b>الأسلاك</b> وصّل بين النقاط.</li>
     <li>من تبويب <b>التغذية</b> شغّل مصدر الطاقة واضبط قيمته.</li>
     <li>وصّل مجسات أجهزة القياس من لوحة <b>أجهزة القياس</b>.</li>
     <li>اضغط <b>▶ تشغيل</b> في الأعلى. تظهر القراءات وتتحدث باستمرار. للإيقاف اضغط <b>إيقاف</b>.</li></ol>
     <p class="gtip">على الجوال: أزرار الشريط السفلي تفتح المكتبة وأجهزة القياس والتشغيل والمزيد.</p>`],
-    en: ['Quick start', `<ol><li>Pick a board at the top: Board 1–3 (trainers) or Board 4 (free prototyping station). Each board is an independent project and starts empty.</li><li>Place parts from the <b>Components</b> tab.</li><li>Connect points from the <b>Wires</b> tab.</li><li>Switch on a supply in the <b>Power</b> tab.</li><li>Attach instrument probes in the <b>Instruments</b> panel.</li><li>Press <b>▶ Run</b>. Readings update continuously; press Stop to end.</li></ol><p class="gtip">On a phone the bottom bar opens the library, instruments, run and more.</p>`] },
+    en: ['Quick start', `<ol><li>Pick a board at the top: Board 1–3 (trainers), Board 4 (free prototyping station) or Board 5 (digital logic trainer: fixed gates, flip-flops, counters, +5 V inside, input switches and LEDs). Each board is an independent project and starts empty.</li><li>Place parts from the <b>Components</b> tab.</li><li>Connect points from the <b>Wires</b> tab.</li><li>Switch on a supply in the <b>Power</b> tab.</li><li>Attach instrument probes in the <b>Instruments</b> panel.</li><li>Press <b>▶ Run</b>. Readings update continuously; press Stop to end.</li></ol><p class="gtip">On a phone the bottom bar opens the library, instruments, run and more.</p>`] },
   { id: 'boards', ar: ['البوردات', `<ul>
     <li><b>Board 1/2/3</b>: لوحات تدريب لها مصادرها الداخلية. يجب تشغيل مفتاح <b>MAINS</b> من تبويب التغذية حتى تعمل مصادرها. النقاط غير المتجاورة لا تتصل إلا بسلك.</li>
     <li><b>Board 4</b>: وحدتان أفقيتان، كل عمود من خمسة ثقوب (a–e أو f–j) عقدة واحدة، والقناة الوسطى تفصل النصفين لتركيب الدوائر المتكاملة. خطوط <b>+</b> و<b>−</b> أعلى وأسفل كل وحدة متصلة بطولها.</li>
