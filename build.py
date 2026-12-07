@@ -27,5 +27,6 @@ for page in ['login', 'owner', 'terms']:
     h = open(f'site/{page}.html').read().replace('/*COMMON*/', common).replace('__LOGO__', logo).replace('__BUILD__', sha).replace('__DATE__', day)
     assert '__' not in re.sub(r'data:image[^"]+', '', h).replace('__proto__', ''), f'unfilled placeholder in {page}.html'
     open(f'dist/{page}.html', 'w').write(h)
-shutil.copytree('site/videos', 'dist/videos', dirs_exist_ok=True, ignore=shutil.ignore_patterns('*.vtt'))   # the lessons, served next to the lab
+shutil.rmtree('dist/videos', ignore_errors=True)   # nothing stale left from an earlier build
+shutil.copytree('site/videos', 'dist/videos', ignore=shutil.ignore_patterns('*.vtt'))   # the lessons, served next to the lab
 print(len(t))

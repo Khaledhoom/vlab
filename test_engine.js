@@ -59,4 +59,8 @@ check('RL i(tau)',s.el[2].s.i,0.01*(1-Math.exp(-1)),2e-5);
  st.c=15; check('74191: RCO̅ low while the clock is low at max',+U([0,0,0,1,0,0,0,0],st,[0,0,0],[0,0,0])[1],0,0);
  check('74191: RCO̅ high while the clock is high',+U([0,0,1,1,0,0,0,0],st,[0,0,0],[0,0,0])[1],1,0);
  const B=DIG.BCD.f,b={};B([1,1],b,[1,0],[0,0]); check('BCD counter ignores the rising edge',b.c||0,0,0); B([0,1],b,[0,0],[1,0]); check('BCD counter counts on the falling edge',b.c,1,0);}
+{const {waveVal}=require('./engine.js');const div=k=>({kind:'square',amp:2.5,offs:2.5,freq:1/2**k,phase:-360*(2**k-1)/2**(k+1)});let moved=0,tog=0;
+ for(let n=1;n<20;n++)for(let k=1;k<5;k++)if(waveVal(div(k),n-0.01)!==waveVal(div(k),n+0.01))moved++;
+ for(let n=0;n<8;n++)if(waveVal(div(1),n+0.49)!==waveVal(div(1),n+0.51))tog++;
+ check('Board 5 clock: F/2…F/16 never change on F\'s rising edge',moved,0,0); check('Board 5 clock: F/2 toggles on every falling edge of F',tog,8,0);}
 console.log(`\n${pass} passed, ${fail} failed`);process.exit(fail?1:0);

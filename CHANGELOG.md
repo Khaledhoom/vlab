@@ -3,6 +3,13 @@
 Every defect found by tests or review is recorded here with how it was found and how it was fixed.
 New bugs are tracked in GitHub Issues; once fixed they are summarised here.
 
+## 2026-12-07 (2) — one-command deployment, last review items
+- `tools/deploy.sh`: database, tables, pages + backend, owners' first passwords (checked with the site's own rules),
+  optional e-mail and own domain, in one run; works on the free workers.dev address. Cost options in docs/DEPLOY_AR.md.
+- Board 5: the clock outputs F/2…F/16 now switch on F's falling edge (a ripple divider), never together with F's rising
+  edge; Q̅ names sit inside their boxes clear of the bubble; the +5V/GND names no longer sit on the block's edge.
+- Fixed: the build left old caption files in dist/videos (the folder is now cleared before copying).
+
 ## 2026-12-07 — Board 5, lesson videos, security review fixes
 - Board 5: Digital Trainer 33 000 (gates, JK/D flip-flops, up/down counter, 4-bit adder, monoflop, BCD decoder with
   7-segment, LEDs, switches, debounced keys, clock). Only blocks in use enter the circuit; logic uses a coarser step.

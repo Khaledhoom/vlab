@@ -8,8 +8,8 @@ const B5 = (() => {
   const R = (x, y, w, h, f = 'none', s = '#1d2b3a', o = {}) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${o.rx || 0}" fill="${f}" stroke="${s}" stroke-width="${o.sw || 1.6}"${o.dash ? ' stroke-dasharray="4 3"' : ''}/>`;
   const Ln = (x1, y1, x2, y2, c = '#1d2b3a', w = 1.6) => `<path d="M${x1} ${y1}L${x2} ${y2}" stroke="${c}" stroke-width="${w}"/>`;
   const jack = (key, x, y) => { used[key] = (used[key] || 0) + 1; S.push({ id: `j${key}_${used[key]}`, x, y, key, kind: 'jack' }); return key; };
-  const pin = (key, x, y, x2, label, side = 'l') => {           // a jack, its lead to the block, and the pin name inside the block
-    art.push(Ln(x, y, x2, y)); if (label) art.push(T(side === 'l' ? x2 + 4 : x2 - 4, y + 3.5, label, { fs: 8.5, a: side === 'l' ? 'start' : 'end' }));
+  const pin = (key, x, y, x2, label, side = 'l', lx = x2) => {   // a jack, its lead to the block, and the pin name inside the block (at lx)
+    art.push(Ln(x, y, x2, y)); if (label) art.push(T(side === 'l' ? lx + 4 : lx - 4, y + 3.5, label, { fs: 8.5, a: side === 'l' ? 'start' : 'end' }));
     return jack(key, x, y);
   };
   const bubble = (x, y) => `<circle cx="${x + 3}" cy="${y}" r="3" fill="#f3f0e6" stroke="#1d2b3a" stroke-width="1.4"/>`;
@@ -74,7 +74,7 @@ const B5 = (() => {
   // +5V / GND jacks on the grey blocks; three strips of five jacks joined inside (I)
   [52, 214, 376, 538].forEach((y, k) => {
     art.push(R(744, y, 66, 150, '#c3c8d0', '#7c8594', { rx: 2, dash: 1 }));
-    for (const yy of [y + 14, y + 136]) { art.push(T(762, yy - 8, '+5V', { fs: 8 }), T(796, yy - 8, 'GND', { fs: 8 })); jack('P5', 762, yy); jack('GND', 796, yy); }
+    for (const yy of [y + 14, y + 136]) { const ty = yy === y + 14 ? yy + 17 : yy - 8; art.push(T(762, ty, '+5V', { fs: 8 }), T(796, ty, 'GND', { fs: 8 })); jack('P5', 762, yy); jack('GND', 796, yy); }
     if (k < 3) { art.push(R(818, y + 40, 18, 112, '#98a1ae', 'none', { rx: 2 })); for (let i = 0; i < 5; i++) jack('BUS' + k, 827, y + 50 + i * 23); }
   });
 
@@ -83,7 +83,7 @@ const B5 = (() => {
     const h = Math.max(ins.length, outs.length) * 19 + 8;
     art.push(R(x, y, 44, h, '#fff')); if (title) art.push(T(x + 22, y - 5, title, { fs: 8.5, w: 1 }));
     const I = ins.map((l, k) => { const yy = y + 10 + k * 19; if (l === 'C') art.push(`<path d="M${x} ${yy - 4}l6 4l-6 4" fill="none" stroke="#1d2b3a" stroke-width="1.4"/>`); return pin(`${id}${l.replace(/\W/g, '')}`, x - 34, yy, x, l === 'C' ? '' : l); });
-    const O = outs.map((l, k) => { const yy = y + 10 + (outs.length === 2 && ins.length > 2 ? [1, ins.length - 2][k] : k) * 19; if (/̅/.test(l)) art.push(bubble(x + 44, yy)); return pin(`${id}${l.replace(/\W/g, '') + (/̅/.test(l) ? 'N' : '')}`, x + 78, yy, x + 44 + (/̅/.test(l) ? 6 : 0), l, 'r'); });
+    const O = outs.map((l, k) => { const yy = y + 10 + (outs.length === 2 && ins.length > 2 ? [1, ins.length - 2][k] : k) * 19; if (/̅/.test(l)) art.push(bubble(x + 44, yy)); return pin(`${id}${l.replace(/\W/g, '') + (/̅/.test(l) ? 'N' : '')}`, x + 78, yy, x + 44 + (/̅/.test(l) ? 6 : 0), l, 'r', x + 44); });   // Q̅'s name stays inside the box, clear of its bubble
     add(id, fn, I, O, up);
   };
   [[910, 52], [1040, 52], [910, 166], [1040, 166]].forEach(([x, y], k) => ff(`JS${k}`, x, y, ['S', 'J', 'C', 'K', 'R'], ['Q', 'Q̅'], 'JKSR', [0, 4]));
@@ -158,14 +158,14 @@ BOARDS.B5 = {
       'شرائط المقابس الخمسة على الجوانب الرمادية افتُرض أنها موصولة داخليًا كل خمسة معًا.',
       'وظيفة EN وCLR في شاشة 7 مقاطع: EN=1 تعرض (غير الموصول = 1)، CLR=1 تطفئ — افتراض.',
       'مفتاحا النبضة: في الصورة 5 مقابس (غالبًا Q وQ̅)، والنموذج مقبس واحد لكل مفتاح.',
-      'مخارج تقسيم الساعة F/2…F/16 تتغير مع F في اللحظة نفسها، وعلى اللوحة تتأخر قليلًا؛ وقد تكون مفاتيح الإدخال ثلاثية الوضع (H L H).'],
+      'مخارج تقسيم الساعة F/2…F/16 نُمذجت عدادًا متتابعًا يتغير مع الحافة الهابطة لـ F (افتراض)؛ وقد تكون مفاتيح الإدخال ثلاثية الوضع (H L H).'],
     en: ['An unconnected input reads L, except S̅, R̅ and LD̅, which read H (so an unconnected binary counter counts up). The real board may differ with its logic family.',
       'JK flip-flops toggle on the falling edge, D on the rising edge, S̅/R̅ active low — inferred from printed tables not fully legible.',
       'Clock range and monoflop time range (modelled 0.05–5 s) not legible.',
       'The five-jack strips beside the grey blocks are assumed joined in fives.',
       '7-segment EN / CLR: EN = 1 shows (unconnected = 1), CLR = 1 blanks — assumption.',
       'Pulse keys: the photo shows 5 jacks (probably Q and Q̅); the model has one jack per key.',
-      'Clock outputs F/2…F/16 change at the same instant as F; on the board they lag slightly. The input switches may be three-position (H L H).']
+      'Clock outputs F/2…F/16 are modelled as a ripple divider switching on F\'s falling edge (assumption). The input switches may be three-position (H L H).']
   }
 };
 
@@ -202,7 +202,7 @@ function d5Elems(P, keyOf, nodeOf, add, obs) {
   if (P.mains) {
     for (let i = 0; i < 8; i++) if (used.has('SW' + i)) add({ id: 'S_d5sw' + i, type: 'VS', n: [nodeOf('SW' + i), gnd], p: { wave: dc(d.sw[i] ? 5 : 0), Rint: 50, Ilim: 0.05 } });
     for (let i = 0; i < 2; i++) if (used.has('KEY' + i)) add({ id: 'S_d5key' + i, type: 'VS', n: [nodeOf('KEY' + i), gnd], p: { wave: dc(d.key[i] ? 5 : 0), Rint: 50, Ilim: 0.05 } });
-    for (let k = 0; k < 5; k++) if (used.has('CLK' + k)) { fclk = d.clk; add({ id: 'S_d5clk' + k, type: 'VS', n: [nodeOf('CLK' + k), gnd], p: { wave: { kind: 'square', amp: 2.5, offs: 2.5, freq: d.clk / 2 ** k }, Rint: 50, Ilim: 0.05 } }); }
+    for (let k = 0; k < 5; k++) if (used.has('CLK' + k)) { fclk = d.clk; add({ id: 'S_d5clk' + k, type: 'VS', n: [nodeOf('CLK' + k), gnd], p: { wave: { kind: 'square', amp: 2.5, offs: 2.5, freq: d.clk / 2 ** k, phase: -360 * (2 ** k - 1) / 2 ** (k + 1) }, Rint: 50, Ilim: 0.05 } }); }   // ripple divider: F/2…F/16 change on F's falling edge, never with its rising edge
   }
   for (const b of B5.blocks) {
     if (!b.ins.concat(b.outs).some(k => used.has(k))) continue;
