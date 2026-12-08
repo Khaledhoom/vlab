@@ -841,4 +841,39 @@ function init() {
   setInterval(() => { if ((S.P.inst.X || []).some(x => x.kind === 'lcr') || ['M1', 'M2'].some(M => S.P.inst[M].dial === 'CAP')) acMeasureTick(); }, 900);
   if (!store.get('seenIntro', false)) { modal(S.lang === 'ar' ? 'مرحبًا بك في المعمل' : 'Welcome', S.lang === 'ar' ? '<ol><li>اختر البورد من الأعلى (Board 1–5).</li><li>اضغط على عنصر من «المكتبة» ثم اضغط على الثقوب لكل طرف (أو اسحبه إلى البورد على الكمبيوتر).</li><li>من «الأسلاك» اختر لونًا ثم اضغط نقطة البداية والنهاية.</li><li>من «التغذية» شغّل MAINS واضبط المصادر.</li><li>صِل مجسات أجهزة القياس، ثم اضغط ▶ تشغيل.</li></ol><p>R تدوير · Delete حذف · Ctrl+Z تراجع · مسافة تشغيل/إيقاف.</p><p><button onclick="guide()">دليل الاستخدام الكامل</button></p>' : '<ol><li>Pick a board at the top.</li><li>Tap a library part, then tap a socket for each pin (or drag it on desktop).</li><li>In Wires pick a colour, then tap start and end.</li><li>In Power switch MAINS on and set the sources.</li><li>Attach instrument probes and press ▶ Run.</li></ol><p>R rotate · Delete · Ctrl+Z undo · Space run/stop.</p>'); store.set('seenIntro', true); }
 }
+// Exact values: tap the value beside any slider and type it ("2k", "1.5M", "470n", "50" for 50 %). The slider takes it,
+// so a touch screen is not limited to where a finger lands. Works for every slider: it reads the slider's own scale
+// (logarithmic when its handler uses 10^x) and the unit of the value shown beside it.
+const siIn = t => {   // the first number in a text, with its SI prefix: "1.05 kHz" → 1050, "250m" → 0.25, Arabic digits too
+  const m = /-?\d+(?:[.,]\d+)?(?:e[-+]?\d+)?\s*[pnuµmkKM]?/.exec(String(t).replace(/[٠-٩]/g, d => d.charCodeAt(0) - 0x660));
+  return m ? parseSI(m[0].replace(/\s+/g, '')) : NaN;
+};
+function exactEdit(lab, r) {
+  const log = /Math\.pow\(10/.test(r.getAttribute('oninput') || ''), txt = lab.textContent;
+  const shown = siIn(txt.includes('=') ? txt.slice(txt.indexOf('=') + 1) : txt), raw = log ? 10 ** +r.value : +r.value;
+  const k = isFinite(shown) && shown && raw ? 10 ** Math.round(Math.log10(Math.abs(shown / raw))) : 1;   // display units per slider unit (100 for %)
+  const f = document.createElement('input');
+  f.className = 'exact'; f.inputMode = 'decimal'; f.enterKeyHint = 'done'; f.value = isFinite(shown) ? +shown.toPrecision(6) : '';
+  f.setAttribute('aria-label', S.lang === 'ar' ? 'القيمة بالضبط' : 'Exact value');
+  let done = false;
+  const close = ok => {
+    if (done) return; done = true; f.remove();
+    if (!ok) return;
+    const v = siIn(f.value), x = v / k, sv = log ? Math.log10(x) : x, lo = +r.min, hi = +r.max;
+    if (!isFinite(sv)) return toast(S.lang === 'ar' ? 'اكتب رقمًا، مثل 2k أو 1.5' : 'Type a number, e.g. 2k or 1.5');
+    if (sv < lo - 1e-9 || sv > hi + 1e-9) { const a = (log ? 10 ** lo : lo) * k, b = (log ? 10 ** hi : hi) * k; return toast((S.lang === 'ar' ? 'خارج المدى: ' : 'Out of range: ') + `${+a.toPrecision(3)} … ${+b.toPrecision(3)}`); }
+    r.step = 'any'; r.value = sv;
+    r.dispatchEvent(new Event('input', { bubbles: true })); r.dispatchEvent(new Event('change', { bubbles: true }));
+  };
+  f.addEventListener('keydown', e => { if (e.key === 'Enter') close(true); else if (e.key === 'Escape') close(false); });
+  f.addEventListener('blur', () => close(true));
+  lab.insertBefore(f, r); f.focus(); f.select();
+}
+document.addEventListener('click', e => {
+  if (e.target.tagName === 'INPUT') return;
+  const lab = e.target.closest('label'), r = lab && lab.querySelector(':scope > input[type=range]');
+  if (!r || lab.querySelector('.exact')) return;
+  e.preventDefault(); exactEdit(lab, r);
+});
+
 window.addEventListener('DOMContentLoaded', init);

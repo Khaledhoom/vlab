@@ -3,6 +3,13 @@
 Every defect found by tests or review is recorded here with how it was found and how it was fixed.
 New bugs are tracked in GitHub Issues; once fixed they are summarised here.
 
+## 2026-12-09 — exact values on touch screens; installer cannot end without owners
+- Every slider now takes an exact value: tap the value beside it and type it ("2k", "1.5M", "250m", "25" for 25 %, Arabic
+  digits too). On a phone a slider alone could not reach a value an experiment asks for (seen on the trial server: 2 kHz
+  was unreachable). Out-of-range values are refused with the allowed range. New test suite e2e/mobile.py.
+- Installers (Oracle and Cloudflare): pressing Enter at the owners' password prompt now generates a strong password and
+  shows it, instead of skipping, which had left a fresh site with no owner able to sign in.
+
 ## 2026-12-07 (3) — the full site on an ordinary server (trial on Oracle Cloud's free tier)
 - `worker/node/server.mjs` runs the same Worker code on Node.js 22: D1 as an SQLite file, the pages from dist/ with
   byte ranges for the videos, the caller's address from the proxy only, the daily clean-up plus a database backup

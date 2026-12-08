@@ -59,10 +59,8 @@ VLAB_API=self python3 build.py >/dev/null
 
 say "6/7 كلمتا مرور المالكَين الأوليتان — Owners' first passwords"
 SEED=$(owner_seed "$ROOT")
-if [ -n "$SEED" ]; then
-  printf '%s' "$SEED" | (cd worker && $W secret put ADMIN_SEED >/dev/null)
-  echo "  ضُبطت. بعد أول دخول احذف السر: npx wrangler secret delete ADMIN_SEED (من مجلد worker)"
-fi
+printf '%s' "$SEED" | (cd worker && $W secret put ADMIN_SEED >/dev/null)
+echo "  ضُبطت. بعد أول دخول احذف السر: npx wrangler secret delete ADMIN_SEED (من مجلد worker)"
 
 say "7/7 الأسرار الاختيارية — Optional keys"
 if [ -n "$MAIL" ]; then

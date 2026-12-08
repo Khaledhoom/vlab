@@ -60,7 +60,7 @@ else
   SEED=$(owner_seed "$APP")
   { echo "SITE_URL=https://$HOST"
     echo "AI_MODEL=claude-sonnet-5-5"
-    [ -n "$SEED" ] && echo "ADMIN_SEED_B64=$(printf '%s' "$SEED" | base64 -w0)"
+    echo "ADMIN_SEED_B64=$(printf '%s' "$SEED" | base64 -w0)"
     echo "# Optional: e-mail (Resend) and the AI assistant. Restart after editing: sudo systemctl restart vlab"
     echo "# MAIL_FROM=المعمل <no-reply@$HOST>"
     echo "# RESEND_API_KEY="
