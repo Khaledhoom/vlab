@@ -13,7 +13,7 @@
 | Content management | Done in place inside the lab (videos, hidden parts/experiments, announcement, own tutorials). Not editable: built-in experiment texts and circuits, part models, board layouts, instrument models (code changes) | By design |
 | Security review | Internal review done (docs/SECURITY_REVIEW.md); no independent penetration test yet. The lab page still needs inline scripts (its controls use inline handlers); login, dashboard and terms pages run only their own scripts by hash | Independent test recommended before wide use |
 | Requirements | RAT 2026 document received cut off in §9.4 | Waiting for the rest |
-| Videos | The built-in narrated screen recordings were removed (synthetic voice, not teaching). Each experiment page says plainly that no video exists yet | Owners record real lessons and attach them as links (docs/LESSON_VIDEOS_AR.md) |
+| Videos | 38 lesson videos with Arabic captions (site/videos), shown to signed-in users. 11 recordings were left out because the narration was wrong or outdated (ai, ameter, powerl, serpar, kirch, phase, intro, ripple, sfg, expert, xgen); the "boards" video still says "four boards" | Re-record the 11 |
 | Board 5 | Digital Trainer 33 000 drawn from the supplied photo. Pin-level details not visible in the photo (S̅/R̅ polarity of JK-SR, counter load polarity, switch pull-ups) are assumptions listed on the board's info card | Check on the real board |
 | Course experiments | The 15 course experiments follow the supplied sheets; component values must be confirmed against the printed lab manual | Owners to confirm |
 | Capacity | Load measured on the application code locally (60 users); not yet measured on Cloudflare's network | Measure after deployment |

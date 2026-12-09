@@ -704,12 +704,22 @@ function expTools(E) {
   t.push(ar ? 'Board 4 (محطة التجارب الحرة) وأسلاك توصيل' : 'Board 4 (free prototyping station) and jumper wires');
   return t;
 }
-const videosFor = key => CONTENT.videos[key] ? [CONTENT.videos[key]] : [];   // only a real recording the owners attached
+// The owners' recorded lessons shipped with the lab (site/videos: MP4 + Arabic captions). An owner can replace any of
+// them from the dashboard; those entries win. Lessons whose narration no longer matches the lab are left out.
+const LAB_VIDEOS = {
+  'use:boards': ['boards'], 'use:meters': ['dmm', 'ohmm'], 'use:scope': ['scope', 'waves'], 'use:power': ['psu'], 'use:parts': ['parts'], 'use:check': ['safety'],
+  'exp:ohm': ['ohmlaw', 'vcr'], 'exp:vdiv': ['vmeter'], 'exp:bjtBias': ['bias', 'ampc'], 'exp:bjtSwitch': ['bjtc', 'regions'], 'exp:rc': ['capf'], 'exp:rcCharge': ['caps'],
+  'exp:acBasics': ['dcac', 'period', 'pkavg', 'rms'], 'exp:rl': ['induc'], 'exp:halfwave': ['rectc'], 'exp:ceAmp': ['cecbcc'], 'part:XFMR': ['emind'], 'part:D4007': ['diodec'], 'part:DAA118': ['sige'],
+  'exp:c01f': ['c01'], 'exp:c01r': ['c01'], 'exp:c02f': ['c02'], 'exp:c02r': ['c02'], 'exp:c03': ['c03'], 'exp:c04': ['c04'], 'exp:c05': ['c05'], 'exp:c06f': ['c06'], 'exp:c06r': ['c06'],
+  'exp:c07a': ['c07'], 'exp:c07b': ['c07'], 'exp:c08': ['c08'], 'exp:c09': ['c09'], 'exp:c10': ['c10'], 'exp:c11': ['c11']
+};
+const videosFor = key => CONTENT.videos[key] ? [CONTENT.videos[key]]
+  : (LAB_VIDEOS[key] || []).map(f => ({ url: `videos/${f}.mp4`, captions: LAB_VTT[f] ? 'data:text/vtt;charset=utf-8,' + encodeURIComponent(LAB_VTT[f]) : '', source: '', name: f }));
 function expVideo(key) {
   const vs = videosFor(key), ar = S.lang === 'ar';
   if (!vs.length) return `<p class="hint">🎬 ${ar ? 'لا يوجد مقطع فيديو لهذا الموضوع بعد؛ الشرح التفاعلي المصوّر أدناه كامل.' : 'No video for this topic yet; the illustrated explanation below is complete.'}</p>`;
   return vs.map((v, i) => /\.(mp4|webm|ogg)(\?|$)/i.test(v.url)
-    ? `<video controls preload="metadata" aria-label="${ar ? 'فيديو الدرس' : 'Lesson video'} ${i + 1}"${/^https?:/.test(v.url) ? ' crossorigin="anonymous"' : ''} src="${esc(v.url)}" style="width:100%;max-height:360px;border-radius:10px;background:#000;margin-bottom:8px">${v.captions ? `<track kind="subtitles" srclang="ar" label="العربية" src="${esc(v.captions)}"${ar ? ' default' : ''}>` : ''}</video>${v.source ? `<p class="hint">${ar ? 'المصدر' : 'Source'}: ${esc(v.source)}</p>` : ''}`
+    ? `<video controls preload="metadata" aria-label="${ar ? 'فيديو الدرس' : 'Lesson video'} ${i + 1}"${/^https?:/.test(v.url) ? ' crossorigin="anonymous"' : ''} src="${esc(v.url)}" style="width:100%;max-height:360px;border-radius:10px;background:#000;margin-bottom:8px">${v.captions ? `<track kind="subtitles" srclang="ar" label="العربية" src="${esc(v.captions)}"${ar ? ' default' : ''}>` : ''}<p class="hint">${ar ? 'يُعرض الفيديو على موقع المعمل، أو إذا كان مجلد videos بجانب هذا الملف.' : 'The video plays on the lab website, or when the videos folder sits beside this file.'}</p></video>${v.source ? `<p class="hint">${ar ? 'المصدر' : 'Source'}: ${esc(v.source)}</p>` : ''}`
     : `<p><a class="btnlink" href="${esc(v.url)}" target="_blank" rel="noopener">▶ ${ar ? 'مشاهدة الفيديو' : 'Watch the video'}</a>${v.source ? ` <span class="hint">${esc(v.source)}</span>` : ''}</p>`).join('');
 }
 function expPage(id) {

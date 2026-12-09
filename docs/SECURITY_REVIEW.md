@@ -20,7 +20,7 @@ by the automated tests named in brackets.
 | Backups | JSON backup and exports never include password hashes, 2-step secrets, sessions or tokens | worker.test.js |
 | Capacity | Hard limit of simultaneous users checked before and after the session is created | load60.mjs |
 | Projects | Imported and saved projects pass a validator: known parts and sockets only, engineering limits on every number, safe identifiers and strings; import files over 2 MB refused; at most 60 saved projects per account | import_guard.py, worker.test.js |
-| Lesson videos | No video files are served by the site; owners attach https links only (validated: https URL, source text, optional https captions) | worker.test.js |
+| Lesson videos | `/videos/<name>.mp4|vtt` only: strict name pattern, signed-in users only, closed during maintenance, private cache 1 hour | worker.test.js |
 | Deleted accounts | Identity removed; name and e-mail removed from tickets and the sign-in log; the audit log holds no e-mail addresses | worker.test.js |
 | Staff limits | Admins cannot change, suspend, delete or sign out owners or other admins (single session, user sessions, "end all") | worker.test.js |
 

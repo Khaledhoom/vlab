@@ -54,6 +54,16 @@ async def main():
         red = await pg.evaluate("document.querySelectorAll('#gHL circle[stroke=\"#ef4444\"]').length")
         await pg.mouse.click(*await pg.evaluate(f"{SCR}('{term}')")); await pg.wait_for_timeout(100)
         check('a jumper on a terminal lights red and is refused', red == 1 and await pg.evaluate("!S.mode.a"))
+        await pg.evaluate("""()=>{cancelMode(); switchBoard('B5'); const sid=k=>S.sockets.find(s=>s.key===k).id;
+          mutate(P=>{P.mains=false; P.comps=[]; P.wires=[['SW0','A20I0'],['SW1','A20I1'],['A20Q','LED0']].map(([a,b],i)=>({id:'d'+i,a:sid(a),b:sid(b),color:'#f2c200',type:'banana',len:'m'}))}); setRun(false)}""")
+        led = lambda: pg.evaluate("document.getElementById('d5led0').getAttribute('fill')==='#ff3030'")
+        await pg.locator('#d5sw0').click(); await pg.wait_for_timeout(100)
+        check('Board 5: a switch pressed while the board is off says to press MAINS', 'MAINS' in await pg.evaluate("$('#toast').textContent"))
+        await pg.locator('[aria-label="MAINS"]').click(); await pg.wait_for_timeout(900)
+        check('Board 5: pressing the drawn MAINS switch powers the board and runs it', await pg.evaluate("S.P.mains&&S.running"))
+        lit0 = await led(); await pg.locator('#d5sw1').click(); await pg.wait_for_timeout(900); lit1 = await led()
+        check('Board 5: clicking the switches drives an AND gate into an output lamp (off at 1·0, on at 1·1)', not lit0 and lit1, f'{lit0} {lit1}')
+        await pg.evaluate("setRun(false)")
         check('no page errors', not errs, '; '.join(errs))
         await b.close()
 

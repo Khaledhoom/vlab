@@ -282,6 +282,7 @@ function onPointerDown(ev) {
   pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
   if (pointers.size === 2) { drag = { k: 'pinch', d0: pdist(), v0: { ...S.view } }; return; }
   if (ev.target.closest && ev.target.closest('.delx')) { pointers.delete(ev.pointerId); deleteSel(); return; }
+  if (ev.target.closest && ev.target.closest('.d5ctl')) { pointers.delete(ev.pointerId); return; }   // Board 5's own switches, keys and knobs take the press (no pan capture)
   const pt = svgPt(ev), pitch = BOARDS[S.board].pitch;
   const sock = nearestSocket(pt.x, pt.y, pitch * 0.42);
   const m = S.mode;

@@ -20,9 +20,10 @@ const B5 = (() => {
   art.push(T(30, 32, 'DIGITAL TRAINER BOARD', { fs: 17, a: 'start', w: 1, it: 1, c: '#2a7fbf' }), T(40, 788, '33 000', { fs: 11, a: 'start', c: '#dfe7f2' }), T(1550, 788, '33 000', { fs: 11, a: 'end', c: '#dfe7f2' }));
   // mains, power indicator
   art.push(R(28, 48, 150, 92, '#c9ced6', 'none', { rx: 4 }), T(103, 62, '110–240V 50/60Hz', { fs: 10, w: 1 }), T(70, 76, 'MAINS', { fs: 10, w: 1 }));
-  art.push(`<rect x="40" y="82" width="62" height="46" rx="5" fill="#1b1b1b"/><rect x="48" y="92" width="14" height="24" rx="2" fill="#c62828"/><rect x="70" y="90" width="26" height="28" rx="3" fill="#0c0c0c" stroke="#444"/>`);
+  art.push(`<rect x="40" y="82" width="62" height="46" rx="5" fill="#1b1b1b"/><rect id="d5mains" x="48" y="92" width="14" height="24" rx="2" fill="#c62828"/><rect x="70" y="90" width="26" height="28" rx="3" fill="#0c0c0c" stroke="#444"/>`);
   art.push(R(110, 80, 60, 50, '#dde2ea', '#1d2b3a', { rx: 2 }), Ln(110, 130, 170, 80), T(124, 100, '~', { fs: 16 }), T(156, 122, '⎓', { fs: 14 }));
   art.push(`<circle id="d5pwr" cx="205" cy="96" r="8" fill="#20313b" stroke="#0b1418" stroke-width="2"/>`, T(205, 80, 'POWER', { fs: 10, w: 1 }), T(205, 120, '5V DC', { fs: 10, w: 1 }));
+  art.push(`<rect class="d5ctl" tabindex="0" role="switch" aria-label="MAINS" onclick="d5Mains()" onkeydown="if(event.key===' '||event.key==='Enter'){event.preventDefault();d5Mains()}" x="40" y="82" width="62" height="46" rx="5" fill="transparent" style="cursor:pointer"/>`);
   art.push(R(28, 146, 196, 32, '#f0a64b', '#b86a12', { rx: 4 }), T(126, 160, 'Setting-up by authorized', { fs: 9 }), T(126, 172, 'persons only!', { fs: 9 }));
   // function tables printed on the left (standard 2-input truth tables)
   const tt = (x, y, title, f) => {
@@ -37,7 +38,7 @@ const B5 = (() => {
   art.push(R(196, 190, 70, 312, '#a9b3c4', 'none', { rx: 4 }), T(231, 205, 'Digital Input', { fs: 10, w: 1 }));
   for (let i = 0; i < 8; i++) {
     const y = 226 + i * 30;
-    art.push(T(214, y + 4, 'L', { fs: 8 }), T(250, y + 4, 'H', { fs: 8 }), `<rect x="219" y="${y - 6}" width="26" height="12" rx="6" fill="#3a4048"/>`,
+    art.push(T(214, y + 4, 'L', { fs: 8 }), T(250, y + 4, 'H', { fs: 8 }), `<rect class="d5ctl" onclick="d5Toggle(${i})" x="211" y="${y - 12}" width="42" height="24" rx="6" fill="transparent" style="cursor:pointer"/><rect x="219" y="${y - 6}" width="26" height="12" rx="6" fill="#3a4048" pointer-events="none"/>`,
       `<circle id="d5sw${i}" class="d5ctl" tabindex="0" role="switch" aria-label="SW${i}" onclick="d5Toggle(${i})" onkeydown="if(event.key===' '||event.key==='Enter'){event.preventDefault();d5Toggle(${i})}" cx="225" cy="${y}" r="7" fill="#e9edf2" stroke="#222" stroke-width="1.5" style="cursor:pointer"/>`);
     art.push(Ln(266, y, 288, y)); jack('SW' + i, 292, y);
   }
@@ -170,7 +171,13 @@ BOARDS.B5 = {
 };
 
 // ---------- controls and live indicators ----------
-function d5Toggle(i) { mutate(P => { P.src.d5.sw[i] = P.src.d5.sw[i] ? 0 : 1; }); d5Live(); }
+function d5Mains() { mutate(P => { P.mains = !P.mains; }); if (S.P.mains && !S.running) setRun(true); d5Live(); }   // the board's own power switch: on starts the simulation
+function d5Toggle(i) {
+  mutate(P => { P.src.d5.sw[i] = P.src.d5.sw[i] ? 0 : 1; }); d5Live();
+  const ar = S.lang === 'ar';
+  if (!S.P.mains || !S.running) toast(ar ? 'اللوحة مطفأة: اضغط مفتاح MAINS أعلى يسار اللوحة لتعمل المخارج' : 'The board is off: press the MAINS switch at its top left');
+  else if (S.P.comps.some(c => c.type === 'LAMP')) toast(ar ? 'مخرج البوابة 5 V بتيار محدود لا يضيء مصباح 12 V — صِل المخرج بمؤشرات Digital Output أو عبر ترانزستور' : 'A 5 V gate output cannot light a 12 V lamp — use the Digital Output indicators or a transistor driver');
+}
 function d5Key(i, on) { const k = S.P.src.d5.key; if (!!k[i] === !!on) return; k[i] = on ? 1 : 0; sendNet(true); d5Live(); }   // no debounce: a quick press must not merge with its release
 function d5Set(k, v) { S.P.src.d5[k] = v; scheduleSave(); sendNet(); }
 function d5Hex() { mutate(P => { P.src.d5.hex = !P.src.d5.hex; }); d5Live(); }
@@ -180,6 +187,7 @@ function d5Live() {
   const P = S.P, d = P.src.d5, on = P.mains, o = S.last && S.last.obs, hi = k => !!(o && o[k] && o[k].mean > 2.5);
   const set = (id, a, v) => { const e = document.getElementById(id); if (e) e.setAttribute(a, v); };
   set('d5pwr', 'fill', on ? '#38e07b' : '#20313b');
+  set('d5mains', 'fill', on ? '#ff5252' : '#7a1d1d'); set('d5mains', 'y', on ? 92 : 98);
   for (let i = 0; i < 8; i++) { set('d5sw' + i, 'cx', d.sw[i] ? 239 : 225); set('d5sw' + i, 'aria-checked', d.sw[i] ? 'true' : 'false'); set('d5led' + i, 'fill', on && hi('D5L' + i) ? '#ff3030' : '#3b1212'); }
   for (let i = 0; i < 2; i++) set('d5key' + i, 'fill', d.key[i] ? '#9fd3ff' : '#e9edf2');
   for (let i = 0; i < 4; i++) set('d5bcl' + i, 'fill', on && hi('D5B' + i) ? '#ff3030' : '#5a1c1c');

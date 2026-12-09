@@ -13,20 +13,27 @@ const PORT = +(process.env.VLAB_PORT || 8787);
 const DATA = process.env.VLAB_DATA || '/var/lib/vlab';
 const DIST = path.resolve(process.env.VLAB_DIST || new URL('../../dist', import.meta.url).pathname);
 const KEEP_BACKUPS = 14;
-const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json',
+const TYPES = { '.html': 'text/html; charset=utf-8', '.mp4': 'video/mp4', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json',
   '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.txt': 'text/plain; charset=utf-8' };
 
 fs.mkdirSync(path.join(DATA, 'backups'), { recursive: true });
 const DB = openD1(path.join(DATA, 'vlab.db'));
 
-// Files from dist/. Only what the Worker asks for reaches here.
+// Files from dist/, with byte ranges so videos can be sought. Only what the Worker asks for reaches here.
 const ASSETS = {
   async fetch(req) {
     const rel = path.normalize(decodeURIComponent(new URL(req.url).pathname));
     const file = path.join(DIST, rel);
     if (!file.startsWith(DIST + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) return new Response('Not found', { status: 404 });
     const size = fs.statSync(file).size, type = TYPES[path.extname(file)] || 'application/octet-stream';
-    return new Response(Readable.toWeb(fs.createReadStream(file)), { headers: { 'content-type': type, 'content-length': String(size) } });
+    const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.get('range') || '');
+    if (m && (m[1] || m[2])) {
+      const start = m[1] ? +m[1] : Math.max(0, size - +m[2]), end = m[1] && m[2] ? Math.min(+m[2], size - 1) : size - 1;
+      if (start > end || start >= size) return new Response(null, { status: 416, headers: { 'content-range': `bytes */${size}` } });
+      return new Response(Readable.toWeb(fs.createReadStream(file, { start, end })), { status: 206,
+        headers: { 'content-type': type, 'content-length': String(end - start + 1), 'content-range': `bytes ${start}-${end}/${size}`, 'accept-ranges': 'bytes' } });
+    }
+    return new Response(Readable.toWeb(fs.createReadStream(file)), { headers: { 'content-type': type, 'content-length': String(size), 'accept-ranges': 'bytes' } });
   }
 };
 

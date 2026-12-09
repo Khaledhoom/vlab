@@ -24,11 +24,11 @@ async def main():
             await pg.evaluate("setRun(false)")
             detail = '; '.join(f"{x['l']}: theory {x['th']:.4g} sim {x['sim'] if x['sim'] is None else round(x['sim'], 4)}" for x in r)
             check(f'{i}: builds on Board 4 ({info["n"]} parts, {info["w"]} wires) and matches theory', ok_build and all(x['ok'] for x in r), detail)
-        # experiment page: diagram, wiring table, theory, compare after running
+        # experiment page: video slot, diagram, wiring table, theory, compare after running
         await pg.evaluate("expLoad('vdiv');setRun(true)"); await pg.wait_for_timeout(1500); await pg.evaluate("expPage('vdiv')")
         txt = await pg.inner_text('#modalB')
         check('experiment page: goal, equipment, components, steps, wiring table, theory, laws, mistakes, questions', all(x in txt for x in ['الهدف', 'الأدوات المطلوبة', 'العناصر المطلوبة', 'خطوات التنفيذ', 'جدول التوصيل', 'النتائج المتوقعة', 'القوانين المستخدمة', 'أخطاء شائعة', 'أسئلة تدريبية']))
-        check('experiment page: a circuit diagram, and no lesson video until the owners attach a recording', await pg.locator('#modalB video').count() == 0 and await pg.locator('#modalB .schwrap svg').count() == 1)
+        check('experiment page: its lesson video and a circuit diagram', await pg.locator('#modalB video').count() == 1 and await pg.locator('#modalB .schwrap svg').count() == 1)
         await pg.evaluate("expPage('series')")
         check('a topic without a lesson says so plainly (no stand-in video)', 'لا يوجد مقطع فيديو' in await pg.inner_text('#modalB') and await pg.locator('#modalB video').count() == 0)
         await pg.evaluate("expPage('vdiv')")
@@ -195,6 +195,10 @@ async def main():
         for _ in range(6): ds.append(await pg.evaluate("document.getElementById('d5seg0').textContent")); await pg.wait_for_timeout(130)   # 20 Hz: 130 ms is not a whole decade
         check('Board 5: the BCD counter, clocked by the generator, counts on the 7-segment display', len(set(ds)) >= 3 and all(len(d) == 1 and d in '0123456789' for d in ds), '→'.join(ds))
         await pg.evaluate("setRun(false);switchBoard('B4')")
+        await pg.evaluate("expPage('ohm')"); await pg.wait_for_timeout(1500)
+        vid = await pg.evaluate("[...document.querySelectorAll('#modalB video')].map(v=>{const t=v.querySelector('track');return [v.readyState>0, v.duration>40, !!t&&t.getAttribute('src').startsWith('data:text/vtt'), t&&t.track.cues?t.track.cues.length:0]})")
+        check('Ohm\'s law page plays its two lessons with Arabic captions, even from a local file', len(vid) == 2 and all(v[0] and v[1] and v[2] and v[3] > 0 for v in vid), str(vid))
+        await pg.evaluate("closeModal()")
         check('no page errors', not errs, '; '.join(errs)[:300])
         await b.close()
     sys.exit(1 if fails else 0)
