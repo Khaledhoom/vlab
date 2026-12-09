@@ -59,6 +59,7 @@ function tutItems() {
   Object.keys(BOARDS).forEach(b => out.push({ kind: 'board', key: 'board:' + b, title: L(BOARDS[b].name), open: `tutBoard('${b}')` }));
   Object.entries(PARTS).filter(([t]) => !CONTENT.hidden_parts.includes(t)).forEach(([t, d]) => out.push({ kind: 'part', key: 'part:' + t, title: L(d), sub: `${L(CAT_INFO[d.cat].fn)}`, open: `tutPart('${t}')` }));
   EXP_LIB.filter(e => !CONTENT.hidden_exps.includes(e.id)).forEach(e => out.push({ kind: 'exp', key: 'exp:' + e.id, lvl: e.lvl, title: L(e.t), sub: `${L(EXP_CAT[e.cat])} · ${L(EXP_LVL[e.lvl])}`, open: `expPage('${e.id}')` }));
+  D5EXP.filter(e => !CONTENT.hidden_exps.includes(e.id)).forEach(e => out.push({ kind: 'exp', key: 'exp:' + e.id, lvl: e.lvl, title: L(e.t), sub: `${L(EXP_CAT.d5)} · ${L(EXP_LVL[e.lvl])}`, open: `d5ExpPage('${e.id}')` }));
   CONTENT.custom.forEach((c, i) => out.push({ kind: 'custom', key: 'custom:' + c.id, title: c.title, sub: c.level || '', open: `customPage(${i})` }));
   return out;
 }

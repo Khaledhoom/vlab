@@ -2,20 +2,20 @@
 <html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><title>تسجيل الدخول — المعمل الهندسي الافتراضي المتكامل</title>
 <style>/*COMMON*/
-main{max-width:430px;margin:0 auto;padding:28px 16px}.head{text-align:center;margin-bottom:16px}.head h1{font-size:20px;margin:12px 0 2px}.head small{color:#8b97a6}
+main{max-width:430px;margin:0 auto;padding:28px 16px}.head{text-align:center;margin-bottom:16px}.head h1{font-size:20px;margin:12px 0 2px}.head small{color:#8b97a6}.hello{text-align:center;font-size:22px;font-weight:700;margin:4px 0 16px;color:var(--acc,#2f6fd6)}
 .pw{position:relative}.pw input{padding-inline-end:76px}.pw button{position:absolute;inset-inline-end:5px;top:5px;padding:4px 10px;font-size:13px}
 .links{display:flex;justify-content:space-between;margin-top:12px;font-size:14px;flex-wrap:wrap;gap:6px}.chk{display:flex;gap:8px;align-items:flex-start;margin-top:12px}.chk input{width:auto;margin-top:5px}
 button.pri{width:100%;margin-top:16px;padding:11px}.lang{position:absolute;top:12px;inset-inline-start:12px}
 </style></head>
 <body><button class="lang" id="lang" type="button">English</button>
-<main><div class="head"><div class="logo"><img src="__LOGO__" alt="TVTC"></div><h1 data-t="app"></h1><small data-t="sub"></small></div>
+<main><div class="head"><div class="logo"><img src="__LOGO__" alt="TVTC"></div><h1 data-t="app"></h1><small data-t="sub"></small></div><p class="hello" data-t="hello"></p>
 <div class="card"><h2 id="title" style="margin:0 0 6px;font-size:18px"></h2><div id="msg" role="alert" aria-live="polite"></div>
 <form id="f" novalidate></form></div>
 <p class="copy" dir="ltr">Copyright © RAKAN 2026<br>All Rights Reserved.</p>
 <p class="copy"><a href="/terms" data-t="terms"></a> · <span data-t="indep"></span></p></main>
 <script>
 const T = {
-  ar: { app: 'المعمل الهندسي الافتراضي المتكامل', sub: 'Virtual Electrical and Electronics Engineering Laboratory', login: 'تسجيل الدخول', forgot: 'نسيت كلمة المرور؟', reset: 'تعيين كلمة مرور جديدة', mfa: 'التحقق بخطوتين', change: 'اختر كلمة مرورك',
+  ar: { hello: 'أهلاً بك يا مهندس', app: 'المعمل الهندسي الافتراضي المتكامل', sub: 'Virtual Electrical and Electronics Engineering Laboratory', login: 'تسجيل الدخول', forgot: 'نسيت كلمة المرور؟', reset: 'تعيين كلمة مرور جديدة', mfa: 'التحقق بخطوتين', change: 'اختر كلمة مرورك',
     user: 'اسم المستخدم', userHint: 'كما أعطتك الإدارة', ident: 'اسم المستخدم أو البريد المؤكَّد', pw: 'كلمة المرور', cur: 'كلمة المرور المؤقتة (من الإدارة)', pw1: 'كلمة المرور الجديدة', pw2: 'تأكيد كلمة المرور', show: 'إظهار', hide: 'إخفاء', go: 'دخول', send: 'إرسال رابط الاستعادة', save: 'حفظ والدخول إلى المعمل', verify: 'تحقق',
     code: 'رمز التطبيق (6 أرقام)', toLogin: 'العودة إلى تسجيل الدخول', agree: 'أوافق على <a href="/terms" target="_blank">شروط الاستخدام وسياسة الخصوصية</a>',
     noAcct: 'الحسابات تُنشئها إدارة المعمل؛ ليس لديك حساب؟ راجع المشرف.', rules: '10 أحرف على الأقل، حروف وأرقام، ولا تحتوي اسم المستخدم.', terms: 'الشروط والخصوصية', indep: 'مشروع مستقل؛ الشعار لا يعني اعتماد المؤسسة',
@@ -23,7 +23,7 @@ const T = {
     sentForgot: 'إذا كان للحساب بريد مؤكَّد فستصله رسالة برابط صالح 30 دقيقة. وإلا فاطلب من الإدارة كلمة مرور مؤقتة.',
     verified: 'تم تأكيد بريدك. يمكنك الآن الدخول به أو باسم المستخدم.', badlink: 'الرابط غير صالح أو منتهي أو استُخدم من قبل. اطلب رابطًا جديدًا.', resetOk: 'تم تعيين كلمة المرور وإنهاء الجلسات القديمة. سجّل الدخول بكلمتك الجديدة.',
     need: 'أكمل الحقول المطلوبة.', mismatch: 'تأكيد كلمة المرور لا يطابق.', net: 'تعذّر الاتصال بالخادم. تحقق من الإنترنت وحاول مجددًا.', mfaInfo: 'افتح تطبيق المصادقة واكتب الرمز الظاهر لحساب VLab.' },
-  en: { app: 'Virtual Electrical and Electronics Engineering Laboratory', sub: 'المعمل الهندسي الافتراضي المتكامل', login: 'Sign in', forgot: 'Forgot password?', reset: 'Set a new password', mfa: 'Two-step verification', change: 'Choose your password',
+  en: { hello: 'Welcome, engineer', app: 'Virtual Electrical and Electronics Engineering Laboratory', sub: 'المعمل الهندسي الافتراضي المتكامل', login: 'Sign in', forgot: 'Forgot password?', reset: 'Set a new password', mfa: 'Two-step verification', change: 'Choose your password',
     user: 'User name', userHint: 'as given by the lab admins', ident: 'User name or confirmed e-mail', pw: 'Password', cur: 'Temporary password (from the admins)', pw1: 'New password', pw2: 'Confirm password', show: 'Show', hide: 'Hide', go: 'Sign in', send: 'Send reset link', save: 'Save and enter the lab', verify: 'Verify',
     code: 'App code (6 digits)', toLogin: 'Back to sign in', agree: 'I accept the <a href="/terms" target="_blank">terms of use and privacy policy</a>',
     noAcct: 'Accounts are created by the lab admins; no account? Ask your supervisor.', rules: 'At least 10 characters, letters and digits, not containing your user name.', terms: 'Terms and privacy', indep: 'Independent project; the logo does not imply TVTC endorsement',

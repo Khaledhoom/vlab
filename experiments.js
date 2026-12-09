@@ -6,7 +6,7 @@
 // An expectation marked scope: true is read on the oscilloscope, calc: true is calculated from other readings: no meter shows it.
 const RS_FG = 50;                                    // bench generator output resistance (bench.js)
 const EXP_RAIL = { VCC: '1TP', GND: '1TN', V2: '1BP', VEE: '1BN' };
-const EXP_CAT = { dc: { ar: 'التيار المستمر', en: 'DC circuits' }, ac: { ar: 'التيار المتردد', en: 'AC circuits' }, semi: { ar: 'أشباه الموصلات', en: 'Semiconductors' },
+const EXP_CAT = { d5: { ar: 'المنطق الرقمي — Board 5', en: 'Digital logic — Board 5' }, dc: { ar: 'التيار المستمر', en: 'DC circuits' }, ac: { ar: 'التيار المتردد', en: 'AC circuits' }, semi: { ar: 'أشباه الموصلات', en: 'Semiconductors' },
   ic: { ar: 'الدوائر المتكاملة والرقمية', en: 'ICs and digital' }, app: { ar: 'التطبيقات', en: 'Applications' }, course: { ar: 'تجارب المقرر', en: 'Course experiments' } };
 const EXP_LVL = { 1: { ar: 'مبتدئ', en: 'Beginner' }, 2: { ar: 'متوسط', en: 'Intermediate' }, 3: { ar: 'متقدم', en: 'Advanced' } };
 const fq = (f, C) => 1 / (2 * Math.PI * f * C), fl = (f, L) => 2 * Math.PI * f * L;
@@ -738,6 +738,7 @@ function expPage(id) {
     <h4>${ar ? 'الأدوات المطلوبة' : 'Equipment'}</h4><ul>${expTools(E).map(x => `<li>${x}</li>`).join('')}</ul>
     <h4>${ar ? 'العناصر المطلوبة' : 'Components'}</h4><table class="st">${parts}</table>
     <h4>${ar ? 'خطوات التنفيذ' : 'Procedure'}</h4><ol>${L(E.steps).map(s => `<li>${s}</li>`).join('')}</ol>
+    <div class="row"><button onclick="expVerify('${id}')">${ar ? 'افحص دائرتي' : 'Check my circuit'}</button><small class="hint">${ar ? 'يقارن ما ركّبته على البورد المفتوح بدائرة التجربة، عقدةً بعقدة.' : 'Compares what you built on the open board with the experiment circuit, node by node.'}</small></div><div id="expChk"></div>
     <details><summary>${ar ? 'جدول التوصيل على Board 4 (للتركيب اليدوي)' : 'Board 4 wiring table (to build by hand)'}</summary><table class="st">${conn}</table></details>
     <h4>${ar ? 'طريقة القياس' : 'How to measure'}</h4><p>${L(E.measure)}</p>
     <h4>${ar ? 'النتائج المتوقعة (محسوبة نظريًا)' : 'Expected results (theory)'}</h4><table class="st"><tr><th>${ar ? 'الكمية' : 'Quantity'}</th><th>${ar ? 'القيمة' : 'Value'}</th><th>${ar ? 'السماحية' : 'Tolerance'}</th></tr>${th}</table><div id="expCmp"></div>
@@ -756,9 +757,10 @@ function expCompare(id) {
 function expPanel() {
   const ar = S.lang === 'ar', q = (expPanel.q || '').toLowerCase(), cat = expPanel.cat || '';
   const list = EXP_LIB.filter(e => !CONTENT.hidden_exps.includes(e.id) && (!cat || e.cat === cat) && (!q || (e.t.ar + ' ' + e.t.en).toLowerCase().includes(q)));
-  return `<p class="hint">${ar ? `${EXP_LIB.length} تجربة؛ تُركّب التجربة نفسها على Board 4، أو تُجهّز البورد الذي تختاره لتركّبها بيدك، وتُقارن نتائجها بالحساب النظري.` : `${EXP_LIB.length} experiments; each builds itself on Board 4, or prepares the board you pick for you to wire, and compares its results with theory.`}</p>
+  return `<p class="hint">${ar ? `${EXP_LIB.length + D5EXP.length} تجربة؛ تجارب الدوائر تُركّب نفسها على Board 4 أو تُجهّز البورد الذي تختاره لتركّبها بيدك، وتجارب المنطق الرقمي على Board 5، وكلها تُفحص بالمحاكاة.` : `${EXP_LIB.length + D5EXP.length} experiments; circuit experiments build themselves on Board 4 or prepare the board you pick for you to wire, digital ones run on Board 5, and all are checked by the simulation.`}</p>
     <input placeholder="${ar ? 'بحث في التجارب' : 'Search experiments'}" value="${esc(expPanel.q || '')}" oninput="expPanel.q=this.value;renderLib()" style="width:100%">
     <div class="row" style="margin:6px 0">${[['', ar ? 'الكل' : 'All'], ...Object.entries(EXP_CAT).map(([k, v]) => [k, L(v)])].map(([k, v]) => `<button class="mini ${cat === k ? 'on' : ''}" onclick="expPanel.cat='${k}';renderLib()">${v}</button>`).join('')}</div>`
     + list.map(e => `<button class="lst" onclick="expPage('${e.id}')"><b>${L(e.t)}</b><br><small>${L(EXP_CAT[e.cat])} · ${L(EXP_LVL[e.lvl])}</small></button>`).join('')
+    + (!cat || cat === 'd5' ? D5EXP.filter(e => !CONTENT.hidden_exps.includes(e.id) && (!q || (e.t.ar + ' ' + e.t.en).toLowerCase().includes(q))).map(e => `<button class="lst" onclick="d5ExpPage('${e.id}')"><b>${L(e.t)}</b><br><small>${L(EXP_CAT.d5)} · ${L(EXP_LVL[e.lvl])}</small></button>`).join('') : '')
     + (CONTENT.custom.length ? `<div class="cat">${ar ? 'محتوى أضافه المالكون' : 'Added by the owners'}</div>` + CONTENT.custom.map((x, i) => `<button class="lst" onclick="customPage(${i})"><b>${esc(x.title)}</b></button>`).join('') : '');
 }

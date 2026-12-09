@@ -37,7 +37,7 @@ async def main():
         await pg.evaluate("setRun(false);closeModal()")
         # tutorials centre
         n = await pg.evaluate("tutItems().reduce((a,x)=>(a[x.kind]=(a[x.kind]||0)+1,a),{})")
-        check('tutorials centre lists site usage, every board, every part and every experiment', n.get('board') == await pg.evaluate('Object.keys(BOARDS).length') and n.get('part') == await pg.evaluate('Object.keys(PARTS).length') and n.get('exp') == len(ids) and n.get('use', 0) >= 10, str(n))
+        check('tutorials centre lists site usage, every board, every part and every experiment', n.get('board') == await pg.evaluate('Object.keys(BOARDS).length') and n.get('part') == await pg.evaluate('Object.keys(PARTS).length') and n.get('exp') == len(ids) + await pg.evaluate('D5EXP.length') and n.get('use', 0) >= 10, str(n))
         await pg.evaluate("tutorials('part');tutorials.q='LED';tutorials()"); t2 = await pg.inner_text('#modalB')
         check('tutorials search filters by name', 'LED' in t2 and 'مقاومة كربونية' not in t2)
         await pg.evaluate("tutorials.q='';tutPart('NE555')"); t3 = await pg.inner_text('#modalB')
