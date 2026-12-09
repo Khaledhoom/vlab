@@ -11,7 +11,7 @@ if api and api != 'self':
 
 t = open('template.html').read()
 eng = re.sub(r"^if \(typeof module !== 'undefined'\) module\.exports = .*$", '', open('engine.js').read(), flags=re.M)   # node-only export
-app = '\n'.join(open(f).read() for f in ['boards.js', 'board5.js', 'bench.js', 'parts.js', 'info.js', 'meters.js', 'draw.js', 'instr.js', 'analysis.js', 'schem.js', 'spice.js', 'scope.js', 'guide.js', 'experiments.js', 'd5exp.js', 'expcheck.js', 'tests.js', 'tutorials.js', 'doctor.js', 'pdf.js', 'app.js', 'realism.js', 'services.js'])
+app = '\n'.join(open(f).read() for f in ['boards.js', 'board5.js', 'bench.js', 'parts.js', 'info.js', 'meters.js', 'draw.js', 'instr.js', 'analysis.js', 'schem.js', 'spice.js', 'scope.js', 'guide.js', 'experiments.js', 'd5exp.js', 'expcheck.js', 'tests.js', 'tutorials.js', 'doctor.js', 'pdf.js', 'app.js', 'view3d.js', 'realism.js', 'services.js'])
 app += '\n' + re.sub(r'^export ', '', open('worker/src/kb.js').read(), flags=re.M)        # the maintenance guide, shared with the server
 vtt = {os.path.basename(f)[:-4]: open(f, encoding='utf-8').read() for f in sorted(glob.glob('site/videos/*.vtt'))}
 app += '\nconst LAB_VTT = ' + json.dumps(vtt, ensure_ascii=False) + ';'   # lesson captions inside the page: they load even from a local file
@@ -27,6 +27,7 @@ for page in ['login', 'owner', 'terms']:
     h = open(f'site/{page}.html').read().replace('/*COMMON*/', common).replace('__LOGO__', logo).replace('__BUILD__', sha).replace('__DATE__', day)
     assert '__' not in re.sub(r'data:image[^"]+', '', h).replace('__proto__', ''), f'unfilled placeholder in {page}.html'
     open(f'dist/{page}.html', 'w').write(h)
+shutil.rmtree('dist/vendor', ignore_errors=True); shutil.copytree('vendor', 'dist/vendor', ignore=shutil.ignore_patterns('*.LICENSE'))   # three.js for the 3D view, loaded on demand
 shutil.rmtree('dist/videos', ignore_errors=True)   # nothing stale left from an earlier build
 shutil.copytree('site/videos', 'dist/videos', ignore=shutil.ignore_patterns('*.vtt'))   # the lessons, served next to the lab
 print(len(t))

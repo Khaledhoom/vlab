@@ -14,3 +14,8 @@ TVTC logo. Everything else in it (simulation engine, boards, instruments, parts,
 
 Instrument names (Fluke 117, UNI-T UT139A, Tektronix TDS 2002B) identify the real instruments the simulation refers
 to; they are trademarks of their owners and no logo or artwork of theirs is used.
+
+## three.js r159 (vendor/three.min.js)
+- Use: the 3D view of the board (view3d.js), loaded only when the trainee opens 3D.
+- Licence: MIT — Copyright © 2010-2023 three.js authors; full text in vendor/three.LICENSE.
+- Change: the first line (a deprecation console warning for the UMD build) was removed and the file starts with `!function` so it stays a valid statement.

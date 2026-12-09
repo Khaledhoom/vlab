@@ -357,6 +357,11 @@ test('dashboard data: overview, exports (CSV-injection safe), backup without sec
   const bk = (await o.req('/api/owner/backup')).j; assert.equal(bk.users.length, 4); assert.ok(!JSON.stringify(bk).includes('pbkdf2') && !('pw_hash' in bk.users[0]));
   assert.equal((await o.req('/api/owner/errors')).j.items[0].username, 'student1');
 });
+test('3D library: served to signed-in users only', async () => {
+  const e = env(), o = await ownerClient(e);
+  assert.equal((await client(e).req('/vendor/three.min.js')).s, 404);
+  assert.equal((await o.req('/vendor/three.min.js')).s, 200);
+});
 test('AI assistant: needs a session and a key; request checked; key never returned', async () => {
   const e = env(), o = await ownerClient(e), t = await trainee(e, o);
   assert.equal((await t.post('/api/ai', { messages: [{ role: 'user', content: 'hi' }] })).s, 503);

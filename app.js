@@ -283,13 +283,8 @@ function onPointerDown(ev) {
   if (pointers.size === 2) { drag = { k: 'pinch', d0: pdist(), v0: { ...S.view } }; return; }
   if (ev.target.closest && ev.target.closest('.delx')) { pointers.delete(ev.pointerId); deleteSel(); return; }
   if (ev.target.closest && ev.target.closest('.d5ctl')) { pointers.delete(ev.pointerId); return; }   // Board 5's own switches, keys and knobs take the press (no pan capture)
-  const pt = svgPt(ev), pitch = BOARDS[S.board].pitch;
-  const sock = nearestSocket(pt.x, pt.y, pitch * 0.42);
-  const m = S.mode;
-  if (m.k === 'place' && sock) { placePin(sock.id); return; }
-  if (m.k === 'wire' && sock) { wirePick(sock.id); return; }
-  if (m.k === 'probe' && sock) { probeSet(sock.id); return; }
-  if (m.k === 'pick' && sock) { AN[m.which] = sock.id; S.mode = { k: 'select' }; renderDyn(); analysisCenter(); return; }
+  const pt = svgPt(ev), m = S.mode;
+  if (tapSocket(pt)) return;
   const cEl = ev.target.closest && ev.target.closest('.comp'), wEl = ev.target.closest && ev.target.closest('.wire');
   if (m.k === 'clamp' && (cEl || wEl)) { const x = xOf(m.inst), id = (cEl || wEl).dataset.id; S.mode = { k: 'select' }; if (x) { mutate(() => { x.target = id; }); renderInst(); } return; }
   if (cEl) { const pc = S.P.comps.find(c => c.id === cEl.dataset.id); if (pc && pc.type === 'PB') { pc.p.closed = true; sendNet(); renderDyn(); drag = { k: 'pb', c: pc }; return; } }
@@ -297,6 +292,16 @@ function onPointerDown(ev) {
   if (wEl) { S.sel = { t: 'w', id: wEl.dataset.id }; renderDyn(); renderSide(); return; }
   if (S.sel) { S.sel = null; renderDyn(); renderSide(); }
   drag = { k: 'pan', sx: ev.clientX, sy: ev.clientY, v0: { ...S.view } }; svg.setPointerCapture(ev.pointerId);
+}
+function tapSocket(pt) {                         // a tap on the board in a socket mode (2D or 3D view): the nearest hole takes it
+  const sock = nearestSocket(pt.x, pt.y, BOARDS[S.board].pitch * 0.42), m = S.mode;
+  if (!sock) return false;
+  if (m.k === 'place') placePin(sock.id);
+  else if (m.k === 'wire') wirePick(sock.id);
+  else if (m.k === 'probe') probeSet(sock.id);
+  else if (m.k === 'pick') { AN[m.which] = sock.id; S.mode = { k: 'select' }; renderDyn(); analysisCenter(); }
+  else return false;
+  return true;
 }
 function pdist() { const [a, b] = [...pointers.values()]; return Math.hypot(a.x - b.x, a.y - b.y); }
 function onPointerMove(ev) {

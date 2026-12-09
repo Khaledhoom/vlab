@@ -101,6 +101,10 @@ export default {
         if (st.maintenance === '1' && !isManager(ctx.user)) return page(503, 'صيانة', `<h2>صيانة</h2><p>${clean(st.maintenance_msg, 300).replace(/[<>&]/g, '')}</p><p><a style="color:#7fb2ff" href="/login">صفحة الدخول</a></p>`);
         return asset(env, req, '/index.html');
       }
+      if (p === '/vendor/three.min.js') {                     // the 3D view's library, for signed-in users
+        if (!ctx.user || ctx.user.must_change) return notFound();
+        return asset(env, req, p, 'private, max-age=86400');
+      }
       if (/^\/videos\/[a-z0-9]{1,20}\.mp4$/.test(p)) {        // the lessons, for signed-in users only
         if (!ctx.user || ctx.user.must_change || (st.maintenance === '1' && !isManager(ctx.user))) return notFound();
         return asset(env, req, p, 'private, max-age=3600');
