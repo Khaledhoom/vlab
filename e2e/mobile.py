@@ -20,8 +20,11 @@ async def main():
         async def type_into(text, value, nth=0):
             lab = pg.locator('label', has_text=text).filter(has=pg.locator('input[type=range]')).nth(nth)
             for _ in range(5):                                  # the panel redraws after each change: take the fresh label
-                try: await lab.scroll_into_view_if_needed(timeout=1000); bb = await lab.bounding_box(); break
-                except Exception: await pg.wait_for_timeout(300)
+                try:
+                    await lab.scroll_into_view_if_needed(timeout=1000); await pg.wait_for_timeout(150); bb = await lab.bounding_box()
+                    if bb: break
+                except Exception: pass
+                await pg.wait_for_timeout(300)
             await pg.touchscreen.tap(bb['x'] + 24, bb['y'] + 8)
             opened = await pg.locator('input.exact').count() == 1
             if opened: await pg.fill('input.exact', value); await pg.keyboard.press('Enter'); await pg.wait_for_timeout(250)

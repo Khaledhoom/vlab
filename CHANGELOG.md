@@ -7,6 +7,12 @@ New bugs are tracked in GitHub Issues; once fixed they are summarised here.
 - Every slider now takes an exact value: tap the value beside it and type it ("2k", "1.5M", "250m", "25" for 25 %, Arabic
   digits too). On a phone a slider alone could not reach a value an experiment asks for (seen on the trial server: 2 kHz
   was unreachable). Out-of-range values are refused with the allowed range. New test suite e2e/mobile.py.
+- Wiring lights: while connecting, the hole and every hole already joined to it (its strip, and what wires join to it)
+  light green; a hole that cannot take the lead lights red and refuses it (a taken breadboard hole — one lead per hole, as
+  on a real breadboard — or a jumper on a terminal); a new wire flashes green at both ends. A mouse shows the light
+  before the click, a touch screen on the tap.
+- Wire ends fit their holes: on the breadboard (Board 4) the end is a pin inside the hole and the wire thin hook-up wire
+  (a 4 mm plug used to cover three holes); on Board 5 the plug is the size of its jack. New test suite e2e/wiring.py.
 - Installers (Oracle and Cloudflare): pressing Enter at the owners' password prompt now generates a strong password and
   shows it, instead of skipping, which had left a fresh site with no owner able to sign in.
 

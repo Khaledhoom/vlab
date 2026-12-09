@@ -219,7 +219,7 @@ function onBatch(d) {
 }
 
 // ---------- board rendering ----------
-let svg, gStatic, gDyn;
+let svg, gStatic, gDyn, gHL;
 function svgPt(ev) { const p = svg.createSVGPoint(); p.x = ev.clientX; p.y = ev.clientY; return p.matrixTransform(svg.getScreenCTM().inverse()); }
 function nearestSocket(x, y, maxd) {
   let best = null, bd = maxd * maxd;
@@ -229,6 +229,7 @@ function nearestSocket(x, y, maxd) {
 function renderBoard(refit = true) {
   const B = BOARDS[S.board];
   S.sockets = B.build().concat(benchSockets(B)); S.sockMap = {}; S.sockets.forEach(s => S.sockMap[s.id] = s);
+  HL = { hover: null, flash: null };                   // lights belong to the board they were lit on
   let h = (B.open ? breadboardArt() : boardArt(S.board)) + benchArt(B);
   const white = B.theme !== 'blue';
   for (const s of S.sockets) {
@@ -268,12 +269,11 @@ function renderDyn() {
   for (const c of S.P.comps) h += compSVG(c, S.sel && S.sel.t === 'c' && S.sel.id === c.id);
   h += probesSVG();
   if (S.mode.k === 'place' && S.mode.pins.length) S.mode.pins.forEach(p => { const s = S.sockMap[p]; h += `<circle cx="${s.x}" cy="${s.y}" r="13" fill="none" stroke="#00e5ff" stroke-width="4"/>`; });
-  if (S.mode.k === 'wire' && S.mode.a) { const s = S.sockMap[S.mode.a]; h += `<circle cx="${s.x}" cy="${s.y}" r="13" fill="none" stroke="${S.mode.color}" stroke-width="5"/>`; }
   gDyn.innerHTML = h;
   if (S.sel) { const el = gDyn.querySelector(`[data-id="${S.sel.id}"]`); if (el) { const b = el.getBBox(), r = BOARDS[S.board].pitch * 0.8, x = b.x + b.width + r * 0.3, y = b.y - r * 0.3;
     gDyn.insertAdjacentHTML('beforeend', `<g class="delx" role="button" aria-label="delete"><circle cx="${x}" cy="${y}" r="${r}" fill="#e5383b" stroke="#fff" stroke-width="${r * 0.18}"/><path d="M${x - r * 0.42} ${y - r * 0.42}L${x + r * 0.42} ${y + r * 0.42}M${x + r * 0.42} ${y - r * 0.42}L${x - r * 0.42} ${y + r * 0.42}" stroke="#fff" stroke-width="${r * 0.24}" stroke-linecap="round"/></g>`); } }
   $('#emptyHint').style.display = S.P.comps.length || S.P.wires.length ? 'none' : 'block';
-  renderModeBar();
+  renderModeBar(); renderHL();
 }
 
 // ---------- interaction ----------
@@ -300,7 +300,7 @@ function onPointerDown(ev) {
 function pdist() { const [a, b] = [...pointers.values()]; return Math.hypot(a.x - b.x, a.y - b.y); }
 function onPointerMove(ev) {
   if (pointers.has(ev.pointerId)) pointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
-  if (!drag) return;
+  if (!drag) { hoverHole(ev); return; }
   if (drag.k === 'pinch' && pointers.size === 2) { const k = drag.d0 / pdist(); S.view = { ...drag.v0 }; zoom(k); return; }
   if (drag.k === 'pan') { const r = svg.getBoundingClientRect(), s = drag.v0.w / r.width; S.view = { ...drag.v0, x: drag.v0.x - (ev.clientX - drag.sx) * s, y: drag.v0.y - (ev.clientY - drag.sy) * s }; applyView(); }
   if (drag.k === 'comp') {
@@ -315,6 +315,41 @@ function onPointerUp(ev) {
   else if (drag && drag.k === 'comp') renderDyn();
   drag = null;
 }
+// ---------- connection lights: green where a lead can go (and the holes already joined to it), red where it cannot ----------
+const HOLE_R = { bb: 5, jack: 6.5, grid: 9.5, term: 11, bus: 11, bench: 11, post: 25 };
+const holeR = s => HOLE_R[s.kind] || 10;
+function holeUsed(sid) { return S.P.wires.some(w => w.a === sid || w.b === sid) || S.P.comps.some(c => c.pins.includes(sid)); }
+function holeRefusal(sid) {                      // why the current action cannot use this hole, or '' if it can
+  const m = S.mode, s = S.sockMap[sid], ar = S.lang === 'ar';
+  if (m.k === 'wire' && WIRE_TYPES[WT.type].onlyGrid && s.kind !== 'grid' && s.kind !== 'bb') return ar ? 'سلك القفز يناسب ثقوب الشبكة فقط، استخدم سلك موز للأطراف' : 'Jumper wires fit grid holes only — use a banana lead for terminals';
+  if ((m.k === 'wire' && m.a === sid) || (m.k === 'place' && m.pins.includes(sid))) return ar ? 'هذا الثقب مستخدم في الخطوة نفسها' : 'This hole is already used by this step';
+  if (s.kind === 'bb' && (m.k === 'wire' || m.k === 'place') && holeUsed(sid)) return ar ? 'ثقب لوحة التجارب يتسع لطرف واحد: استخدم ثقبًا آخر في الصف نفسه، فهو متصل به' : 'A breadboard hole takes one lead: use another hole in the same row, it is joined to it';
+  return '';
+}
+function joinedHoles(sid) {                      // every hole on the same electrical node: the strip, and what wires join to it
+  const n = S.netInfo, k = S.sockMap[sid].key;
+  if (!n || !n.nodeOf) return S.sockets.filter(s => s.key === k).map(s => s.id);
+  const node = n.nodeOf(k); return S.sockets.filter(s => s.key === k || (node > 0 && n.nodeOf(s.key) === node)).map(s => s.id);
+}
+let HL = { hover: null, flash: null };
+function renderHL() {
+  if (!gHL) return;
+  const ring = (sid, col, w, op = 1) => { const s = S.sockMap[sid]; return s ? `<circle cx="${s.x}" cy="${s.y}" r="${holeR(s) + 3}" fill="${col}" fill-opacity="${op * 0.18}" stroke="${col}" stroke-width="${w}" opacity="${op}"/>` : ''; };
+  const G = '#22c55e', R = '#ef4444', m = S.mode; let h = '';
+  const start = m.k === 'wire' ? m.a : null;
+  if (start) h += joinedHoles(start).map(id => ring(id, G, 1.5, id === start ? 1 : 0.55)).join('');
+  if (HL.hover && HL.hover !== start) { const bad = !!holeRefusal(HL.hover); h += (bad ? [HL.hover] : joinedHoles(HL.hover)).map(id => ring(id, bad ? R : G, id === HL.hover ? 3 : 1.5, id === HL.hover ? 1 : 0.45)).join(''); }
+  if (HL.flash) h += HL.flash.sids.map(id => ring(id, HL.flash.ok ? G : R, 4)).join('');
+  gHL.innerHTML = h;
+}
+function hoverHole(ev) {                          // a mouse shows the light before the click; a touch screen shows it on the tap
+  const m = S.mode;
+  if (ev.pointerType !== 'mouse' || !['wire', 'place', 'probe', 'pick'].includes(m.k)) { if (HL.hover) { HL.hover = null; renderHL(); } return; }
+  const pt = svgPt(ev), s = nearestSocket(pt.x, pt.y, BOARDS[S.board].pitch * 0.42), id = s ? s.id : null;
+  if (id !== HL.hover) { HL.hover = id; renderHL(); }
+}
+function flashHoles(sids, ok) { HL.flash = { sids, ok }; renderHL(); clearTimeout(flashHoles.t); flashHoles.t = setTimeout(() => { HL.flash = null; renderHL(); }, 700); }
+
 function snapPins(pts) {
   const pitch = BOARDS[S.board].pitch, out = [];
   for (const p of pts) { const s = nearestSocket(p.x, p.y, pitch * 0.45); if (!s) return null; out.push(s.id); }
@@ -342,7 +377,7 @@ function partDefaults(type) { return { ...JSON.parse(JSON.stringify(PARTS[type].
 function startPlace(type) { S.mode = { k: 'place', type, pins: [] }; S.sel = null; closeDrawers(); renderDyn(); }
 function placePin(sid) {
   const m = S.mode, D = PARTS[m.type];
-  if (m.pins.includes(sid)) return;
+  const why = holeRefusal(sid); if (why) { flashHoles([sid], false); return toast(why); }
   m.pins.push(sid);
   if (m.pins.length === D.pins.length) {
     const id = 'c' + (S.P.seq++); pushRecent(m.type);
@@ -367,12 +402,12 @@ function dropPart(type, ev) {
 let WT = { type: 'banana', len: 'm' };
 function startWire(color) { S.mode = { k: 'wire', color: WIRE_TYPES[WT.type].color || color, a: null }; S.sel = null; closeDrawers(); renderDyn(); }
 function wirePick(sid) {
-  const m = S.mode, T = WIRE_TYPES[WT.type], kind = S.sockMap[sid].kind;
-  if (T.onlyGrid && kind !== 'grid' && kind !== 'bb') { toast(S.lang === 'ar' ? 'سلك القفز يناسب ثقوب الشبكة فقط، استخدم سلك موز للأطراف' : 'Jumper wires fit grid holes only — use a banana lead for terminals'); return; }
+  const m = S.mode;
+  const why = holeRefusal(sid); if (why) { flashHoles([sid], false); return toast(why); }
   if (!m.a) { m.a = sid; renderDyn(); return; }
-  if (m.a === sid) return;
   const id = 'w' + (S.P.seq++), a = m.a; m.a = null;
   mutate(P => P.wires.push({ id, color: m.color, a, b: sid, type: WT.type, len: WT.len }));
+  flashHoles([a, sid], true);
 }
 function startProbe(inst, lead) { S.mode = { k: 'probe', inst, lead }; closeDrawers(); renderDyn(); }
 function probeSet(sid) {
@@ -819,7 +854,7 @@ function init() {
   const st = store.get('settings', {});
   S.lang = st.lang || 'ar'; S.board = BOARDS[st.board] ? st.board : 'B1'; S.names = { B1: 'Project 1', B2: 'Project 1', B3: 'Project 1', B4: 'Project 1', ...(st.names || {}) };
   S.P = loadProject(S.board, S.names[S.board]);
-  svg = $('#board'); gStatic = $('#gStatic'); gDyn = $('#gDyn');
+  svg = $('#board'); gStatic = $('#gStatic'); gDyn = $('#gDyn'); gHL = $('#gHL');
   svg.addEventListener('pointerdown', onPointerDown); svg.addEventListener('pointermove', onPointerMove);
   svg.addEventListener('pointerup', onPointerUp); svg.addEventListener('pointercancel', onPointerUp);
   svg.addEventListener('wheel', e => { e.preventDefault(); const p = svgPt(e); zoom(e.deltaY > 0 ? 1.12 : 1 / 1.12, p.x, p.y); }, { passive: false });
