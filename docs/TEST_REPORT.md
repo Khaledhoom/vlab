@@ -1,26 +1,28 @@
 # Test report — Virtual Engineering Lab
 
-- Date: 2026-12-09 00:22 UTC
-- Commit: `07cc601`
-- Result: **ALL PASSED** — 423/423 checks passed
+- Date: 2026-12-09 21:52 UTC
+- Commit: `bd82af6`
+- Result: **ALL PASSED** — 462/462 checks passed
 - Environment: Node v22.23.5, Python 3.13.18, ngspice present
 
 | Suite | Result | Checks | Time | What it proves |
 |---|---|---|---|---|
-| Engine vs theory | PASS | 34/34 | 1.5 s | Ohm/KVL/KCL, RC/RL/RLC, diodes, rectifiers, BJT, power — against closed-form results |
-| Devices vs theory | PASS | 33/33 | 0.2 s | op-amps, logic, 555, regulators, relay, motor, lamp, sensors |
-| Instrument read-outs | PASS | 35/35 | 0.0 s | multimeter display logic and oscilloscope automatic measurements |
-| Cross-validation with ngspice | PASS | 20/20 | 2.1 s | same circuits solved by the independent ngspice simulator |
-| Website backend | PASS | 30/30 | 1.5 s | accounts on the real D1 schema: user names, generated passwords, optional e-mail, sign-in, lockout, sessions, recovery, 2-step, CSRF, owners only, protected owners, audit chain, tickets, projects, practical-test results, backup, content |
-| Load: 60 simultaneous users | PASS | 10/10 | 9.4 s | 60 sign-ins at once with production password hashing, 60 users working together, a 70-person rush never exceeds 60, owners still enter |
-| Browser: lab | PASS | 10/10 | 4.1 s | circuit on Board 4, Fluke 117 reading, no page errors |
-| Browser: circuit doctor | PASS | 21/21 | 41.6 s | 20 deliberate wiring/measurement faults + one correct circuit |
-| Browser: experiments & tutorials | PASS | 127/127 | 644.2 s | every library experiment built on Board 4 and matched to theory by simulation, also at both extremes of the test variants; practical-test grading; measurement realism within published accuracy; PDF report; tutorials centre, experiment pages, assistant commands; Board 5 logic (gates, JK, adder, monoflop, BCD counter); lesson videos |
-| Browser: wiring | PASS | 12/12 | 3.5 s | on all five boards each wire end fits its hole; connecting lights the hole and its joined strip green, a taken breadboard hole or a jumper on a terminal red |
-| Browser: phone | PASS | 8/8 | 5.9 s | touch screen 390×844: the library drawer opens and every slider takes an exact typed value (2k, 25 %, 250m, Arabic digits); out-of-range values refused |
-| Browser: import validation | PASS | 17/17 | 1.9 s | hostile/broken project files, engineering limits, round-trip |
-| Browser: private site | PASS | 52/52 | 51.5 s | login page → sign-up → activation link → lab → ticket → server project → owner recovery link → dashboard → suspend/re-activate → reply → owner content (video, hidden part, announcement) → sign-out |
-| Self-hosted server | PASS | 14/14 | 10.4 s | the site on its own server behind HTTPS (as on Oracle Cloud): closed before sign-in, owner sign-in, seekable lesson videos, caller address from the proxy only, path tricks refused, backup, restart keeps data, migrations once |
+| Engine vs theory | PASS | 34/34 | 1.9 s | Ohm/KVL/KCL, RC/RL/RLC, diodes, rectifiers, BJT, power — against closed-form results |
+| Devices vs theory | PASS | 33/33 | 0.3 s | op-amps, logic, 555, regulators, relay, motor, lamp, sensors |
+| Instrument read-outs | PASS | 35/35 | 0.1 s | multimeter display logic and oscilloscope automatic measurements |
+| Cross-validation with ngspice | PASS | 20/20 | 1.7 s | same circuits solved by the independent ngspice simulator |
+| Website backend | PASS | 31/31 | 1.0 s | accounts on the real D1 schema: user names, generated passwords, optional e-mail, sign-in, lockout, sessions, recovery, 2-step, CSRF, owners only, protected owners, audit chain, tickets, projects, practical-test results, backup, content |
+| Load: 60 simultaneous users | PASS | 10/10 | 11.3 s | 60 sign-ins at once with production password hashing, 60 users working together, a 70-person rush never exceeds 60, owners still enter |
+| Browser: lab | PASS | 10/10 | 5.1 s | circuit on Board 4, Fluke 117 reading, no page errors |
+| Browser: circuit doctor | PASS | 21/21 | 45.8 s | 20 deliberate wiring/measurement faults + one correct circuit |
+| Browser: experiments & tutorials | PASS | 127/127 | 676.3 s | every library experiment built on Board 4 and matched to theory by simulation, also at both extremes of the test variants; practical-test grading; measurement realism within published accuracy; PDF report; tutorials centre, experiment pages, assistant commands; Board 5 logic (gates, JK, adder, monoflop, BCD counter); lesson videos |
+| Browser: experiments on the boards | PASS | 20/20 | 33.2 s | Board 5 logic experiments checked through the simulated switches and lamps; check-my-circuit on all auto-built experiments, faults, and a hand build on Board 1 |
+| Browser: 3D view | PASS | 10/10 | 13.8 s | the 3D bench shows the same project: a wire tapped in 3D is the project wire and drawn in 2D, a part added in 2D appears in 3D, a Board 5 switch tapped in 3D works and its lamp follows the simulation |
+| Browser: wiring | PASS | 20/20 | 5.9 s | on all five boards each wire end fits its hole; connecting lights the hole and its joined strip green, a taken breadboard hole or a jumper on a terminal red |
+| Browser: phone | PASS | 8/8 | 5.1 s | touch screen 390×844: the library drawer opens and every slider takes an exact typed value (2k, 25 %, 250m, Arabic digits); out-of-range values refused |
+| Browser: import validation | PASS | 17/17 | 2.2 s | hostile/broken project files, engineering limits, round-trip |
+| Browser: private site | PASS | 52/52 | 51.8 s | login page → sign-up → activation link → lab → ticket → server project → owner recovery link → dashboard → suspend/re-activate → reply → owner content (video, hidden part, announcement) → sign-out |
+| Self-hosted server | PASS | 14/14 | 10.8 s | the site on its own server behind HTTPS (as on Oracle Cloud): closed before sign-in, owner sign-in, seekable lesson videos, caller address from the proxy only, path tricks refused, backup, restart keeps data, migrations once |
 
 ## Engine vs ngspice (independent reference)
 
@@ -46,3 +48,4 @@
 | RC low-pass |H| @1 kHz | 0.846733 | 0.846733 | 0.000% | PASS |
 | RC low-pass phase @1 kHz (deg) | -32.1419 | -32.1419 | 0.000% | PASS |
 | RC low-pass |H| @10 kHz | 0.157177 | 0.157177 | 0.000% | PASS |
+

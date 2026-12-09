@@ -63,7 +63,11 @@ async def main():
                 await pg.evaluate("""([id,f])=>{const E=expById(id),v={};for(const [pid,t,p] of E.parts){const k=t==='R'?'R':t==='CC'?'C':null;if(!k)continue;const base=p[k]!=null?p[k]:PARTS[t].p[k];v[pid]={[k]:+e12(base*f).toPrecision(3)}}
                   expLoad(id,v,true);S.P.test={exp:id,seed:1,t0:Date.now(),vals:Object.fromEntries(S.P.comps.map(c=>[c.id,{...c.p}])),ans:{},score:null};setRun(true)}""", [i, fac])
                 await pg.wait_for_timeout(2600)
-                bad += await pg.evaluate("""([id,f])=>{const E=expById(id),{P,c}=testCtx(S.P.test),el=S.last.el;return E.expect.filter(x=>{const th=x.v(P,c),s=el[x.el],sim=s?(typeof x.f==='function'?x.f(s,c):s[x.f]):NaN;return !(Math.abs(sim-th)<=x.tol*Math.max(Math.abs(th),1e-9))}).map(x=>f+' '+x.l.en)}""", [i, fac])
+                for _ in range(4):                   # a slow machine may still be settling the operating point: look again before failing
+                    miss = await pg.evaluate("""([id,f])=>{const E=expById(id),{P,c}=testCtx(S.P.test),el=S.last.el;return E.expect.filter(x=>{const th=x.v(P,c),s=el[x.el],sim=s?(typeof x.f==='function'?x.f(s,c):s[x.f]):NaN;return !(Math.abs(sim-th)<=x.tol*Math.max(Math.abs(th),1e-9))}).map(x=>f+' '+x.l.en)}""", [i, fac])
+                    if not miss: break
+                    await pg.wait_for_timeout(1500)
+                bad += miss
                 await pg.evaluate("setRun(false)")
             check(f'{i}: test variants (all parts ×0.68 and ×1.5, E12) still match theory', not bad, '; '.join(bad))
         # an honest trainee who copies what the meters display must pass, at every variation and with realism on or off

@@ -89,3 +89,20 @@ X
 sudo systemctl restart vlab
 ```
 إذا وُضع ANTHROPIC_API_KEY أيضًا فهو المستخدَم. المفتاح يبقى في السيرفر ولا يصل إلى المتصفح.
+
+## صوت المعلّق السعودي للدروس (ElevenLabs)
+يعيد صوت فيديوهات الدروس الـ38 بصوت معلّق سعودي طبيعي، من التسجيلات الأصلية، ويضبط الترجمة على الصوت الجديد. النص كله نحو 20 ألف حرف، فيكفيه اشتراك ElevenLabs الأرخص (Starter) لشهر واحد. المفتاح يبقى في السيرفر.
+
+مرة واحدة: `sudo apt-get install -y ffmpeg python3-numpy python3-num2words`
+
+ثم على السيرفر (عبر ssh):
+```
+cd ~/vlab && git pull
+export ELEVEN_API_KEY='مفتاحك من ElevenLabs → Profile → API Keys'
+python3 tools/video/revoice.py --sample      # درس قانون أوم فقط (نحو 600 حرف) — اسمعه: site/videos_voice/ohmlaw.mp4
+python3 tools/video/revoice.py --all         # كل الدروس
+sudo ./tools/oracle/install.sh               # Enter عند سؤال العنوان
+```
+يختار البرنامج أول صوت رجالي سعودي للتعليق في مكتبة ElevenLabs ويحفظه في حسابك باسم «معلّق المعمل». لصوت بعينه: `export ELEVEN_VOICE_ID=...`.
+الملفات الناتجة في site/videos_voice/ خارج git، فلا يتعارض `git pull` معها، والبناء يستخدمها بدل الأصلية.
+لسماع العينة على جهازك: `scp ubuntu@<عنوان السيرفر>:vlab/site/videos_voice/ohmlaw.mp4 .`
