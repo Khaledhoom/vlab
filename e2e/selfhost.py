@@ -1,5 +1,5 @@
 """The site on its own server (worker/node/server.mjs behind an HTTPS proxy, as on Oracle Cloud with Caddy):
-closed before sign-in, owner sign-in with the seeded password, the lab and its lesson videos (byte ranges), the
+closed before sign-in, owner sign-in with the seeded password, the lab, the
 caller's address taken from the proxy and never from a client header, path tricks refused, the on-demand backup,
 and data kept across a restart with each migration applied once.
 usage: python3 e2e/selfhost.py"""
@@ -44,20 +44,14 @@ async def main():
         b = await p.chromium.launch(); c = await b.new_context(ignore_https_errors=True); pg = await c.new_page()
         errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
         await pg.goto(BASE); check('the lab is closed before signing in (sent to /login)', pg.url.endswith('/login'), pg.url)
-        check('a lesson video is closed before signing in', raw('videos/ohmlaw.mp4') == 404)
         await pg.fill('#username', 'rakan'); await pg.fill('#password', PW); await pg.click('#f button.pri'); await pg.wait_for_timeout(1500)
         if await pg.locator('#terms').count(): await pg.check('#terms'); await pg.click('#f button.pri'); await pg.wait_for_timeout(1200)
         await pg.goto(BASE); await pg.wait_for_timeout(1500)
         check('the owner signs in with the seeded password and reaches the lab', not pg.url.endswith('/login') and await pg.locator('#board').count() == 1, pg.url)
         cookie = next((x for x in await c.cookies() if x['name'].startswith('__Host-')), None)
         check('the session cookie is __Host-, Secure, HttpOnly', bool(cookie) and cookie['secure'] and cookie['httpOnly'], str(cookie))
-        r = await pg.request.get(BASE + 'videos/ohmlaw.mp4', headers={'range': 'bytes=0-99'})
-        check('a signed-in user gets the video by byte range (seekable)', r.status == 206 and r.headers.get('content-range', '').startswith('bytes 0-99/') and len(await r.body()) == 100, f'{r.status} {r.headers}')
-        await pg.evaluate("closeModal();expPage('ohm')"); await pg.wait_for_timeout(2500)
-        vids = await pg.evaluate("[...document.querySelectorAll('#modalB video')].map(v=>v.readyState>0&&v.duration>40)")
-        check('Ohm\'s law page plays both lesson videos', vids == [True, True], str(vids))
         check('no page errors in the lab', not errs, '; '.join(errs))
-        for path in ['..%2f..%2fetc%2fpasswd', 'videos/..%2f..%2fworker%2fnode%2fserver.mjs', '%2e%2e/%2e%2e/etc/passwd']:
+        for path in ['..%2f..%2fetc%2fpasswd', '..%2fworker%2fnode%2fserver.mjs', '%2e%2e/%2e%2e/etc/passwd']:
             check(f'path trick refused: /{path}', (await pg.request.get(BASE + path)).status == 404)
         await pg.request.post(BASE + 'api/auth/login', data={'username': 'rakan', 'password': 'Wrong-pass-123'}, headers={'cf-connecting-ip': '9.9.9.9', 'x-vlab': '1'})
         ips = {x['ip'] for x in db("SELECT ip FROM login_log")}

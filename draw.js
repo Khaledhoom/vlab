@@ -79,7 +79,10 @@ function glyph(D, c, k, st) {
 }
 function drawPart(c, pts, selected, opts = {}) {
   const D = PARTS[c.type], pitch = opts.pitch || BOARDS[S.board].pitch, sel = selected ? `stroke="#00e5ff" stroke-width="4"` : `stroke="#222" stroke-width="1.5"`;
-  const lead = (a, b) => `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="#7a6320" stroke-width="6" stroke-linecap="round"/><line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="#e1bf5a" stroke-width="2.5" stroke-linecap="round"/>`;
+  const lead = (a, b) => `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="#7a6320" stroke-width="6"/><line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="#e1bf5a" stroke-width="2.5"/>`;
+  const seat = p => { if (p.kind === 'bb') return `<circle cx="${p.x}" cy="${p.y}" r="3.1" fill="#2a2208" stroke="#7a6320" stroke-width="1"/><circle cx="${p.x}" cy="${p.y}" r="1.3" fill="#f3d77a"/>`;   // a lead going down into a breadboard hole
+    const r = holeR(p) * 0.8;   // a jack takes the part's 4 mm plug, seated inside the socket ring
+    return `<circle cx="${p.x}" cy="${p.y}" r="${r}" fill="#9aa0a8" stroke="rgba(0,0,0,.6)" stroke-width="1.2"/><circle cx="${p.x}" cy="${p.y}" r="${r}" fill="url(#gPlug)"/><circle cx="${p.x}" cy="${p.y}" r="${r * 0.36}" fill="rgba(0,0,0,.45)"/>`; };
   const live = !opts.preview && S.last && S.last.el[c.id], dark = BOARDS[S.board].theme === 'blue';
   let h = '';
   if (pts.length === 2) {
@@ -107,6 +110,7 @@ function drawPart(c, pts, selected, opts = {}) {
     const lbl = valueLabel(c); if (lbl) h += `<text x="${cx}" y="${cy - hh / 2 - 6}" font-size="11" text-anchor="middle" fill="${dark ? '#fff' : '#111'}" font-family="Arial" paint-order="stroke" stroke="${dark ? '#2f63b5' : '#fff'}" stroke-width="3">${lbl}</text>`;
     if (c.type === 'MOTOR' && live && live.rpm) h += `<text x="${cx}" y="${cy + hh / 2 + 16}" font-size="11" text-anchor="middle" fill="#ffd166" font-family="Arial" paint-order="stroke" stroke="#000" stroke-width="3">${Math.round(live.rpm)} rpm</text>`;
   }
+  if (!opts.preview) pts.forEach(p => { if (p.kind) h += seat(p); });
   if (c.type === 'LAMP' && live && live.th > 0.02) { const cx = pts.reduce((a, p) => a + p.x, 0) / pts.length, cy = pts.reduce((a, p) => a + p.y, 0) / pts.length; h += `<circle cx="${cx}" cy="${cy}" r="${pitch * (0.6 + 0.8 * Math.min(live.th, 1))}" fill="#ffd35a" opacity="${0.2 + 0.6 * Math.min(live.th, 1)}" filter="url(#fGlow)"/>`; }
   return h;
 }
@@ -141,7 +145,7 @@ function wireSVG(w, selected) {
   // each end fits its hole: a pin in a breadboard hole, a plug no wider than the jack it sits in
   const plug = p => { const r = Math.min(T.w * 2, holeR(p) * 11 / 9.5); return w.type === 'jumper' || p.kind === 'bb' ? `<rect x="${p.x - 3.5}" y="${p.y - 3.5}" width="7" height="7" rx="1" fill="#222" stroke="${w.color}" stroke-width="1.2"/>` : `<g><circle cx="${p.x}" cy="${p.y + 2}" r="${r + 1}" fill="#000" opacity=".35"/><circle cx="${p.x}" cy="${p.y}" r="${r}" fill="${w.color}" stroke="rgba(0,0,0,.65)" stroke-width="1.5"/><circle cx="${p.x}" cy="${p.y}" r="${r}" fill="url(#gPlug)"/><circle cx="${p.x}" cy="${p.y}" r="${r * 0.36}" fill="rgba(0,0,0,.45)"/></g>`; };
   const tw = a.kind === 'bb' || b.kind === 'bb' ? Math.min(T.w, 3) : T.w;   // a breadboard takes thin hook-up wire
-  return `<g class="wire" data-id="${w.id}"><path d="${d}" transform="translate(0 4)" stroke="#000" stroke-width="${tw + 2.5}" fill="none" opacity=".28" stroke-linecap="round"/><path d="${d}" stroke="${selected ? '#4b8dff' : 'rgba(0,0,0,.55)'}" stroke-width="${selected ? tw + 4.5 : tw + 2}" fill="none" stroke-linecap="round"/><path d="${d}" stroke="${w.color}" stroke-width="${tw}" fill="none" stroke-linecap="round"/><path d="${d}" transform="translate(-1 -1.5)" stroke="#fff" stroke-width="1.4" fill="none" opacity=".28" stroke-linecap="round"/>`
+  return `<g class="wire" data-id="${w.id}"><path d="${d}" transform="translate(1 2)" stroke="#000" stroke-width="${tw + 2}" fill="none" opacity=".22" stroke-linecap="round"/><path d="${d}" stroke="${selected ? '#4b8dff' : 'rgba(0,0,0,.55)'}" stroke-width="${selected ? tw + 4.5 : tw + 2}" fill="none" stroke-linecap="round"/><path d="${d}" stroke="${w.color}" stroke-width="${tw}" fill="none" stroke-linecap="round"/><path d="${d}" transform="translate(-1 -1.5)" stroke="#fff" stroke-width="1.4" fill="none" opacity=".28" stroke-linecap="round"/>`
     + plug(a) + plug(b) + `<path d="${d}" stroke="transparent" stroke-width="18" fill="none"/></g>`;
 }
 function probesSVG() {

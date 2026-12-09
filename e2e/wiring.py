@@ -27,6 +27,12 @@ async def main():
               const ring=a.kind==='bb' ? 5 : 11*holeR(a)/9.5;   // the drawn jack ring (the socket symbol is 11 units at hole radius 9.5)
               S.P.wires=[]; renderDyn(); return [a.kind, plug, ring];}})()""")
             check(f'{B}: a wire end fits its hole ({fit[0]}: plug radius {fit[1]:.1f}, ring {fit[2]:.1f})', fit[1] <= fit[2] + 1, str(fit))
+            seat = await pg.evaluate(f"""(()=>{{const ss=S.sockets.filter(s=>s.kind!=='bench'&&s.kind!=='post'), a=ss[Math.floor(ss.length/2)];
+              const b=ss.filter(s=>s.kind===a.kind&&s.key!==a.key).sort((p,q)=>Math.hypot(p.x-a.x,p.y-a.y)-Math.hypot(q.x-a.x,q.y-a.y))[0];
+              S.P.comps.push({{id:'Rf',type:'R',pins:[a.id,b.id],p:{{R:1000,P:.25}}}}); renderDyn();
+              const cs=[...gDyn.querySelectorAll('.comp[data-id="Rf"] circle')].filter(c=>+c.getAttribute('cx')===a.x&&+c.getAttribute('cy')===a.y).map(c=>+c.getAttribute('r'));
+              S.P.comps=[]; renderDyn(); return [Math.max(...cs), a.kind==='bb' ? 5 : 11*holeR(a)/9.5, cs.length];}})()""")
+            check(f'{B}: a part\'s pin is drawn seated inside its hole (radius {seat[0]:.1f}, ring {seat[1]:.1f})', seat[2] >= 2 and seat[0] < seat[1], str(seat))
         await pg.evaluate("switchBoard('B4')")
         ids = await pg.evaluate("(()=>{const bb=S.sockets.filter(s=>s.kind==='bb'), a=bb[40], b=bb.find(s=>s.key===a.key&&s.id!==a.id), c=bb.find(s=>s.key!==a.key&&Math.abs(s.x-a.x)<40&&Math.abs(s.y-a.y)<40); return [a.id,b.id,c.id]})()")
         await pg.evaluate(f"{FRAME}('{ids[0]}'); startWire('#d32f2f')")
