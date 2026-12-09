@@ -3,6 +3,10 @@
 Every defect found by tests or review is recorded here with how it was found and how it was fixed.
 New bugs are tracked in GitHub Issues; once fixed they are summarised here.
 
+## 2026-12-09 — الجوال
+- البورد يظهر كاملاً بعرض شاشة الجوال من الأعلى (كان مقصوصاً من اليسار)، والتكبير بإصبعين للفتحات.
+- محدد البوردات في الجوال يُبقي البورد الحالي ظاهراً عند التمرير.
+
 ## 2026-12-09 — exact values on touch screens; installer cannot end without owners
 - Every slider now takes an exact value: tap the value beside it and type it ("2k", "1.5M", "250m", "25" for 25 %, Arabic
   digits too). On a phone a slider alone could not reach a value an experiment asks for (seen on the trial server: 2 kHz

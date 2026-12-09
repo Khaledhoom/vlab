@@ -254,11 +254,11 @@ function zoom(f, cx, cy) {
 }
 function fitView() {
   const B = BOARDS[S.board], r = svg.getBoundingClientRect();
-  if (r.width && r.width < 700 && r.height > r.width) {           // phone portrait: frame the socket field so sockets are finger-sized
-    const g = S.sockets.filter(s => s.kind !== 'bench' && (s.kind !== 'term' || s.x > 500)), xs = g.map(s => s.x), ys = g.map(s => s.y);
-    const x0 = Math.min(...xs) - 90, x1 = Math.max(...xs) + 30, y0 = Math.min(...ys) - 30, y1 = Math.max(...ys) + 30;
-    S.view = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
-  } else { const ex = benchExtent(B); S.view = { x: -10, y: -58, w: ex.x1 + 20, h: ex.y1 + 68 }; }   // room above the board for the clear/reset buttons
+  const ex = benchExtent(B);
+  if (r.width && r.width < 700 && r.height > r.width) {           // phone portrait: the whole board and its bench across the width, from the top
+    const w = ex.x1 + 20, u = w / r.width, top = ($('.bact') || {}).offsetHeight || 48;   // svg units per screen pixel; room for the buttons
+    S.view = { x: -10, y: -(top + 16) * u, w, h: r.height * u };   // pinch to zoom in on the holes
+  } else S.view = { x: -10, y: -58, w: ex.x1 + 20, h: ex.y1 + 68 };   // room above the board for the clear/reset buttons
   applyView();
 }
 
@@ -440,6 +440,8 @@ function renderHeader() {
   $$('[data-t]').forEach(e => e.textContent = t(e.dataset.t));
   $$('[data-tp]').forEach(e => e.placeholder = t(e.dataset.tp));
   $$('.bsel').forEach(b => b.classList.toggle('on', b.dataset.b === S.board));
+  const on = $('.bsel.on'), seg = $('#boardSeg');   // a phone scrolls the selector: keep the current board in view
+  if (on && seg.scrollWidth > seg.clientWidth) seg.scrollLeft += on.getBoundingClientRect().left - seg.getBoundingClientRect().left - (seg.clientWidth - on.offsetWidth) / 2;
   $('#projName').textContent = S.names[S.board];
   document.documentElement.lang = S.lang; document.documentElement.dir = S.lang === 'ar' ? 'rtl' : 'ltr';
 }
