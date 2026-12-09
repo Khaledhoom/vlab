@@ -198,3 +198,4 @@ engine.js (محرك MNA + نيوتن + تكامل شبه منحرف + noncon) ·
 - المستخدم رفض أصوات Piper المجانية (kareem وSA_miro وSA_dii) ويريد نبرة معلّق سعودي كمقطعه المرجعي (إعلان «بنان»: ذكر، F0 ≈ 132 Hz، مدى نبرة واسع). لا صوت مجاني محلي يبلغها.
 - الحل: tools/video/revoice.py (ElevenLabs) يشغّله المستخدم على أوراكل بمفتاحه (~20k حرف = اشتراك Starter لشهر). الأصل: الالتزام 7d95c9c. الناتج site/videos_voice/ (gitignore) ويفضّله build.py.
 - الفيديوهات الحالية في المستودع ما زالت بصوت kareem إلى أن يُشغَّل السكربت.
+- الصوت المعتمد: Orion (رجالي)، عينة المستخدم في tools/video/voice_sample.mp3؛ revoice.py يستنسخه في ElevenLabs (Instant Voice Cloning) ما لم يُعطَ ELEVEN_VOICE_ID.

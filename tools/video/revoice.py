@@ -6,8 +6,8 @@ Results go to site/videos_voice/ (not tracked by git): the build uses them in pl
 
   python3 tools/video/revoice.py --sample          one lesson (ohmlaw) to listen to first, about 600 characters
   python3 tools/video/revoice.py --all             all lessons, about 20,000 characters
-needs: ffmpeg, python3-numpy, python3-num2words; ELEVEN_API_KEY in the environment (ELEVEN_VOICE_ID optional:
-without it the first Saudi male narration voice in the ElevenLabs voice library is added to the account and used)."""
+needs: ffmpeg, python3-numpy, python3-num2words; ELEVEN_API_KEY in the environment. The voice: ELEVEN_VOICE_ID if set,
+else an instant clone of tools/video/voice_sample.mp3 (the narrator the owners chose), made once and kept in the account."""
 import json, os, re, subprocess, sys, tempfile, time, urllib.error, urllib.parse, urllib.request
 import numpy as np
 from num2words import num2words
@@ -15,6 +15,7 @@ from num2words import num2words
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 ORIG = '7d95c9c4a7a28a5accb14007863952a98645eff1'      # the lesson videos before any re-voicing
 OUT = os.path.join(ROOT, 'site', 'videos_voice')
+SAMPLE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'voice_sample.mp3')   # the owners' chosen narrator (Orion, male)
 FIXES = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fixes.json'), encoding='utf-8'))
 API = 'https://api.elevenlabs.io/v1'
 SR = 44100
@@ -63,6 +64,15 @@ def voice_id():
     if os.environ.get('ELEVEN_VOICE_ID'): return os.environ['ELEVEN_VOICE_ID']
     mine = [v for v in json.loads(call('/voices')).get('voices', []) if v.get('name') == 'معلّق المعمل']   # added on an earlier run
     if mine: return mine[0]['voice_id']
+    if os.path.exists(SAMPLE):                           # the narrator the owners chose: an instant clone from their sample
+        bnd = 'vlab' + os.urandom(8).hex(); data = open(SAMPLE, 'rb').read()
+        body = (f'--{bnd}\r\nContent-Disposition: form-data; name="name"\r\n\r\nمعلّق المعمل\r\n'
+                f'--{bnd}\r\nContent-Disposition: form-data; name="files"; filename="voice_sample.mp3"\r\nContent-Type: audio/mpeg\r\n\r\n').encode() + data + f'\r\n--{bnd}--\r\n'.encode()
+        req = urllib.request.Request(API + '/voices/add', data=body, method='POST', headers={'xi-api-key': os.environ['ELEVEN_API_KEY'], 'content-type': f'multipart/form-data; boundary={bnd}'})
+        try:
+            with urllib.request.urlopen(req, timeout=120) as r: v = json.loads(r.read())
+        except urllib.error.HTTPError as e: sys.exit(f'ElevenLabs {e.code}: {e.read().decode(errors="replace")[:300]}')
+        print('voice: معلّق المعمل (from tools/video/voice_sample.mp3)'); return v['voice_id']
     q = urllib.parse.urlencode({'language': 'ar', 'gender': 'male', 'accent': 'saudi', 'use_cases': 'narrative_story', 'page_size': 20, 'sort': 'usage_character_count_1y'})
     vs = json.loads(call('/shared-voices?' + q)).get('voices', []) or json.loads(call('/shared-voices?' + q.replace('&use_cases=narrative_story', ''))).get('voices', [])
     if not vs: sys.exit('No Saudi male voice found in the ElevenLabs library: set ELEVEN_VOICE_ID')

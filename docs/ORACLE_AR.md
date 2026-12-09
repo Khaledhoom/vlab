@@ -103,6 +103,6 @@ python3 tools/video/revoice.py --sample      # درس قانون أوم فقط (
 python3 tools/video/revoice.py --all         # كل الدروس
 sudo ./tools/oracle/install.sh               # Enter عند سؤال العنوان
 ```
-يختار البرنامج أول صوت رجالي سعودي للتعليق في مكتبة ElevenLabs ويحفظه في حسابك باسم «معلّق المعمل». لصوت بعينه: `export ELEVEN_VOICE_ID=...`.
+الصوت: صوت Orion الرجالي الذي اختاره المالكان، يُستنسخ مرة واحدة من tools/video/voice_sample.mp3 (ميزة Instant Voice Cloning ضمن اشتراك Starter) ويُحفظ في حسابك باسم «معلّق المعمل». لصوت آخر: `export ELEVEN_VOICE_ID=...`.
 الملفات الناتجة في site/videos_voice/ خارج git، فلا يتعارض `git pull` معها، والبناء يستخدمها بدل الأصلية.
 لسماع العينة على جهازك: `scp ubuntu@<عنوان السيرفر>:vlab/site/videos_voice/ohmlaw.mp4 .`
