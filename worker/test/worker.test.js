@@ -364,6 +364,16 @@ test('AI assistant: needs a session and a key; request checked; key never return
   assert.equal((await t2.post('/api/ai', { messages: [{ role: 'system', content: 'x' }] })).s, 400);
   const r = await t2.post('/api/ai', { messages: [{ role: 'user', content: 'Ohm?' }] }); assert.equal(r.j.text, 'answer'); assert.ok(!r.text.includes('secret-key'));
   assert.equal((await client(e2).post('/api/ai', { messages: [{ role: 'user', content: 'hi' }] })).s, 401);
+  // an OpenAI-compatible endpoint (a self-hosted FreeLLMAPI) when there is no Anthropic key
+  const real = globalThis.fetch, seen = [];
+  globalThis.fetch = async (url, init) => { seen.push([String(url), init.headers.authorization, JSON.parse(init.body)]); return new Response(JSON.stringify({ choices: [{ message: { content: 'free answer' } }] })); };
+  try {
+    const e3 = env({ LLM_BASE_URL: 'http://127.0.0.1:3001/v1/', LLM_API_KEY: 'free-key' }), o3 = await ownerClient(e3), t3 = await trainee(e3, o3);
+    assert.equal((await t3.req('/api/me')).j.ai, true);
+    const r3 = await t3.post('/api/ai', { messages: [{ role: 'user', content: 'Ohm?' }] }); assert.equal(r3.j.text, 'free answer'); assert.ok(!r3.text.includes('free-key'));
+    const call = seen.find(x => x[0].includes('/chat/completions'));
+    assert.equal(call[0], 'http://127.0.0.1:3001/v1/chat/completions'); assert.equal(call[1], 'Bearer free-key'); assert.equal(call[2].model, 'auto');
+  } finally { globalThis.fetch = real; }
 });
 test('content: owners store videos, hidden items, tutorials and an announcement; everyone reads; bad input refused', async () => {
   const e = env(), o = await ownerClient(e), t = await trainee(e, o);

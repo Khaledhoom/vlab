@@ -1,6 +1,6 @@
 // Owners' dashboard API. Every route here requires role "owner"; any other caller is refused and the attempt is audited.
 // Owner accounts are protected: nobody can suspend, delete, demote or edit them through the API.
-import { now, clean, normEmail, normUser, EMAIL_RE, USER_RE, genPassword, hashPw, fail, audit, auditIntegrity, revokeUser, mailReady, settings, isManager, activeUsers } from './core.js';
+import { now, clean, normEmail, normUser, EMAIL_RE, USER_RE, genPassword, hashPw, fail, audit, auditIntegrity, revokeUser, mailReady, settings, isManager, activeUsers, aiReady } from './core.js';
 
 const ROLES = { owner: ['admin', 'supervisor', 'trainee'], admin: ['supervisor', 'trainee'] };   // roles each manager may grant; nobody grants owner
 const HTTPS = v => typeof v === 'string' && v.length <= 500 && /^https:\/\/[^\s"'<>]{4,}$/.test(v);
@@ -53,7 +53,7 @@ export async function ownerRoutes(req, env, ctx, p, b, url) {
     if (!integrity.ok) alerts.push(`سجل التدقيق: ${integrity.bad.length} صف لا يطابق سلسلة التحقق`);
     if (active >= cap * 0.9) alerts.push(`المستخدمون المتزامنون ${active} من ${cap} — قريب من الحد`);
     return [200, { users, active, cap, sessions: sessions.n, failed24: fails.n, forbidden24: forbidden.n, errors24: errors.n, openTickets: tickets.n, recent, alerts,
-      system: { db: { ok: true, ms: dbMs, rows: rows.n, projectBytes: bytes.n }, mail: mailReady(env), ai: !!env.ANTHROPIC_API_KEY, maintenance: st.maintenance === '1',
+      system: { db: { ok: true, ms: dbMs, rows: rows.n, projectBytes: bytes.n }, mail: mailReady(env), ai: aiReady(env), maintenance: st.maintenance === '1',
         backup: 'D1 Time Travel (استرجاع إلى أي لحظة خلال آخر 30 يومًا على الخطة المدفوعة، 7 أيام على المجانية) + نسخة JSON قابلة للتنزيل', audit: integrity,
         simulation: 'يعمل في متصفح كل مستخدم (Web Worker)؛ نتائج اختبارات المحرك في تقرير الأتمتة' } }];
   }

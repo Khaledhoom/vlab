@@ -66,3 +66,26 @@ sudo ./tools/oracle/install.sh
 | النسخ الاحتياطية | يومية على السيرفر نفسه؛ انسخها خارجه دوريًا | تتولاها Cloudflare |
 
 عند الانتقال إلى Cloudflare (`docs/DEPLOY_AR.md`) يبدأ الموقع هناك بقاعدة بيانات جديدة، فبيانات التجربة لا تنتقل.
+
+## المساعد الذكي مجانًا عبر FreeLLMAPI (اختياري)
+المساعد الذكي ومكتب التذاكر يعملان بمفتاح Anthropic إن وُجد، وإلا بأي بوابة متوافقة مع OpenAI مثل FreeLLMAPI (تجمع الطبقات المجانية لعدة مزوّدين). النماذج المجانية أضعف وحدودها متغيرة، لكنها بلا تكلفة.
+
+على السيرفر (عبر ssh):
+```
+sudo apt-get install -y docker.io docker-compose-v2 && sudo usermod -aG docker $USER && newgrp docker
+curl -fsSL https://freellmapi.co/install.sh | bash        # الطريقة الرسمية؛ تبقى على 127.0.0.1:3001 ولا تُفتح للإنترنت
+```
+افتح لوحتها من جهازك بنفق ssh (لا تفتح المنفذ 3001 في أوراكل):
+```
+ssh -L 3001:127.0.0.1:3001 ubuntu@<عنوان السيرفر>      ثم افتح http://localhost:3001
+```
+أنشئ حساب اللوحة، أضف مفاتيح المزوّدين المجانية من صفحة Keys، وانسخ «المفتاح الموحّد». ثم على السيرفر:
+```
+sudo tee -a /etc/vlab/vlab.env >/dev/null <<'X'
+LLM_BASE_URL=http://127.0.0.1:3001/v1
+LLM_API_KEY=ضع-المفتاح-الموحّد-هنا
+LLM_MODEL=auto
+X
+sudo systemctl restart vlab
+```
+إذا وُضع ANTHROPIC_API_KEY أيضًا فهو المستخدَم. المفتاح يبقى في السيرفر ولا يصل إلى المتصفح.

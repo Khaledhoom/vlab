@@ -1,5 +1,5 @@
 // Signed-in features of the lab: who am I, tickets, projects kept on the server, program-error reports, AI assistant.
-import { now, rand, clean, fail, limited, audit, sendMail, mailReady } from './core.js';
+import { now, rand, clean, fail, limited, audit, sendMail, mailReady, aiReady } from './core.js';
 import { KB_DIRECT, kbMatch, kbText } from './kb.js';
 
 const BOARDS = ['B1', 'B2', 'B3', 'B4', 'B5'];
@@ -13,26 +13,37 @@ async function staffMail(env, subject, text) {            // active staff with a
 }
 // The first answer to a ticket: the maintenance knowledge (kb.js), then the AI model with that knowledge when a key is
 // set. Suggestions and complaints, problems only the admins can fix, and anything not covered go to the people.
+// The language model behind the assistant and the ticket desk: Anthropic when ANTHROPIC_API_KEY is set, otherwise any
+// OpenAI-compatible endpoint (LLM_BASE_URL + LLM_API_KEY, e.g. a self-hosted FreeLLMAPI at http://127.0.0.1:3001/v1).
+async function llm(env, { system, messages, max_tokens, ms }) {   // → text ('' when the model answered nothing), or null on failure
+  const signal = AbortSignal.timeout(ms), json = { 'content-type': 'application/json' };
+  try {
+    if (env.ANTHROPIC_API_KEY) {
+      const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', signal, headers: { ...json, 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' },
+        body: JSON.stringify({ model: env.AI_MODEL || 'claude-sonnet-5-5', max_tokens, ...(system ? { system } : {}), messages }) });
+      return r.ok ? ((await r.json()).content || []).filter(c => c.type === 'text').map(c => c.text).join('').trim() : null;
+    }
+    const r = await fetch(env.LLM_BASE_URL.replace(/\/+$/, '') + '/chat/completions', { method: 'POST', signal, headers: { ...json, authorization: `Bearer ${env.LLM_API_KEY}` },
+      body: JSON.stringify({ model: env.LLM_MODEL || 'auto', max_tokens, messages: system ? [{ role: 'system', content: system }, ...messages] : messages }) });
+    return r.ok ? (((await r.json()).choices || [])[0]?.message?.content || '').trim() : null;
+  } catch (e) { return null; }
+}
 async function autoReply(env, t) {                         // → { text, src, admin } or null
   if (KB_DIRECT.includes(t.type)) return null;
   const ar = /[\u0600-\u06FF]/.test(t.title + t.descr), m = kbMatch(`${t.title} ${t.descr}`);
   if (m) return { text: m.e[ar ? 'ar' : 'en'], src: 'kb:' + m.e.id, admin: !!m.e.admin };
-  if (!env.ANTHROPIC_API_KEY) return null;
+  if (!aiReady(env)) return null;
   const sys = 'You are the maintenance desk of a virtual electronics lab. Answer the trainee\'s ticket ONLY from the maintenance knowledge below, '
     + `in ${ar ? 'Arabic' : 'English'}, in at most 8 short lines with concrete steps. If the knowledge does not cover the problem, if the fix needs the admins `
     + '(accounts, passwords without e-mail, suspensions, suspected program bugs), or if you are not sure, reply with exactly: ESCALATE\n\nMAINTENANCE KNOWLEDGE:\n' + kbText(ar ? 'ar' : 'en');
-  try {
-    const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', signal: AbortSignal.timeout(20000), headers: { 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-      body: JSON.stringify({ model: env.AI_MODEL || 'claude-sonnet-5-5', max_tokens: 700, system: sys, messages: [{ role: 'user', content: `Type: ${t.type}\nSection: ${t.section}\nTitle: ${t.title}\n\n${t.descr}` }] }) });
-    const text = r.ok ? ((await r.json()).content || []).map(c => c.text || '').join('').trim() : '';
-    return !text || /ESCALATE/.test(text) ? null : { text: text.slice(0, 2000), src: 'ai', admin: false };
-  } catch (e) { return null; }
+  const text = await llm(env, { system: sys, max_tokens: 700, ms: 20000, messages: [{ role: 'user', content: `Type: ${t.type}\nSection: ${t.section}\nTitle: ${t.title}\n\n${t.descr}` }] });
+  return !text || /ESCALATE/.test(text) ? null : { text: text.slice(0, 2000), src: 'ai', admin: false };
 }
 const pub = t => ({ no: t.no, type: t.type, section: t.section, title: t.title, board: t.board, t: t.t, status: t.status, replies: JSON.parse(t.replies) });
 
 export async function appRoutes(req, env, ctx, p, b) {
   const u = ctx.user, m = req.method;
-  if (m === 'GET' && p === '/api/me') return [200, { user: u, ai: !!env.ANTHROPIC_API_KEY, mail: mailReady(env), idle_minutes: +ctx.st.idle_minutes || 60 }];
+  if (m === 'GET' && p === '/api/me') return [200, { user: u, ai: aiReady(env), mail: mailReady(env), idle_minutes: +ctx.st.idle_minutes || 60 }];
 
   if (m === 'GET' && p === '/api/content') {
     const { results } = await env.DB.prepare('SELECT key, value FROM content').all();
@@ -147,16 +158,14 @@ export async function appRoutes(req, env, ctx, p, b) {
     return [200, { ok: true }];
   }
   if (m === 'POST' && p === '/api/ai') {
-    if (!env.ANTHROPIC_API_KEY) fail(503, 'المتدرب الآلي غير مفعّل — Assistant not configured', 'unavailable');
+    if (!aiReady(env)) fail(503, 'المتدرب الآلي غير مفعّل — Assistant not configured', 'unavailable');
     if (await limited(env, `ai:${u.id}`, 30, 3600e3)) fail(429, 'تم تجاوز حد الأسئلة مؤقتًا — Rate limited', 'rate_limited');
     const msgs = Array.isArray(b.messages) ? b.messages : [];
     const ok = msgs.length >= 1 && msgs.length <= 30 && msgs.every(x => x && (x.role === 'user' || x.role === 'assistant') && typeof x.content === 'string' && x.content.length <= 40000) && msgs[msgs.length - 1].role === 'user';
     if (!ok) fail(400, 'محادثة غير صالحة — Invalid conversation', 'invalid');
-    const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', headers: { 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-      body: JSON.stringify({ model: env.AI_MODEL || 'claude-sonnet-5-5', max_tokens: 1500, messages: msgs }) }).catch(() => null);
-    const j = r ? await r.json().catch(() => ({})) : {};
-    if (!r || !r.ok) fail(502, 'تعذّر الوصول إلى المتدرب الآلي — Assistant error', 'error');
-    return [200, { text: (j.content || []).filter(c => c.type === 'text').map(c => c.text).join('') }];
+    const text = await llm(env, { messages: msgs, max_tokens: 1500, ms: 45000 });
+    if (text === null) fail(502, 'تعذّر الوصول إلى المتدرب الآلي — Assistant error', 'error');
+    return [200, { text }];
   }
   return null;
 }

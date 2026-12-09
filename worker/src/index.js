@@ -5,7 +5,7 @@
 // Bindings / variables (wrangler.toml, README_AR.md):
 //   ASSETS — built pages (index.html lab, login.html, owner.html, terms.html)   DB — D1 database (migrations/)
 //   SITE_URL — https://<your domain> (links in e-mails)   MAIL_FROM, RESEND_API_KEY (secret) — e-mail
-//   ANTHROPIC_API_KEY (secret, optional), AI_MODEL — AI Engineering Assistant   PW_STAGES/PW_ITER — password hashing work
+//   ANTHROPIC_API_KEY (secret, optional), AI_MODEL — AI Engineering Assistant; or LLM_BASE_URL + LLM_API_KEY (secret) + LLM_MODEL for an OpenAI-compatible endpoint such as FreeLLMAPI   PW_STAGES/PW_ITER — password hashing work
 //   ADMIN_SEED (secret, optional) — JSON list of {username, name, email?, password}: sets a first password for the owners
 //     (rakan, ali) and creates missing accounts as admins; once per secret value. Delete it after the first sign-in.
 import { now, ip, clean, settings, session, audit, HttpError, isManager, sha256, hashPw, pwProblem, normUser, normEmail, USER_RE, EMAIL_RE } from './core.js';

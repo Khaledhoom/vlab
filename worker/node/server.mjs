@@ -37,7 +37,7 @@ const ASSETS = {
   }
 };
 
-const KEYS = ['SITE_URL', 'MAIL_FROM', 'RESEND_API_KEY', 'ANTHROPIC_API_KEY', 'AI_MODEL', 'ADMIN_SEED'];
+const KEYS = ['SITE_URL', 'MAIL_FROM', 'RESEND_API_KEY', 'ANTHROPIC_API_KEY', 'AI_MODEL', 'LLM_BASE_URL', 'LLM_API_KEY', 'LLM_MODEL', 'ADMIN_SEED'];
 const env = { DB, ASSETS, ...Object.fromEntries(KEYS.filter(k => process.env[k]).map(k => [k, process.env[k]])) };
 env.AI_MODEL ||= 'claude-sonnet-5-5';
 if (process.env.ADMIN_SEED_B64) env.ADMIN_SEED = Buffer.from(process.env.ADMIN_SEED_B64, 'base64').toString('utf8');   // base64 in the env file: no quoting to get wrong

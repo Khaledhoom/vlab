@@ -171,3 +171,5 @@ export async function sendMail(env, to, subject, text) {
   return !!(r && r.ok);
 }
 export const siteURL = (env, req) => (env.SITE_URL || new URL(req.url).origin).replace(/\/$/, '');
+
+export const aiReady = env => !!(env.ANTHROPIC_API_KEY || (env.LLM_BASE_URL && env.LLM_API_KEY));   // a language model is configured (Anthropic, or an OpenAI-compatible endpoint)
