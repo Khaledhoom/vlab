@@ -199,3 +199,6 @@ engine.js (محرك MNA + نيوتن + تكامل شبه منحرف + noncon) ·
 - الحل: tools/video/revoice.py (ElevenLabs) يشغّله المستخدم على أوراكل بمفتاحه (~20k حرف = اشتراك Starter لشهر). الأصل: الالتزام 7d95c9c. الناتج site/videos_voice/ (gitignore) ويفضّله build.py.
 - الفيديوهات الحالية في المستودع ما زالت بصوت kareem إلى أن يُشغَّل السكربت.
 - الصوت المعتمد: Orion (رجالي)، عينة المستخدم في tools/video/voice_sample.mp3؛ revoice.py يستنسخه في ElevenLabs (Instant Voice Cloning) ما لم يُعطَ ELEVEN_VOICE_ID.
+
+## 2026-12-10 (فجرًا) — صوت الدروس النهائي
+- المستخدم أخذ المقاطع الأصلية بلا صوت (من 7d95c9c) وأضاف التعليق بنفسه وأعادها (lessons_part1/2). وُضعت في site/videos، والترجمة أُعيد توقيتها بمحاذاة كلمات Whisper (sherpa-onnx) مع نص الجمل. أداة ElevenLabs حُذفت.

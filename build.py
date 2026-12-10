@@ -13,7 +13,7 @@ t = open('template.html').read()
 eng = re.sub(r"^if \(typeof module !== 'undefined'\) module\.exports = .*$", '', open('engine.js').read(), flags=re.M)   # node-only export
 app = '\n'.join(open(f).read() for f in ['boards.js', 'board5.js', 'bench.js', 'parts.js', 'info.js', 'meters.js', 'draw.js', 'instr.js', 'analysis.js', 'schem.js', 'spice.js', 'scope.js', 'guide.js', 'experiments.js', 'd5exp.js', 'expcheck.js', 'tests.js', 'tutorials.js', 'doctor.js', 'pdf.js', 'app.js', 'view3d.js', 'realism.js', 'services.js'])
 app += '\n' + re.sub(r'^export ', '', open('worker/src/kb.js').read(), flags=re.M)        # the maintenance guide, shared with the server
-vtt = {os.path.basename(f)[:-4]: open(f, encoding='utf-8').read() for f in sorted(glob.glob('site/videos/*.vtt')) + sorted(glob.glob('site/videos_voice/*.vtt'))}   # a re-voiced lesson (tools/video/revoice.py) wins
+vtt = {os.path.basename(f)[:-4]: open(f, encoding='utf-8').read() for f in sorted(glob.glob('site/videos/*.vtt'))}
 app += '\nconst LAB_VTT = ' + json.dumps(vtt, ensure_ascii=False) + ';'   # lesson captions inside the page: they load even from a local file
 t = t.replace('/*ENGINE*/', eng).replace('/*WORKER*/', open('worker.js').read()).replace('/*APP*/', app).replace('__LOGO__', logo)
 t = t.replace('<head>', '<head>\n<meta name="vlab-build" content="%s %s">' % (sha, day), 1)   # shown in About and in error reports
@@ -30,5 +30,4 @@ for page in ['login', 'owner', 'terms']:
 shutil.rmtree('dist/vendor', ignore_errors=True); shutil.copytree('vendor', 'dist/vendor', ignore=shutil.ignore_patterns('*.LICENSE'))   # three.js for the 3D view, loaded on demand
 shutil.rmtree('dist/videos', ignore_errors=True)   # nothing stale left from an earlier build
 shutil.copytree('site/videos', 'dist/videos', ignore=shutil.ignore_patterns('*.vtt'))   # the lessons, served next to the lab
-for f in glob.glob('site/videos_voice/*.mp4'): shutil.copy(f, 'dist/videos/')   # re-voiced lessons, made on the server and kept out of git
 print(len(t))
