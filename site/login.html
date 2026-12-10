@@ -15,7 +15,7 @@ button.pri{width:100%;margin-top:16px;padding:11px}.lang{position:absolute;top:1
 <p class="copy"><a href="/terms" data-t="terms"></a> · <span data-t="indep"></span></p></main>
 <script>
 const T = {
-  ar: { hello: 'أهلاً بك يا مهندس', app: 'المعمل الهندسي الافتراضي المتكامل', sub: 'Virtual Electrical and Electronics Engineering Laboratory', login: 'تسجيل الدخول', forgot: 'نسيت كلمة المرور؟', reset: 'تعيين كلمة مرور جديدة', mfa: 'التحقق بخطوتين', change: 'اختر كلمة مرورك', signup: 'إنشاء حساب جديد', fullname: 'الاسم الثلاثي', email: 'البريد الإلكتروني (اختياري)', newUser: 'اسم المستخدم (حروف إنجليزية صغيرة وأرقام)', ask: 'إرسال الطلب',
+  ar: { hello: 'أهلاً بك يا مهندس', app: 'المعمل الهندسي الافتراضي المتكامل', sub: 'Virtual Electrical and Electronics Engineering Laboratory', login: 'تسجيل الدخول', forgot: 'نسيت كلمة المرور؟', reset: 'تعيين كلمة مرور جديدة', mfa: 'التحقق بخطوتين', change: 'اختر كلمة مرورك', signup: 'إنشاء حساب جديد', remember: 'تذكرني على هذا الجهاز (جهازك الشخصي فقط)', fullname: 'الاسم الثلاثي', email: 'البريد الإلكتروني (اختياري)', newUser: 'اسم المستخدم (حروف إنجليزية صغيرة وأرقام)', ask: 'إرسال الطلب',
     signupInfo: 'يُنشأ الحساب بصفة متدرب بعد موافقة إدارة المعمل، وتدخل بعدها بكلمة المرور التي تختارها هنا.', signupSent: 'وصل طلبك. ستتمكن من الدخول بعد موافقة الإدارة.', newAcct: 'ليس لديك حساب؟ أنشئ حسابًا',
     user: 'اسم المستخدم', userHint: 'كما أعطتك الإدارة', ident: 'اسم المستخدم أو البريد المؤكَّد', pw: 'كلمة المرور', cur: 'كلمة المرور المؤقتة (من الإدارة)', pw1: 'كلمة المرور الجديدة', pw2: 'تأكيد كلمة المرور', show: 'إظهار', hide: 'إخفاء', go: 'دخول', send: 'إرسال رابط الاستعادة', save: 'حفظ والدخول إلى المعمل', verify: 'تحقق',
     code: 'رمز التطبيق (6 أرقام)', toLogin: 'العودة إلى تسجيل الدخول', agree: 'أوافق على <a href="/terms" target="_blank">شروط الاستخدام وسياسة الخصوصية</a>',
@@ -24,7 +24,7 @@ const T = {
     sentForgot: 'إذا كان للحساب بريد مؤكَّد فستصله رسالة برابط صالح 30 دقيقة. وإلا فاطلب من الإدارة كلمة مرور مؤقتة.',
     verified: 'تم تأكيد بريدك. يمكنك الآن الدخول به أو باسم المستخدم.', badlink: 'الرابط غير صالح أو منتهي أو استُخدم من قبل. اطلب رابطًا جديدًا.', resetOk: 'تم تعيين كلمة المرور وإنهاء الجلسات القديمة. سجّل الدخول بكلمتك الجديدة.',
     need: 'أكمل الحقول المطلوبة.', mismatch: 'تأكيد كلمة المرور لا يطابق.', net: 'تعذّر الاتصال بالخادم. تحقق من الإنترنت وحاول مجددًا.', mfaInfo: 'افتح تطبيق المصادقة واكتب الرمز الظاهر لحساب VLab.' },
-  en: { hello: 'Welcome, engineer', app: 'Virtual Electrical and Electronics Engineering Laboratory', sub: 'المعمل الهندسي الافتراضي المتكامل', login: 'Sign in', forgot: 'Forgot password?', reset: 'Set a new password', mfa: 'Two-step verification', change: 'Choose your password', signup: 'Create an account', fullname: 'Full name', email: 'E-mail (optional)', newUser: 'User name (lowercase letters and digits)', ask: 'Send request',
+  en: { hello: 'Welcome, engineer', app: 'Virtual Electrical and Electronics Engineering Laboratory', sub: 'المعمل الهندسي الافتراضي المتكامل', login: 'Sign in', forgot: 'Forgot password?', reset: 'Set a new password', mfa: 'Two-step verification', change: 'Choose your password', signup: 'Create an account', remember: 'Remember me on this device (your own device only)', fullname: 'Full name', email: 'E-mail (optional)', newUser: 'User name (lowercase letters and digits)', ask: 'Send request',
     signupInfo: 'The account is created as a trainee once the lab admins approve it; you then sign in with the password you choose here.', signupSent: 'Your request arrived. You can sign in once the admins approve it.', newAcct: 'No account? Create one',
     user: 'User name', userHint: 'as given by the lab admins', ident: 'User name or confirmed e-mail', pw: 'Password', cur: 'Temporary password (from the admins)', pw1: 'New password', pw2: 'Confirm password', show: 'Show', hide: 'Hide', go: 'Sign in', send: 'Send reset link', save: 'Save and enter the lab', verify: 'Verify',
     code: 'App code (6 digits)', toLogin: 'Back to sign in', agree: 'I accept the <a href="/terms" target="_blank">terms of use and privacy policy</a>',
@@ -36,7 +36,7 @@ const T = {
 let L = (() => { try { return localStorage.getItem('vlab_lang') === 'en' ? 'en' : 'ar'; } catch (e) { return 'ar'; } })();
 const q = new URLSearchParams(location.search), $ = s => document.querySelector(s), f = $('#f');
 const t = k => T[L][k];
-let mode = q.get('reset') ? 'reset' : q.get('change') ? 'change' : 'login', ticket = '', lastPw = '', needTerms = true, signupOpen = false;
+let mode = q.get('reset') ? 'reset' : q.get('change') ? 'change' : 'login', ticket = '', lastPw = '', needTerms = true, signupOpen = false, remember = false;
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function say(kind, text) { $('#msg').innerHTML = text ? `<div class="msg ${kind}">${esc(text)}</div>` : ''; }
 const field = (n, type, label, extra = '') => type === 'password'
@@ -49,7 +49,7 @@ function render() {
   $('#title').textContent = t(mode);
   f.innerHTML = {
     login: field('username', 'text', 'user', `autocomplete="username" dir="ltr" autocapitalize="none" spellcheck="false" placeholder="${t('userHint')}"`) + field('password', 'password', 'pw', 'autocomplete="current-password" dir="ltr"') +
-      `<button class="pri" type="submit">${t('go')}</button><div class="links">${link('forgot', 'forgot')}${signupOpen ? ' · ' + link('signup', 'newAcct') : ''}</div>${signupOpen ? '' : `<p class="hint">${t('noAcct')}</p>`}`,
+      `<div class="chk"><input id="remember" name="remember" type="checkbox"${remember ? ' checked' : ''}><label for="remember" style="margin:0">${t('remember')}</label></div><button class="pri" type="submit">${t('go')}</button><div class="links">${link('forgot', 'forgot')}${signupOpen ? ' · ' + link('signup', 'newAcct') : ''}</div>${signupOpen ? '' : `<p class="hint">${t('noAcct')}</p>`}`,
     signup: `<p class="hint">${t('signupInfo')}</p>` + field('name', 'text', 'fullname', 'autocomplete="name" maxlength="80"') + field('username', 'text', 'newUser', 'autocomplete="username" dir="ltr" autocapitalize="none" spellcheck="false" maxlength="32"') +
       `<label for="email">${t('email')}</label><input id="email" name="email" type="email" dir="ltr" autocomplete="email">` + field('password', 'password', 'pw1', 'autocomplete="new-password" dir="ltr"') + `<div class="hint">${t('rules')}</div>` +
       field('confirm', 'password', 'pw2', 'autocomplete="new-password" dir="ltr"') + `<input name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px">` +
@@ -81,10 +81,10 @@ f.addEventListener('submit', async e => {
   if (mode === 'signup' && !(f.terms && f.terms.checked)) return say('err', t('need'));
   btn.disabled = true; say();
   try {
-    if (mode === 'login') { const r = await post('/api/auth/login', { username: d.username.trim(), password: d.password });
+    if (mode === 'login') { remember = !!(f.remember && f.remember.checked); const r = await post('/api/auth/login', { username: d.username.trim(), password: d.password, remember });
       if (r.ok && r.j.mfa) { lastPw = d.password; ticket = r.j.ticket; mode = 'mfa'; render(); return; }
       if (r.ok) { lastPw = d.password; return enter(r); } say('err', errText(r.j)); }
-    else if (mode === 'mfa') { const r = await post('/api/auth/mfa', { ticket, code: d.code.trim() }); if (r.ok) return enter(r); mode = 'login'; render(); say('err', errText(r.j)); }
+    else if (mode === 'mfa') { const r = await post('/api/auth/mfa', { ticket, code: d.code.trim(), remember }); if (r.ok) return enter(r); mode = 'login'; render(); say('err', errText(r.j)); }
     else if (mode === 'change') { const r = await post('/api/auth/password', { current: lastPw || d.current, password: d.password, confirm: d.confirm, terms: !needTerms || !!(f.terms && f.terms.checked) });
       if (r.ok) { location.replace('/'); return; } say('err', errText(r.j)); }
     else if (mode === 'signup') { const r = await post('/api/auth/signup', { name: d.name.trim(), username: d.username.trim(), email: (d.email || '').trim(), password: d.password, confirm: d.confirm, terms: true, website: d.website });

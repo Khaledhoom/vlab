@@ -17,7 +17,7 @@ async function staffMail(env, subject, text) {            // active staff with a
 // The language model behind the assistant and the ticket desk: Anthropic when ANTHROPIC_API_KEY is set, otherwise any
 // OpenAI-compatible endpoint (LLM_BASE_URL + LLM_API_KEY, e.g. a self-hosted FreeLLMAPI at http://127.0.0.1:3001/v1).
 async function llm(env, { system, messages, max_tokens, ms }) {   // → text ('' when the model answered nothing), or null on failure
-  const signal = AbortSignal.timeout(ms), json = { 'content-type': 'application/json' };
+  const signal = AbortSignal.timeout(env.ANTHROPIC_API_KEY ? ms : ms * 3), json = { 'content-type': 'application/json' };   // a local model on a small server is slower
   try {
     if (env.ANTHROPIC_API_KEY) {
       const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', signal, headers: { ...json, 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' },

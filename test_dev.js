@@ -70,4 +70,20 @@ for(const [fn,tt] of Object.entries({AND:[0,0,0,1],OR:[0,1,1,1],NAND:[1,1,1,0],N
 {const p={dev:'lamp',Rc:12,Rh:120,Prated:1.2,tau:0.05};const net={N:2,elements:[VS('v',1,0,DC(12)),{id:'l',type:'DEV',n:[1,0],p}]};const s=run(net,1,1e-4);check('Lamp 12V/0.1A: hot current 0.1 A',s.cur(s.el[1]),0.1,0.005);}
 // IS controlled (optocoupler-style lagged CCCS)
 {const net={N:3,elements:[VS('v',1,0,DC(5)),R('r',1,0,1000),{id:'i',type:'IS',n:[0,2],p:{ref:'r',gain:0.5}},R('rl',2,0,100)]};const s=run(net,1e-4,1e-6);check('Lagged CCCS: Iout = 0.5 · Iref',s.v[2]/100,0.0025,1e-6);}
+// SCR: off until the gate fires, then latched with the gate removed; off again when the anode current falls below IH
+{const P={dev:'thy',bi:false,Igt:2e-4,Vgt:0.8,Rg:100,Ih:3e-3,Vt:1.0,Ron:0.15},gate={kind:'dc',offs:0};
+ const net={N:4,elements:[VS('v',1,0,DC(12)),R('rl',1,2,100),{id:'t',type:'DEV',n:[2,0,3],p:P},VS('g',3,0,gate,1e3)]};
+ const s=new Sim(net);for(let i=0;i<200;i++)s.step(1e-5);check('SCR blocks without gate: load current ≈ 0',s.el[2].s.i||0,0,1e-4);
+ s.el[3].p.wave={kind:'dc',offs:5};for(let i=0;i<200;i++)s.step(1e-5);check('SCR fires: load current ≈ (12−1)/100',s.el[2].s.i,(12-1)/100.15,2e-3);
+ s.el[3].p.wave={kind:'dc',offs:0};for(let i=0;i<200;i++)s.step(1e-5);check('SCR latched after the gate is removed',s.el[2].s.i,(12-1)/100.15,2e-3);
+ s.el[1].p.R=1e4;for(let i=0;i<200;i++)s.step(1e-5);check('SCR turns off below IH (load 10 kΩ → 1.1 mA < 3 mA)',s.el[2].s.i,0,1e-4);}
+// TRIAC on AC: fired each half cycle by the gate, conducts both polarities
+{const P={dev:'thy',bi:true,Igt:5e-3,Vgt:0.8,Rg:50,Ih:5e-3,Vt:1.2,Ron:0.1};
+ const net={N:4,elements:[VS('v',1,0,{kind:'sine',amp:24,freq:50,offs:0}),R('rl',1,2,100),{id:'t',type:'DEV',n:[2,0,3],p:P},VS('g',3,0,{kind:'sine',amp:5,freq:50,offs:0},100)]};
+ let mx=0,mn=0;const s=new Sim(net);for(let i=0;i<4000;i++){s.step(1e-5);if(i>2000){mx=Math.max(mx,s.el[2].s.i||0);mn=Math.min(mn,s.el[2].s.i||0);}}
+ check('TRIAC conducts positive half cycle (peak ≈ (24−1.2)/100)',mx,(24-1.2)/100.1,0.01);check('TRIAC conducts negative half cycle',mn,-(24-1.2)/100.1,0.01);}
+// 8→3 priority encoder: inputs 2 and 5 high → code 5, GS high; nothing high → 000, GS low
+{const ins=[0,0,5,0,0,5,0,0];const el=[VS('vcc',1,0,DC(5))];ins.forEach((v,k)=>el.push(VS('i'+k,2+k,0,DC(v))));
+ el.push({id:'e',type:'DEV',n:[2,3,4,5,6,7,8,9,10,11,12,13,1,0],p:{dev:'dig',fn:'ENC83',Rout:50}});[10,11,12,13].forEach(n=>el.push(R('l'+n,n,0,1e5)));
+ const s=run({N:14,elements:el},1e-4,1e-6);check('Encoder: I5 beats I2 → A0=1',s.v[10],5,0.1);check('Encoder: A1=0',s.v[11],0,0.1);check('Encoder: A2=1',s.v[12],5,0.1);check('Encoder: GS=1',s.v[13],5,0.1);}
 console.log(out.join('\n'));console.log(`\n${pass} passed, ${fail} failed`);process.exit(fail?1:0);

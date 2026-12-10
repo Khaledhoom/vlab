@@ -47,6 +47,7 @@ const DIG = {   // pins: inputs first, then outputs, then VCC, GND
   JKFF: { ins: 3, outs: 2, clk: 2, f: (i, s, edge) => { if (edge[2]) s.q = i[0] && i[1] ? !s.q : i[0] ? true : i[1] ? false : !!s.q; return [!!s.q, !s.q]; } },
   CNT4: { ins: 2, outs: 4, clk: 0, f: (i, s, edge) => { if (!i[1]) s.c = 0; else if (edge[0]) s.c = ((s.c || 0) + 1) & 15; const c = s.c || 0; return [c & 1, c & 2, c & 4, c & 8].map(Boolean); } },
   MUX4: { ins: 6, outs: 1, f: i => [i[(i[4] ? 1 : 0) + (i[5] ? 2 : 0)]] },
+  ENC83: { ins: 8, outs: 4, f: i => { let k = -1; i.forEach((b, j) => { if (b) k = j; }); return k < 0 ? [false, false, false, false] : [!!(k & 1), !!(k & 2), !!(k & 4), true]; } },   // priority: the highest active input wins; GS = any input
   DEC24: { ins: 3, outs: 4, f: i => { const k = (i[0] ? 1 : 0) + (i[1] ? 2 : 0); return [0, 1, 2, 3].map(j => !(!i[2] && j === k)); } },
   SR4: { ins: 3, outs: 4, clk: 1, f: (i, s, edge) => { if (!i[2]) s.r = [0, 0, 0, 0]; else if (edge[1]) s.r = [i[0] ? 1 : 0, ...(s.r || [0, 0, 0, 0]).slice(0, 3)]; return (s.r || [0, 0, 0, 0]).map(Boolean); } },
   // Board 5 (digital trainer) blocks: gates with true and inverted outputs, flip-flops, counters, adder, monoflop
@@ -178,6 +179,25 @@ const DEVICES = {
     },
     accept(sim, e, x, dt) { const s = e.s, p = e.p, [m, k] = e.ni; if (s._g) { const vl = x[m] - x[k]; s.i = s._ieq + s._g * vl; s.vl = vl; } s.w = (s.w || 0) + dt * (p.Kt * (s.i || 0) - p.b * (s.w || 0)) / p.J; },
     acceptOp(sim, e, x) { const s = e.s, p = e.p; s.i = (x[e.ni[0]] - x[e.ni[1]]) * 1e3; s.w = p.Kt * s.i / p.b; }
+  },
+  // thyristor (SCR) and TRIAC (bi): the gate fires the main path A→K, which then holds itself while |I| stays above IH.
+  // Gate and main path are decided once per time step from the last solution: on-state = Vt + Ron, off-state = leakage.
+  thy: {
+    stamp(sim, e) {
+      const p = e.p, [A, K, G] = e.n, v = sim.v, s = e.s;
+      if (s._t !== sim.t) {
+        const vak = v[A] - v[K], vgk = v[G] - v[K], ig = p.bi ? Math.abs(s.ig || 0) : (s.ig || 0);
+        if (!s.on && ig > p.Igt && (p.bi ? Math.abs(vak) : vak) > p.Vt) { s.on = true; s.dir = vak < 0 ? -1 : 1; s.i = undefined; }
+        else if (s.on && s.i !== undefined && Math.abs(s.i) < p.Ih && ig <= p.Igt) s.on = false;
+        s.gs = (p.bi ? Math.abs(vgk) : vgk) > p.Vgt ? (vgk < 0 ? -1 : 1) : 0;
+        s._t = sim.t;
+      }
+      if (s.on) { const g = 1 / p.Ron, o = s.dir * p.Vt * g; sim.G(A, K, g); sim.I(A, o); sim.I(K, -o); } else sim.G(A, K, GOFF);
+      if (s.gs) { const g = 1 / p.Rg, o = s.gs * p.Vgt * g; sim.G(G, K, g); sim.I(G, o); sim.I(K, -o); } else sim.G(G, K, 1e-7);
+    },
+    accept(sim, e, x) { const p = e.p, [A, K, G] = e.n, s = e.s, vak = x[A] - x[K], vgk = x[G] - x[K];
+      s.i = s.on ? (vak - s.dir * p.Vt) / p.Ron : vak * GOFF; s.ig = s.gs ? (vgk - s.gs * p.Vgt) / p.Rg : vgk * 1e-7; },
+    acceptOp(sim, e, x) { DEVICES.thy.accept(sim, e, x); }
   },
   // incandescent lamp: hot/cold filament resistance with a thermal time constant
   lamp: {
@@ -474,6 +494,7 @@ class Sim {
         if (p.dev === 'motor' || p.dev === 'relay') return s.i || 0;
         if (p.dev === 'lamp') { const th = Math.min(Math.max(s.th || 0, 0), 1.3); return (v[a] - v[b]) / (p.Rc + (p.Rh - p.Rc) * th); }
         if (p.dev === 'reg') return s.I || 0;
+        if (p.dev === 'thy') return s.i || 0;
         return 0; }
     }
     return 0;

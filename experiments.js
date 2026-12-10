@@ -687,7 +687,7 @@ function expPrepare(E, board) {                        // Boards 1–3: the benc
 }
 
 // ---------- experiment pages ----------
-const CONTENT = { videos: {}, hidden_parts: [], hidden_exps: [], custom: [], announcement: { on: false, text: '' } };   // filled from the server on the project website
+const CONTENT = { videos: {}, hidden_parts: [], hidden_exps: [], custom: [], announcement: { on: false, text: '' }, courses: [], media: [], notices: [] };   // filled from the server on the project website
 function expDefaultsCtx(E, Lt) {
   const P = {}; Lt.comps.forEach(c => { P[c.id] = c.p; });
   return { P, c: { V: E.ps ? E.ps[0] : 0, V2: E.ps2 ? E.ps2[0] : 0, f: E.fg ? E.fg.f : 0, Vs: E.fg ? E.fg.vpp / 2 / Math.SQRT2 : 0, Vac: E.ac ? E.ac.v : 0, fac: E.ac ? E.ac.f : 0 } };

@@ -171,14 +171,15 @@ BOARDS.B5 = {
 };
 
 // ---------- controls and live indicators ----------
-function d5Mains() { mutate(P => { P.mains = !P.mains; }); if (S.P.mains && !S.running) setRun(true); d5Live(); }   // the board's own power switch: on starts the simulation
+function d5Mains() { sfx('click'); mutate(P => { P.mains = !P.mains; }); if (S.P.mains && !S.running) setRun(true); d5Live(); }   // the board's own power switch: on starts the simulation
 function d5Toggle(i) {
+  sfx('click');
   mutate(P => { P.src.d5.sw[i] = P.src.d5.sw[i] ? 0 : 1; }); d5Live();
   const ar = S.lang === 'ar';
   if (!S.P.mains || !S.running) toast(ar ? 'اللوحة مطفأة: اضغط مفتاح MAINS أعلى يسار اللوحة لتعمل المخارج' : 'The board is off: press the MAINS switch at its top left');
   else if (S.P.comps.some(c => c.type === 'LAMP')) toast(ar ? 'مخرج البوابة 5 V بتيار محدود لا يضيء مصباح 12 V — صِل المخرج بمؤشرات Digital Output أو عبر ترانزستور' : 'A 5 V gate output cannot light a 12 V lamp — use the Digital Output indicators or a transistor driver');
 }
-function d5Key(i, on) { const k = S.P.src.d5.key; if (!!k[i] === !!on) return; k[i] = on ? 1 : 0; sendNet(true); d5Live(); }   // no debounce: a quick press must not merge with its release
+function d5Key(i, on) { const k = S.P.src.d5.key; if (!!k[i] === !!on) return; if (on) sfx('click'); k[i] = on ? 1 : 0; sendNet(true); d5Live(); }   // no debounce: a quick press must not merge with its release
 function d5Set(k, v) { S.P.src.d5[k] = v; scheduleSave(); sendNet(); }
 function d5Hex() { mutate(P => { P.src.d5.hex = !P.src.d5.hex; }); d5Live(); }
 const D5_SEG = '0123456789AbCdEF';

@@ -108,12 +108,19 @@ test('sign-in: generic errors, failures logged, lockout after 5, suspended refus
 test('sessions: __Host- cookie HttpOnly/Secure/SameSite=Strict, new id per sign-in, idle timeout, sign-out everywhere', async () => {
   const e = env(), o = await ownerClient(e), c = await trainee(e, o, 'student1');
   const r = await c.post('/api/auth/login', { username: 'student1', password: PW });
-  assert.match(r.h.get('set-cookie'), /^__Host-vlab_s=[0-9a-f]{64}; Path=\/; HttpOnly; SameSite=Strict; Max-Age=\d+; Secure$/);
+  assert.match(r.h.get('set-cookie'), /^__Host-vlab_s=[0-9a-f]{64}; Path=\/; HttpOnly; SameSite=Strict; Secure$/);   // ends with the browser unless remembered
+  const rem = await client(e).post('/api/auth/login', { username: 'student1', password: PW, remember: true });
+  assert.match(rem.h.get('set-cookie'), /; Max-Age=2592000; Secure$/);
+  const remSid = createHash('sha256').update(rem.h.get('set-cookie').split(';')[0].split('=')[1]).digest('hex');
   const first = c.cookie; await c.post('/api/auth/login', { username: 'student1', password: PW }); assert.notEqual(c.cookie, first);
   const other = client(e); other.cookie = first; assert.equal((await other.req('/api/me')).s, 200);
   await e.DB.prepare('UPDATE settings SET value=\'5\' WHERE key=\'idle_minutes\'').run();
   await e.DB.prepare('UPDATE sessions SET last_seen=? WHERE id=?').bind(Date.now() - 6 * 60e3, createHash('sha256').update(first.split('=')[1]).digest('hex')).run();
   assert.equal((await other.req('/api/me')).s, 401); assert.equal((await c.req('/api/me')).s, 200);
+  await e.DB.prepare('UPDATE sessions SET last_seen=? WHERE id=?').bind(Date.now() - 6 * 60e3, remSid).run();   // a remembered trainee session outlives the idle limit
+  const rc = client(e); rc.cookie = rem.h.get('set-cookie').split(';')[0]; assert.equal((await rc.req('/api/me')).s, 200);
+  const om = await client(e).post('/api/auth/login', { username: 'rakan', password: PWO, remember: true });
+  assert.doesNotMatch(om.h.get('set-cookie'), /Max-Age/);                                          // owners are never remembered
   const d = client(e); await d.post('/api/auth/login', { username: 'student1', password: PW });
   assert.equal((await c.post('/api/auth/logout-all', {})).s, 200); assert.equal((await d.req('/api/me')).s, 401); assert.equal(c.cookie, '');
 });

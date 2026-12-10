@@ -204,6 +204,7 @@ addEventListener('unhandledrejection', e => appError(String(e.reason && e.reason
 function postNet() { if (!W) return; const n = buildNet(); S.netInfo = n; renderStatus._d = 0; setTimeout(() => doctorRun(true), 0); W.postMessage({ type: 'net', net: { N: n.N, elements: n.elements, observe: n.observe, fmax: n.fmax, fmin: n.fmin, logic: n.logic } }); }
 function sendNet(now) { clearTimeout(netTimer); if (now) postNet(); else netTimer = setTimeout(postNet, 40); }
 function setRun(on) {
+  if (on !== S.running) sfx(on ? 'on' : 'off');
   S.running = on; if (!on) { S.last = null; benchDisplays(); }   // no live figures left on the bench after stopping
   scCfg(); sendNet();
   setTimeout(() => W.postMessage({ type: 'run', run: on }), 60);
@@ -354,7 +355,8 @@ function hoverHole(ev) {                          // a mouse shows the light bef
   const pt = svgPt(ev), s = nearestSocket(pt.x, pt.y, BOARDS[S.board].pitch * 0.42), id = s ? s.id : null;
   if (id !== HL.hover) { HL.hover = id; renderHL(); }
 }
-function flashHoles(sids, ok) { HL.flash = { sids, ok }; renderHL(); clearTimeout(flashHoles.t); flashHoles.t = setTimeout(() => { HL.flash = null; renderHL(); }, 700); }
+function flashHoles(sids, ok) {
+  sfx(ok ? 'click' : 'alert'); HL.flash = { sids, ok }; renderHL(); clearTimeout(flashHoles.t); flashHoles.t = setTimeout(() => { HL.flash = null; renderHL(); }, 700); }
 
 function snapPins(pts) {
   const pitch = BOARDS[S.board].pitch, out = [];
@@ -376,6 +378,28 @@ function rotateSel() {
 function deleteSel() {
   if (!S.sel) return; const { t: ty, id } = S.sel; S.sel = null;
   mutate(P => { if (ty === 'c') P.comps = P.comps.filter(c => c.id !== id); else P.wires = P.wires.filter(w => w.id !== id); });
+}
+// Ctrl+C / Ctrl+V: a copy of the selected part (its type and values) goes beside it, on the first free spot within a few holes
+let CLIP = null;
+function copySel() {
+  if (!S.sel || S.sel.t !== 'c') return;
+  const c = S.P.comps.find(c => c.id === S.sel.id);
+  CLIP = { type: c.type, p: JSON.parse(JSON.stringify(c.p)), g: compGeom(c), board: S.board };
+  toast(S.lang === 'ar' ? 'نُسخ العنصر — Ctrl+V للصق' : 'Part copied — Ctrl+V to paste');
+}
+function pasteClip() {
+  if (!CLIP) return;
+  if (CLIP.board !== S.board) return toast(S.lang === 'ar' ? 'العنصر المنسوخ من بورد آخر' : 'The copied part is from another board');
+  const d = BOARDS[S.board].pitch, used = new Set(S.P.comps.flatMap(c => c.pins));
+  for (const [i, j] of [[0, 2], [2, 0], [0, -2], [-2, 0], [0, 4], [4, 0], [2, 2], [0, 6], [6, 0], [4, 4]]) {
+    const pins = snapPins(CLIP.g.map(p => ({ x: p.x + i * d, y: p.y + j * d })));
+    if (!pins || pins.some(x => used.has(x) || (S.sockMap[x].kind === 'bb' && holeUsed(x)))) continue;
+    const id = 'c' + (S.P.seq++);
+    mutate(P => P.comps.push({ id, type: CLIP.type, pins, p: JSON.parse(JSON.stringify(CLIP.p)) }));
+    CLIP.g = pins.map(x => ({ x: S.sockMap[x].x, y: S.sockMap[x].y }));
+    S.sel = { t: 'c', id }; renderDyn(); renderSide(); return;
+  }
+  toast(S.lang === 'ar' ? 'لا مكان فارغ بجانب العنصر للصق' : 'No free spot beside the part to paste');
 }
 // values a part gets when placed: the library defaults, overridden by what the trainee set on the part's page (kept per type)
 const PRESET = {};
@@ -439,6 +463,7 @@ function toast(msg) { const e = $('#toast'); e.textContent = msg; e.classList.ad
 function renderHeader() {
   const I = IDENT[S.lang];
   $('#hOrg').textContent = I.org; $('#hCollege').textContent = I.college; $('#hApp').textContent = I.app;
+  document.querySelectorAll('.hubT').forEach(e => e.textContent = e.dataset[S.lang]); $('#hubLbl').textContent = S.lang === 'ar' ? 'المركز' : 'Hub'; renderHubBtn();
   $('#runBtn').innerHTML = `<i></i>${S.running ? t('stop') : t('run')}`; $('#runBtn').classList.toggle('on', S.running);
   $('#runMob').innerHTML = ic(S.running ? 'stop' : 'play') + `<span>${S.running ? t('stop') : t('run')}</span>`; $('#runMob').classList.toggle('on', S.running);
   $('#ddProj').textContent = BOARDS[S.board].short + ' · ' + S.names[S.board]; applyIcons();
@@ -875,6 +900,8 @@ function init() {
     else if (e.key === 'Escape') { cancelMode(); closeModal(); }
     else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); }
     else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); }
+    else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c') copySel();
+    else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'v') { e.preventDefault(); pasteClip(); }
     else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); saveNow(); }
     else if (e.key === ' ') { e.preventDefault(); setRun(!S.running); }
   });

@@ -144,5 +144,5 @@ async function contentAnnounce() {
     <button class="on" onclick="contentPut('announcement',{on:$('#anOn').checked,text:$('#anT').value.trim()}).then(ok=>{if(ok){closeModal();renderHeader()}})">${ar ? 'حفظ' : 'Save'}</button>`);
 }
 async function loadContent() {                          // website mode: everyone reads the owners' content
-  try { const r = await api('/api/content'); Object.keys(CONTENT).forEach(k => { if (r[k] !== undefined) CONTENT[k] = r[k]; }); renderLib(); renderHeader(); } catch (e) {}
+  try { const r = await api('/api/content'); Object.keys(CONTENT).forEach(k => { if (r[k] !== undefined) CONTENT[k] = r[k]; }); renderLib(); renderHeader(); renderHubBtn(); } catch (e) {}
 }

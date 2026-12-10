@@ -45,7 +45,7 @@ export async function authRoutes(req, env, ctx, p, b) {
     if (st.maintenance === '1' && !isManager(u)) { await logLogin(env, ctx, ident, u.id, false, 'maintenance'); fail(503, st.maintenance_msg, 'maintenance'); }
     if (!isManager(u) && await activeUsers(env, u.id) >= (+st.max_active_users || 60)) { await logLogin(env, ctx, ident, u.id, false, 'capacity'); fail(503, full(st), 'capacity'); }
     if (u.totp_on) return [200, { mfa: true, ticket: await newToken(env, u.id, 'mfa', 5 * 60e3) }];
-    return done(env, req, ctx, u, ident);
+    return done(env, req, ctx, u, ident, b.remember === true);
   }
   if (p === '/api/auth/mfa') {
     if (await limited(env, `mfa:${ctx.ip}`, 10, 15 * 60e3)) fail(429, 'محاولات كثيرة — Too many attempts', 'rate_limited');
@@ -53,7 +53,7 @@ export async function authRoutes(req, env, ctx, p, b) {
     const u = uid && await env.DB.prepare('SELECT * FROM users WHERE id=?').bind(uid).first();
     if (!u || u.status !== 'active') fail(401, 'انتهت مهلة الخطوة الثانية، سجّل الدخول من جديد — Sign in again', 'auth');
     if (!(await totpCheck(env, u.id, u.totp_secret, b.code))) { await logLogin(env, ctx, u.username, u.id, false, 'mfa'); fail(401, 'رمز التحقق غير صحيح؛ سجّل الدخول من جديد — Wrong code, sign in again', 'mfa'); }
-    return done(env, req, ctx, u, u.username);
+    return done(env, req, ctx, u, u.username, b.remember === true);
   }
   if (p === '/api/auth/forgot') {                                   // works only for accounts with a verified e-mail
     const ident = clean(b.username, 120).toLowerCase();
@@ -135,8 +135,8 @@ export async function authRoutes(req, env, ctx, p, b) {
   return null;
 }
 const full = st => `المعمل ممتلئ حاليًا (${+st.max_active_users || 60} مستخدمًا في الوقت نفسه). حاول بعد دقائق — The lab is full right now, try again in a few minutes`;
-async function done(env, req, ctx, u, ident) {
-  const { cookie, sid } = await newSession(env, u, req);                      // a fresh session id at every sign-in
+async function done(env, req, ctx, u, ident, remember = false) {
+  const { cookie, sid } = await newSession(env, u, req, remember);                      // a fresh session id at every sign-in
   if (!isManager(u) && await activeUsers(env) > (+ctx.st.max_active_users || 60)) {   // second check: many people pressing at once
     await env.DB.prepare('UPDATE sessions SET revoked=1 WHERE id=?').bind(sid).run();
     await logLogin(env, ctx, ident, u.id, false, 'capacity');

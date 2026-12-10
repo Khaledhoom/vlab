@@ -55,3 +55,6 @@ DROP TABLE content;
 ALTER TABLE content_new RENAME TO content;
 
 INSERT INTO settings (key, value) VALUES ('signup_open', '1');
+
+-- "remember me on this device": a trainee's remembered session survives closing the browser and long idle periods
+ALTER TABLE sessions ADD COLUMN remember INTEGER NOT NULL DEFAULT 0;

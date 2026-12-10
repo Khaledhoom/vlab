@@ -93,23 +93,23 @@ export async function unhit(env, key) {                           // gives back 
 // ---------- sessions ----------
 export const cookieName = env => env.DEV_HTTP === '1' ? 'vlab_s' : '__Host-vlab_s';
 export function sessionCookie(env, value, maxAge) {
-  return `${cookieName(env)}=${value}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${env.DEV_HTTP === '1' ? '' : '; Secure'}`;
+  return `${cookieName(env)}=${value}; Path=/; HttpOnly; SameSite=Strict${maxAge == null ? '' : `; Max-Age=${maxAge}`}${env.DEV_HTTP === '1' ? '' : '; Secure'}`;
 }
-export async function newSession(env, user, req) {
-  const token = rand(32), t = now();
-  await env.DB.prepare('INSERT INTO sessions (id, user_id, created_at, last_seen, expires_at, ip, ua) VALUES (?, ?, ?, ?, ?, ?, ?)')
-    .bind(await sha256(token), user.id, t, t, t + 7 * 864e5, ip(req), clean(req.headers.get('user-agent'), 200)).run();
+export async function newSession(env, user, req, remember = false) {   // remembered: a 30-day cookie; otherwise it ends with the browser
+  const token = rand(32), t = now(), keep = remember && !isManager(user);   // owners and admins keep the idle timeout always
+  await env.DB.prepare('INSERT INTO sessions (id, user_id, created_at, last_seen, expires_at, ip, ua, remember) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+    .bind(await sha256(token), user.id, t, t, t + (keep ? 30 : 7) * 864e5, ip(req), clean(req.headers.get('user-agent'), 200), keep ? 1 : 0).run();
   await env.DB.prepare('UPDATE users SET last_login=? WHERE id=?').bind(t, user.id).run();
-  return { cookie: sessionCookie(env, token, 7 * 86400), sid: await sha256(token) };
+  return { cookie: sessionCookie(env, token, keep ? 30 * 86400 : null), sid: await sha256(token) };
 }
 export async function session(env, req, st) {                   // → { user, sid } or null; enforces idle timeout
   const m = new RegExp(`(?:^|;\\s*)${cookieName(env).replace(/[$]/g, '\\$&')}=([0-9a-f]{64})`).exec(req.headers.get('cookie') || '');
   if (!m) return null;
   const sid = await sha256(m[1]), t = now();
-  const r = await env.DB.prepare(`SELECT s.id sid, s.last_seen, s.expires_at, u.id, u.username, u.email, u.email_pending, u.name, u.role, u.status, u.totp_on, u.must_change, u.terms_at
+  const r = await env.DB.prepare(`SELECT s.id sid, s.last_seen, s.expires_at, s.remember, u.id, u.username, u.email, u.email_pending, u.name, u.role, u.status, u.totp_on, u.must_change, u.terms_at
     FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.id=? AND s.revoked=0`).bind(sid).first();
   if (!r || r.expires_at < t || r.status !== 'active') return null;
-  if (t - r.last_seen > (+st.idle_minutes || 60) * 60000) { await env.DB.prepare('UPDATE sessions SET revoked=1 WHERE id=?').bind(sid).run(); return null; }
+  if (t - r.last_seen > (r.remember ? 7 * 1440 : +st.idle_minutes || 60) * 60000) { await env.DB.prepare('UPDATE sessions SET revoked=1 WHERE id=?').bind(sid).run(); return null; }
   if (t - r.last_seen > 60000) await env.DB.prepare('UPDATE sessions SET last_seen=? WHERE id=?').bind(t, sid).run();
   return { sid, user: { id: r.id, username: r.username, email: r.email, email_pending: r.email_pending, name: r.name, role: r.role, totp_on: r.totp_on, must_change: r.must_change, terms_at: r.terms_at } };
 }
