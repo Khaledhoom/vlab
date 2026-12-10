@@ -1,5 +1,6 @@
 // Signed-in features of the lab: who am I, tickets, projects kept on the server, program-error reports, AI assistant.
-import { now, rand, clean, fail, limited, audit, sendMail, mailReady, aiReady } from './core.js';
+import { now, rand, clean, fail, limited, audit, sendMail, mailReady, aiReady, isManager } from './core.js';
+import { visibleContent, examRoutes } from './learn.js';
 import { KB_DIRECT, kbMatch, kbText } from './kb.js';
 
 const BOARDS = ['B1', 'B2', 'B3', 'B4', 'B5'];
@@ -47,7 +48,7 @@ export async function appRoutes(req, env, ctx, p, b) {
 
   if (m === 'GET' && p === '/api/content') {
     const { results } = await env.DB.prepare('SELECT key, value FROM content').all();
-    return [200, Object.fromEntries(results.map(r => [r.key, JSON.parse(r.value)]))];
+    return [200, visibleContent(Object.fromEntries(results.map(r => [r.key, JSON.parse(r.value)])), u, isManager(u))];
   }
   if (m === 'POST' && p === '/api/tickets') {
     if (b.website) return [200, { no: 'VL-0', mailed: false }];
@@ -167,5 +168,5 @@ export async function appRoutes(req, env, ctx, p, b) {
     if (text === null) fail(502, 'تعذّر الوصول إلى المتدرب الآلي — Assistant error', 'error');
     return [200, { text }];
   }
-  return null;
+  return examRoutes(env, ctx, m, p, b);
 }

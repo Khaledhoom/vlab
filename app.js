@@ -1,8 +1,8 @@
 // ===== Main application =====
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const IDENT = {
-  ar: { org: 'المؤسسة العامة للتدريب التقني والمهني', college: 'الكلية التقنية التطبيقية بالرياض', app: 'المعمل الهندسي الافتراضي المتكامل' },
-  en: { org: 'Technical and Vocational Training Corporation (TVTC)', college: 'Applied Technology College in Riyadh', app: 'Virtual Electrical and Electronics Engineering Laboratory' },
+  ar: { org: 'المؤسسة العامة للتدريب التقني والمهني', college: 'الكلية التقنية بالرياض', app: 'المعمل الهندسي الافتراضي المتكامل' },
+  en: { org: 'Technical and Vocational Training Corporation (TVTC)', college: 'College of Technology in Riyadh', app: 'Virtual Electrical and Electronics Engineering Laboratory' },
   trainees: ['راكان بن علي معيدي', 'علي بن خالد حُمدي', 'تركي القحطاني'], email: '446248065@tvtc.edu.sa',
   owners: ['راكان بن علي معيدي', 'علي بن خالد حُمدي'], copyright: 'Copyright © RAKAN 2026 — All Rights Reserved.',
   build: (document.querySelector('meta[name="vlab-build"]') || {}).content || 'dev'

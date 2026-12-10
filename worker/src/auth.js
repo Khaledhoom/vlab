@@ -2,6 +2,7 @@
 // replace the given password at the first sign-in, and may add an e-mail later (verified by a one-time link) to be able
 // to recover a forgotten password by themselves. Owners and admins can use a second step (TOTP).
 // Responses never reveal whether a user name or e-mail exists, except after the correct password has been given.
+import { signup } from './learn.js';
 import { now, sha256, b32, clean, normEmail, normUser, EMAIL_RE, fail, hashPw, checkPw, pwProblem, totpCheck, limited, newSession, sessionCookie, revokeUser, newToken, useToken, audit, sendMail, mailReady, siteURL, isManager, activeUsers, unhit } from './core.js';
 
 const GENERIC_LOGIN = 'اسم المستخدم أو كلمة المرور غير صحيحة — Wrong user name or password';
@@ -23,6 +24,7 @@ async function sendReset(env, req, user) {
 
 export async function authRoutes(req, env, ctx, p, b) {
   const st = ctx.st;
+  if (p === '/api/auth/signup') return signup(env, ctx, b);
   if (p === '/api/auth/login') {
     const ident = clean(b.username, 120).toLowerCase();
     // the attempt is counted before the password is checked, in one statement, so simultaneous guesses cannot pass the limit
@@ -33,6 +35,8 @@ export async function authRoutes(req, env, ctx, p, b) {
     const u = ident ? await findUser(env, ident) : null;
     const ok = await checkPw(env, u && u.pw_hash, String(b.password || ''));
     if (!u || !ok) {
+      const req0 = !u && ident && await env.DB.prepare("SELECT pw_hash FROM signups WHERE username=? AND status='pending'").bind(ident).first();
+      if (req0 && await checkPw(env, req0.pw_hash, String(b.password || ''))) fail(403, 'طلب حسابك قيد المراجعة؛ ستتمكن من الدخول بعد موافقة الإدارة — Your sign-up is awaiting approval', 'pending');
       await logLogin(env, ctx, ident, u && u.id, false, u ? 'password' : 'unknown');
       fail(401, GENERIC_LOGIN, 'auth');
     }

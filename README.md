@@ -1,7 +1,7 @@
 # Virtual Electrical & Electronics Engineering Laboratory — المعمل الهندسي الافتراضي المتكامل
 
 A browser-based electrical and electronics laboratory for the Technical and Vocational Training Corporation (TVTC),
-Applied Technology College in Riyadh: trainer boards and a free prototyping station, a real circuit simulator
+College of Technology in Riyadh: trainer boards and a free prototyping station, a real circuit simulator
 (MNA, Newton–Raphson, trapezoidal integration), two Fluke 117 and one UNI-T UT139A multimeters, a TDS 2002B-style
 oscilloscope, an analysis centre, a circuit doctor that explains mistakes and fixes, and SPICE export.
 

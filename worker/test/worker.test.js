@@ -412,3 +412,81 @@ test('oversized and malformed bodies are refused; daily clean-up keeps accounts'
   await e.DB.prepare('UPDATE tokens SET expires_at=0').run(); await worker.scheduled({}, e);
   assert.equal((await e.DB.prepare('SELECT COUNT(*) n FROM users').first()).n, 3);
 });
+
+test('sign-up: a request waits for an owner; approved it becomes a trainee with the chosen password; rejected it never signs in', async () => {
+  const e = env(), o = await ownerClient(e), pub = client(e);
+  assert.equal((await pub.req('/api/public/config')).j.signup, true);
+  const req = { name: 'Fahad Saad Alotaibi', username: 'fahad.s', email: 'fahad@example.com', password: PW, confirm: PW, terms: true };
+  assert.equal((await pub.post('/api/auth/signup', { ...req, name: 'Fahad' })).s, 400);
+  assert.equal((await pub.post('/api/auth/signup', { ...req, username: 'rakan' })).s, 409);
+  assert.equal((await pub.post('/api/auth/signup', req)).s, 201);
+  assert.equal((await client(e).post('/api/auth/signup', req)).s, 409);                     // the same name cannot be asked for twice
+  const waiting = await client(e).post('/api/auth/login', { username: 'fahad.s', password: PW });
+  assert.equal(waiting.s, 403); assert.equal(waiting.j.code, 'pending');
+  assert.equal((await client(e).post('/api/auth/login', { username: 'fahad.s', password: 'wrong-Password-1' })).j.code, 'auth');   // no hint without the right password
+  const t = await trainee(e, o, 'plain1');
+  assert.equal((await t.req('/api/owner/signups')).s, 403);
+  const list = (await o.req('/api/owner/signups')).j, sid = list.find(x => x.username === 'fahad.s').id;
+  assert.ok(!('pw_hash' in list[0]));
+  assert.equal((await o.post('/api/owner/signups/decide', { id: sid, approve: true })).s, 200);
+  assert.equal((await o.post('/api/owner/signups/decide', { id: sid, approve: true })).s, 404);
+  const in1 = await client(e).post('/api/auth/login', { username: 'fahad.s', password: PW });
+  assert.equal(in1.s, 200); assert.notEqual(in1.j.must_change, true);
+  const f = (await o.req('/api/owner/users')).j.items.find(u => u.username === 'fahad.s');
+  assert.equal(f.role, 'trainee');
+  assert.equal((await client(e).post('/api/auth/signup', { ...req, username: 'other.one', email: 'x@example.com' })).s, 201);
+  const sid2 = (await o.req('/api/owner/signups')).j.find(x => x.username === 'other.one').id;
+  assert.equal((await o.post('/api/owner/signups/decide', { id: sid2, approve: false })).s, 200);
+  assert.equal((await client(e).post('/api/auth/login', { username: 'other.one', password: PW })).j.code, 'auth');
+  assert.equal((await o.post('/api/owner/settings', { signup_open: '0' })).s, 200);
+  assert.equal((await client(e).post('/api/auth/signup', { ...req, username: 'third.one', email: 'y@example.com' })).j.code, 'closed');
+});
+
+test('exams: built by owners, answers never sent to trainees, graded on the server, attempts and time enforced', async () => {
+  const e = env(), o = await ownerClient(e), t = await trainee(e, o, 'exam1');
+  const qs = [{ type: 'mc', q: 'وحدة المقاومة؟', options: ['فولت', 'أوم', 'أمبير'], answer: 1, points: 2 },
+    { type: 'tf', q: 'الأميتر يوصل على التوالي', answer: true, points: 1 },
+    { type: 'num', q: 'تيار 10 V على 1 kΩ', answer: 0.01, tol: 2, unit: 'A', points: 3 },
+    { type: 'text', q: 'عرّف قانون أوم', answer: ['الجهد', 'التيار', 'المقاومة'], points: 4 }];
+  assert.equal((await o.post('/api/owner/exams/save', { title: 'x', minutes: 10, pass: 60, attempts: 1, status: 'open', questions: [] })).s, 400);
+  const id = (await o.post('/api/owner/exams/save', { title: 'اختبار الوحدة 1', minutes: 10, pass: 60, attempts: 2, status: 'open', questions: qs })).j.id;
+  assert.equal((await t.post('/api/owner/exams/save', { title: 'hack', minutes: 1, pass: 0, attempts: 9, status: 'open', questions: qs })).s, 403);
+  const list = (await t.req('/api/exams')).j; assert.equal(list.length, 1); assert.equal(list[0].questions, 4);
+  const s1 = (await t.post('/api/exams/start', { id })).j;
+  assert.equal(s1.questions.length, 4); assert.ok(s1.questions.every(q => !('answer' in q) && !('tol' in q)));
+  assert.ok(!JSON.stringify(s1).includes('"answer"'));
+  const r1 = (await t.post('/api/exams/submit', { attempt: s1.attempt, answers: [1, true, '0.0101', 'الجهد يساوي التيار في المقاومة'] })).j;
+  assert.equal(r1.score, 100); assert.equal(r1.passed, true);
+  assert.equal((await t.post('/api/exams/submit', { attempt: s1.attempt, answers: [] })).s, 409);
+  const s2 = (await t.post('/api/exams/start', { id })).j;
+  const r2 = (await t.post('/api/exams/submit', { attempt: s2.attempt, answers: [0, false, 1, 'لا أعرف'] })).j;
+  assert.equal(r2.score, 0); assert.equal(r2.passed, false);
+  assert.equal((await t.post('/api/exams/start', { id })).j.code, 'attempts');
+  const res = (await o.req('/api/owner/exams/results?id=' + id)).j; assert.equal(res.length, 2); assert.deepEqual(JSON.parse(res[1].marks), [2, 1, 3, 4]);
+  // a closed window, and an attempt submitted long after its time counts nothing
+  const id2 = (await o.post('/api/owner/exams/save', { title: 'مغلق', minutes: 1, pass: 50, attempts: 3, status: 'open', closes_at: Date.now() - 1000, questions: qs })).j.id;
+  assert.equal((await t.post('/api/exams/start', { id: id2 })).j.code, 'window');
+  const id3 = (await o.post('/api/owner/exams/save', { title: 'قصير', minutes: 1, pass: 50, attempts: 3, status: 'open', questions: qs })).j.id;
+  const s3 = (await t.post('/api/exams/start', { id: id3 })).j, real = Date.now;
+  Date.now = () => real() + 10 * 60e3;
+  try { const late = (await t.post('/api/exams/submit', { attempt: s3.attempt, answers: [1, true, 0.01, 'الجهد التيار المقاومة'] })).j; assert.equal(late.late, true); assert.equal(late.score, 0); }
+  finally { Date.now = real; }
+  assert.equal((await o.post('/api/owner/exams/delete', { id })).j.archived, true);
+  assert.equal((await t.req('/api/exams')).j.some(x => x.id === id), false);
+});
+
+test('notices: issued by owners with their name, shown only to the roles and times they target', async () => {
+  const e = env(), o = await ownerClient(e), t = await trainee(e, o, 'note1');
+  const t0 = Date.now(), notices = [
+    { id: 'n1', title: 'للمتدربين', text: 'اختبار الأحد', to: ['trainee'], at: t0 - 1000, archived: false, by: 'someone else' },
+    { id: 'n2', title: 'للمشرفين', text: 'اجتماع', to: ['supervisor'], at: t0 - 1000, archived: false },
+    { id: 'n3', title: 'لاحقًا', text: 'غدًا', to: ['trainee'], at: t0 + 864e5, archived: false },
+    { id: 'n4', title: 'مؤرشف', text: 'قديم', to: ['trainee'], at: t0 - 1000, archived: true }];
+  assert.equal((await o.post('/api/owner/content', { key: 'notices', value: notices })).s, 200);
+  const seen = (await t.req('/api/content')).j.notices;
+  assert.deepEqual(seen.map(n => n.id), ['n1']); assert.notEqual(seen[0].by, 'someone else');
+  assert.equal((await o.req('/api/content')).j.notices.length, 4);
+  assert.equal((await o.post('/api/owner/content', { key: 'courses', value: [{ id: 'dc1', name: 'دوائر التيار المستمر', exps: ['ohm', 'vdiv'], boards: ['B4'], materials: [{ title: 'ملزمة', url: 'https://example.com/a.pdf' }] }] })).s, 200);
+  assert.equal((await o.post('/api/owner/content', { key: 'media', value: [{ id: 'm1', title: 'شرح', url: 'javascript:alert(1)' }] })).s, 400);
+  assert.equal((await t.post('/api/owner/content', { key: 'courses', value: [] })).s, 403);
+});

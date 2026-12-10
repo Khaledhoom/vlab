@@ -1,5 +1,6 @@
 // Owners' dashboard API. Every route here requires role "owner"; any other caller is refused and the attempt is audited.
 // Owner accounts are protected: nobody can suspend, delete, demote or edit them through the API.
+import { LEARN_RULES, stampNotices, ownerLearnRoutes } from './learn.js';
 import { now, clean, normEmail, normUser, EMAIL_RE, USER_RE, genPassword, hashPw, fail, audit, auditIntegrity, revokeUser, mailReady, settings, isManager, activeUsers, aiReady } from './core.js';
 
 const ROLES = { owner: ['admin', 'supervisor', 'trainee'], admin: ['supervisor', 'trainee'] };   // roles each manager may grant; nobody grants owner
@@ -12,9 +13,9 @@ const CONTENT_RULES = {                 // what the owners may store; anything e
   hidden_parts: IDS, hidden_exps: IDS,
   custom: v => Array.isArray(v) && v.length <= 100 && v.every(x => x && /^\w{1,30}$/.test(x.id) && STR(x.title, 1, 120) && (x.level === undefined || (typeof x.level === 'string' && x.level.length <= 60))
     && STR(x.body, 1, 8000) && Array.isArray(x.steps) && x.steps.length <= 40 && x.steps.every(y => STR(y, 1, 400)) && Object.keys(x).every(f => ['id', 'title', 'level', 'body', 'steps'].includes(f))),
-  announcement: v => v && typeof v === 'object' && typeof v.on === 'boolean' && typeof v.text === 'string' && v.text.length <= 500 && Object.keys(v).length === 2 };
+  announcement: v => v && typeof v === 'object' && typeof v.on === 'boolean' && typeof v.text === 'string' && v.text.length <= 500 && Object.keys(v).length === 2, ...LEARN_RULES };
 const SETTINGS = { maintenance: v => v === '0' || v === '1', idle_minutes: v => /^\d+$/.test(v) && +v >= 5 && +v <= 1440,
-  max_active_users: v => /^\d+$/.test(v) && +v >= 1 && +v <= 1000, maintenance_msg: v => v.length >= 3 && v.length <= 300 };
+  max_active_users: v => /^\d+$/.test(v) && +v >= 1 && +v <= 1000, maintenance_msg: v => v.length >= 3 && v.length <= 300, signup_open: v => v === '0' || v === '1' };
 const csv = rows => rows.length ? [Object.keys(rows[0]).join(','), ...rows.map(r => Object.values(r).map(v => `"${String(v == null ? '' : v).replace(/"/g, '""').replace(/^([=+\-@\t\r])/, "'$1")}"`).join(','))].join('\n') : '';
 
 async function target(env, id, by) {
@@ -189,8 +190,10 @@ export async function ownerRoutes(req, env, ctx, p, b, url) {
     return [200, { csv: csv(await all(q)), name: `vlab_${what}_${new Date().toISOString().slice(0, 10)}.csv` }];
   }
   if (m === 'POST' && p === '/api/owner/content') {
-    const rule = CONTENT_RULES[b.key], text = JSON.stringify(b.value === undefined ? null : b.value);
-    if (!rule || text.length > 200000 || !rule(b.value)) fail(400, 'محتوى غير صالح — Invalid content', 'invalid');
+    const rule = CONTENT_RULES[b.key];
+    if (!rule || JSON.stringify(b.value === undefined ? null : b.value).length > 200000 || !rule(b.value)) fail(400, 'محتوى غير صالح — Invalid content', 'invalid');
+    if (b.key === 'notices') { const old = await one("SELECT value FROM content WHERE key='notices'"); b.value = stampNotices(b.value, old && JSON.parse(old.value), ctx.user.name || ctx.user.username); }
+    const text = JSON.stringify(b.value);
     await env.DB.prepare('INSERT INTO content (key, value, updated_at, updated_by) VALUES (?, ?, ?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at, updated_by=excluded.updated_by')
       .bind(b.key, text, now(), ctx.user.username).run();
     await audit(env, ctx, 'content_change', b.key, 'ok', `${text.length} bytes`);
@@ -200,9 +203,10 @@ export async function ownerRoutes(req, env, ctx, p, b, url) {
     const data = { created: new Date().toISOString(), settings: await settings(env),
       users: await all('SELECT id, username, name, email, role, status, must_change, created_at, created_by, last_login FROM users'),
       tickets: await all('SELECT * FROM tickets'), content: await all('SELECT * FROM content'), projects: await all('SELECT user_id, board, name, data, updated_at FROM projects'), tests: await all('SELECT * FROM tests'),
+      exams: await all('SELECT * FROM exams'), exam_attempts: await all('SELECT * FROM exam_attempts'), signups: await all('SELECT id, username, name, email, status, created_at, decided_by, decided_at FROM signups'),
       audit: await all('SELECT * FROM audit ORDER BY id') };
     await audit(env, ctx, 'backup_download', 'all', 'ok');
     return [200, data];
   }
-  return null;
+  return ownerLearnRoutes(env, ctx, m, p, b, url);
 }

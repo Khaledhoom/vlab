@@ -75,7 +75,7 @@ async function api(req, env, ctx, url) {
     if (req.headers.get('x-vlab') !== '1' || (o && o !== url.origin)) { await audit(env, ctx, 'csrf_block', p, 'denied'); return json(403, { error: 'طلب مرفوض — Request refused', code: 'csrf' }); }
   }
   const b = await body(req);
-  if (req.method === 'GET' && p === '/api/public/config') return json(200, { maintenance: ctx.st.maintenance === '1', signed_in: !!ctx.user, must_change: !!(ctx.user && ctx.user.must_change), need_terms: !!(ctx.user && !ctx.user.terms_at) });
+  if (req.method === 'GET' && p === '/api/public/config') return json(200, { maintenance: ctx.st.maintenance === '1', signup: ctx.st.signup_open === '1', signed_in: !!ctx.user, must_change: !!(ctx.user && ctx.user.must_change), need_terms: !!(ctx.user && !ctx.user.terms_at) });
   if (p.startsWith('/api/auth/')) { const r = await authRoutes(req, env, ctx, p, b); if (r) return json(...r); return json(404, { error: 'not found' }); }
   if (!ctx.user) return json(401, { error: 'انتهت الجلسة، سجّل الدخول — Session ended, sign in', code: 'auth' });
   if (ctx.user.must_change && p !== '/api/me') return json(403, { error: 'غيّر كلمة المرور المؤقتة أولًا — Change the temporary password first', code: 'must_change' });

@@ -6,7 +6,7 @@ header{display:flex;align-items:center;gap:12px;padding:10px 16px;border-bottom:
 nav{display:flex;gap:4px;flex-wrap:wrap;padding:10px 16px;border-bottom:1px solid #2a3441}nav button{background:transparent;border-color:transparent}nav button.on{background:#202833;border-color:#344152}
 main{padding:16px;max-width:1300px;margin:0 auto}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}.stat{background:#171d25;border:1px solid #2a3441;border-radius:12px;padding:12px}.stat b{display:block;font-size:24px}
 table{width:100%;border-collapse:collapse;font-size:13.5px}th,td{border-bottom:1px solid #2a3441;padding:7px 6px;text-align:start;vertical-align:top}th{color:#8b97a6;font-weight:600}
-.tw{overflow:auto}.pill{display:inline-block;padding:1px 8px;border-radius:20px;font-size:12px;background:#202833}.pill.ok{background:#12301f;color:#9be3b8}.pill.bad{background:#3a1619;color:#ffb4b6}.pill.warn{background:#3a2e12;color:#ffd98a}
+fieldset{border:1px solid #2a3441;border-radius:10px;margin:10px 0;padding:10px}legend{padding:0 6px;color:#9fb3c8}label.inl{display:inline-flex;gap:4px;align-items:center;margin-inline-end:12px}textarea{width:100%;box-sizing:border-box}.tw{overflow:auto}.pill{display:inline-block;padding:1px 8px;border-radius:20px;font-size:12px;background:#202833}.pill.ok{background:#12301f;color:#9be3b8}.pill.bad{background:#3a1619;color:#ffb4b6}.pill.warn{background:#3a2e12;color:#ffd98a}
 td button{padding:4px 8px;font-size:12.5px;margin:1px}.tools{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}.tools input,.tools select{width:auto;min-width:180px}
 section h2{font-size:16px;margin:18px 0 8px}code{direction:ltr;unicode-bidi:embed}
 </style></head>
@@ -36,6 +36,7 @@ const download = (name, text, type) => { const a = document.createElement('a'); 
 const GRANT = () => me.role === 'owner' ? ['trainee', 'supervisor', 'admin'] : ['trainee', 'supervisor'];
 const ROLE = { owner: 'مالك', admin: 'مدير', supervisor: 'مشرف', trainee: 'متدرب' }, STAT = { active: 'نشط', suspended: 'موقوف' };
 const TABS = { overview: 'نظرة عامة', users: 'المستخدمون', sessions: 'الجلسات النشطة', logins: 'سجل الدخول', audit: 'سجل التدقيق', tickets: 'التذاكر', projects: 'المشاريع', errors: 'الأخطاء البرمجية', settings: 'الإعدادات والصيانة', backup: 'النسخ الاحتياطي والتصدير', security: 'أماني' };
+Object.assign(TABS, { signups: 'طلبات التسجيل', exams: 'الاختبارات', courses: 'المقررات', notices: 'التعليمات والإعلانات', media: 'مكتبة الوسائط' });
 let tab = location.hash.slice(1) in TABS ? location.hash.slice(1) : 'overview', me = null;
 $('#tabs').innerHTML = Object.entries(TABS).map(([k, v]) => `<button data-tab="${k}">${v}</button>`).join('');
 const R = {
@@ -166,5 +167,122 @@ document.addEventListener('click', async e => {
   }
 });
 $('#logout').addEventListener('click', async () => { await api('/api/auth/logout', {}).catch(() => {}); location.replace('/login'); });
+// ----- learning: sign-up requests, exams, courses, notices, media library -----
+const QT = { mc: 'اختيار من متعدد', tf: 'صح وخطأ', num: 'سؤال حسابي (قيمة عددية)', text: 'سؤال نظري (كلمات مفتاحية)', lab: 'مهمة عملية في المعمل (اختبار تجربة)' };
+const L1 = (k, v) => `<label>${k}</label>${v}`, dtl = t => t ? new Date(t - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 16) : '', fromDtl = v => v ? new Date(v).getTime() : null;
+const content = () => api('/api/content'), saveContent = (key, value) => api('/api/owner/content', { key, value }), newId = p => p + Date.now().toString(36);
+Object.assign(R, {
+  async signups() {
+    const [rows, st] = await Promise.all([api('/api/owner/signups'), api('/api/owner/settings')]), open = st.settings.signup_open === '1';
+    const pend = rows.filter(r => r.status === 'pending'), done = rows.filter(r => r.status !== 'pending');
+    return `<section><h2>استقبال الطلبات</h2><p>${open ? '<span class="pill ok">مفتوح</span> يستطيع أي شخص طلب حساب متدرب من صفحة الدخول، ولا يدخل حتى توافق عليه.' : '<span class="pill warn">مغلق</span> لا تظهر صفحة إنشاء الحساب.'}</p>
+      <button data-act="sgopen" data-v="${open ? 0 : 1}">${open ? 'إغلاق استقبال الطلبات' : 'فتح استقبال الطلبات'}</button></section>
+      <section><h2>طلبات بانتظار القرار (${pend.length})</h2>${pend.length ? `<div class="tw"><table><tr><th>الاسم</th><th>اسم المستخدم</th><th>البريد</th><th>الوقت</th><th></th></tr>${pend.map(r => `<tr><td>${esc(r.name)}</td><td dir="ltr">${esc(r.username)}</td><td dir="ltr">${esc(r.email || '—')}</td><td>${dt(r.created_at)}</td>
+        <td><button data-act="sgdo" data-id="${r.id}" data-ok="1">قبول</button> <button class="danger" data-act="sgdo" data-id="${r.id}" data-ok="0">رفض</button></td></tr>`).join('')}</table></div>` : '<p class="hint">لا توجد طلبات جديدة.</p>'}</section>
+      <section><h2>طلبات سابقة</h2><div class="tw"><table><tr><th>الاسم</th><th>اسم المستخدم</th><th>القرار</th><th>بواسطة</th><th>الوقت</th></tr>${done.map(r => `<tr><td>${esc(r.name)}</td><td dir="ltr">${esc(r.username)}</td><td>${r.status === 'approved' ? '<span class="pill ok">قُبل</span>' : '<span class="pill warn">رُفض</span>'}</td><td>${esc(r.decided_by)}</td><td>${dt(r.decided_at)}</td></tr>`).join('') || '<tr><td colspan="5" class="hint">—</td></tr>'}</table></div></section>`;
+  },
+  async exams() {
+    const list = await api('/api/owner/exams'); R.examList = list;
+    if (R.examEdit !== undefined) return examForm(R.examEdit === null ? null : list.find(e => e.id === R.examEdit), (await content()).courses || []);
+    if (R.examRes) { const e = list.find(x => x.id === R.examRes), rows = await api('/api/owner/exams/results?id=' + R.examRes); R.examRows = rows;
+      return `<section><h2>نتائج: ${esc(e.title)}</h2><p class="hint">درجة النجاح ${e.pass}% · ${rows.length} محاولة</p><button data-act="exback">رجوع</button> <button data-act="excsv">تنزيل CSV</button>
+        <div class="tw"><table><tr><th>المتدرب</th><th>البدء</th><th>التسليم</th><th>الدرجة</th><th>النتيجة</th><th>درجات الأسئلة</th></tr>${rows.map(a => `<tr><td>${esc(a.name || a.username)}<br><small dir="ltr">${esc(a.username)}</small></td><td>${dt(a.started_at)}</td><td>${dt(a.submitted_at)}</td>
+          <td>${a.score == null ? '—' : a.score + '%'}</td><td>${a.submitted_at ? (a.passed ? '<span class="pill ok">ناجح</span>' : '<span class="pill warn">لم ينجح</span>') : 'جارٍ'}</td><td dir="ltr"><small>${esc((JSON.parse(a.marks || '[]')).join(' · '))}</small></td></tr>`).join('') || '<tr><td colspan="6" class="hint">لا توجد محاولات.</td></tr>'}</table></div></section>`; }
+    const ST = { draft: 'مسودة', open: 'متاح', archived: 'مؤرشف' };
+    return `<section><h2>الاختبارات</h2><p class="hint">يبني المالكون الاختبار ويحددون المدة والدرجة والمحاولات ووقت الإتاحة. الإجابات تبقى في الخادم، والتصحيح آلي فيه.</p><button data-act="exnew">اختبار جديد</button>
+      <div class="tw"><table><tr><th>العنوان</th><th>الحالة</th><th>الأسئلة</th><th>المدة</th><th>النجاح</th><th>المحاولات</th><th>محاولات المتدربين</th><th></th></tr>${list.map(e => `<tr><td>${esc(e.title)}</td><td>${ST[e.status]}</td><td>${e.questions.length}</td><td>${e.minutes} د</td><td>${e.pass}%</td><td>${e.attempts}</td><td>${e.n}</td>
+        <td><button data-act="exedit" data-id="${e.id}">تعديل</button> <button data-act="exres" data-id="${e.id}">النتائج</button> <button class="danger" data-act="exdel" data-id="${e.id}">${e.n ? 'أرشفة' : 'حذف'}</button></td></tr>`).join('') || '<tr><td colspan="8" class="hint">لا توجد اختبارات بعد.</td></tr>'}</table></div></section>`;
+  },
+  async courses() {
+    const c = (await content()).courses || []; R.courseList = c;
+    return `<section><h2>المقررات</h2><p class="hint">أسماء المقررات يحددها المالكون. لكل مقرر: تجاربه (معرّفات التجارب كما في مركز الشروح، مثل ohm, vdiv, d5and)، والبوردات، والمواد (عنوان | رابط https في كل سطر)، وأرقام الاختبارات.</p>
+      <div id="clist">${c.map((x, i) => courseBox(x, i)).join('')}</div><button data-act="cadd">مقرر جديد</button> <button data-act="csave">حفظ المقررات</button></section>`;
+  },
+  async notices() {
+    const n = (await content()).notices || []; R.noticeList = n;
+    return `<section><h2>إصدار تعليمات أو إعلان</h2>${L1('العنوان', '<input id="nt" maxlength="150">')}${L1('النص', '<textarea id="nx" rows="4" maxlength="3000"></textarea>')}
+      <label>الفئة المستهدفة</label><div>${Object.entries({ trainee: 'المتدربون', supervisor: 'المشرفون', admin: 'المديرون' }).map(([k, v]) => `<label class="inl"><input type="checkbox" class="nto" value="${k}" ${k === 'trainee' ? 'checked' : ''}> ${v}</label>`).join(' ')}</div>
+      ${L1('وقت النشر', `<input id="na" type="datetime-local" value="${dtl(Date.now())}">`)}${L1('ينتهي في (اختياري)', '<input id="nu" type="datetime-local">')}<button data-act="nadd">نشر</button></section>
+      <section><h2>التعليمات الصادرة</h2><div class="tw"><table><tr><th>العنوان</th><th>إلى</th><th>النشر</th><th>أصدرها</th><th>الحالة</th><th></th></tr>${n.map(x => `<tr><td><b>${esc(x.title)}</b><br><small>${esc(x.text)}</small></td><td>${x.to.map(r => ROLE[r]).join('، ')}</td><td>${dt(x.at)}${x.until ? '<br><small>حتى ' + dt(x.until) + '</small>' : ''}</td><td>${esc(x.by)}<br><small>${dt(x.created)}</small></td>
+        <td>${x.archived ? 'مؤرشف' : x.at > Date.now() ? 'مجدول' : 'منشور'}</td><td><button data-act="narch" data-id="${x.id}">${x.archived ? 'إعادة نشر' : 'أرشفة'}</button> <button data-act="nedit" data-id="${x.id}">تعديل</button> <button class="danger" data-act="ndel" data-id="${x.id}">حذف</button></td></tr>`).join('') || '<tr><td colspan="6" class="hint">لا توجد تعليمات.</td></tr>'}</table></div></section>`;
+  },
+  async media() {
+    const m = (await content()).media || []; R.mediaList = m;
+    return `<section><h2>مكتبة الوسائط</h2><p class="hint">روابط تظهر لكل المستخدمين في «مركز الوسائط» داخل المعمل: يوتيوب وفيميو وروابط الفيديو المباشرة (https). المصادر التي تمنع التضمين تُفتح في نافذة خارجية.</p>
+      ${L1('العنوان', '<input id="mt" maxlength="200">')}${L1('الرابط', '<input id="mu" dir="ltr" placeholder="https://www.youtube.com/watch?v=…">')}${L1('التصنيف (اختياري)', '<input id="mc" maxlength="60" placeholder="تعليمي، ثقافي، إخباري…">')}<button data-act="madd">إضافة</button>
+      <div class="tw"><table><tr><th>العنوان</th><th>التصنيف</th><th>الرابط</th><th></th></tr>${m.map(x => `<tr><td>${esc(x.title)}</td><td>${esc(x.cat || '')}</td><td dir="ltr"><small>${esc(x.url)}</small></td><td><button class="danger" data-act="mdel" data-id="${x.id}">حذف</button></td></tr>`).join('') || '<tr><td colspan="4" class="hint">المكتبة فارغة.</td></tr>'}</table></div></section>`;
+  }
+});
+function courseBox(c, i) {
+  return `<fieldset class="cbox" data-i="${i}"><legend>مقرر ${i + 1}</legend>${L1('الاسم', `<input class="c_name" value="${esc(c.name)}" maxlength="120">`)}${L1('المستوى', `<input class="c_level" value="${esc(c.level || '')}" maxlength="60">`)}
+    ${L1('الوصف', `<textarea class="c_desc" rows="2" maxlength="2000">${esc(c.desc || '')}</textarea>`)}${L1('التجارب (معرّفات مفصولة بفواصل)', `<input class="c_exps" dir="ltr" value="${esc((c.exps || []).join(', '))}">`)}
+    ${L1('البوردات', ['B1', 'B2', 'B3', 'B4', 'B5'].map(b => `<label class="inl"><input type="checkbox" class="c_b" value="${b}" ${(c.boards || []).includes(b) ? 'checked' : ''}> ${b}</label>`).join(' '))}
+    ${L1('المواد التعليمية (عنوان | رابط https في كل سطر)', `<textarea class="c_mat" rows="2" dir="auto">${esc((c.materials || []).map(m => `${m.title} | ${m.url}`).join('\n'))}</textarea>`)}
+    ${L1('أرقام الاختبارات (مفصولة بفواصل)', `<input class="c_ex" dir="ltr" value="${esc((c.exams || []).join(', '))}">`)}<input type="hidden" class="c_id" value="${esc(c.id)}"><button class="danger" data-act="cdel" data-i="${i}">حذف المقرر</button></fieldset>`;
+}
+function readCourses() {
+  return [...document.querySelectorAll('.cbox')].map(f => { const q = s => f.querySelector(s).value.trim();
+    return { id: q('.c_id'), name: q('.c_name'), level: q('.c_level'), desc: q('.c_desc'), exps: q('.c_exps').split(/[,\s]+/).filter(Boolean), boards: [...f.querySelectorAll('.c_b:checked')].map(x => x.value),
+      materials: q('.c_mat').split('\n').map(l => l.split('|').map(s => s.trim())).filter(p => p[0] && p[1]).map(([title, url]) => ({ title, url })), exams: q('.c_ex').split(/[,\s]+/).filter(Boolean).map(Number) }; });
+}
+function qBox(q, i) {
+  const opt = q.type === 'mc' ? `${L1('الخيارات (سطر لكل خيار)', `<textarea class="q_opts" rows="3">${esc((q.options || []).join('\n'))}</textarea>`)}${L1('رقم الخيار الصحيح (يبدأ من 1)', `<input class="q_ans" type="number" min="1" value="${(q.answer ?? 0) + 1}">`)}`
+    : q.type === 'tf' ? L1('الإجابة', `<select class="q_ans"><option value="1" ${q.answer !== false ? 'selected' : ''}>صح</option><option value="0" ${q.answer === false ? 'selected' : ''}>خطأ</option></select>`)
+    : q.type === 'num' ? `${L1('الإجابة العددية', `<input class="q_ans" dir="ltr" value="${q.answer ?? ''}">`)}${L1('السماحية %', `<input class="q_tol" type="number" min="0" max="50" value="${q.tol ?? 2}">`)}${L1('الوحدة', `<input class="q_unit" dir="ltr" value="${esc(q.unit || '')}">`)}`
+    : q.type === 'text' ? L1('الكلمات المفتاحية التي يجب أن ترد (مفصولة بفواصل)', `<input class="q_ans" value="${esc((q.answer || []).join('، '))}">`)
+    : L1('معرّف التجربة (يُحتسب أفضل اختبار عملي للتجربة أثناء المحاولة)', `<input class="q_exp" dir="ltr" value="${esc(q.exp || '')}">`);
+  return `<fieldset class="qbox" data-i="${i}"><legend>السؤال ${i + 1} — ${QT[q.type]}</legend><input type="hidden" class="q_type" value="${q.type}">${L1('نص السؤال', `<textarea class="q_q" rows="2">${esc(q.q || '')}</textarea>`)}${opt}
+    ${L1('الدرجة', `<input class="q_pts" type="number" min="1" max="50" value="${q.points || 1}">`)}<button class="danger" data-act="qdel" data-i="${i}">حذف السؤال</button></fieldset>`;
+}
+function readQs() {
+  return [...document.querySelectorAll('.qbox')].map(f => { const g = s => (f.querySelector(s) || {}).value, t = g('.q_type'), q = { type: t, q: g('.q_q').trim(), points: +g('.q_pts') };
+    if (t === 'mc') { q.options = g('.q_opts').split('\n').map(s => s.trim()).filter(Boolean); q.answer = +g('.q_ans') - 1; }
+    if (t === 'tf') q.answer = g('.q_ans') === '1';
+    if (t === 'num') { q.answer = parseFloat(String(g('.q_ans')).replace(',', '.')); q.tol = +g('.q_tol'); if (g('.q_unit').trim()) q.unit = g('.q_unit').trim(); }
+    if (t === 'text') q.answer = g('.q_ans').split(/[،,]/).map(s => s.trim()).filter(Boolean);
+    if (t === 'lab') q.exp = g('.q_exp').trim();
+    return q; });
+}
+function examForm(e, courses) {
+  R.examQs = e ? e.questions : [];
+  return `<section><h2>${e ? 'تعديل اختبار' : 'اختبار جديد'}</h2><input type="hidden" id="e_id" value="${e ? e.id : ''}">${L1('اسم الاختبار', `<input id="e_t" value="${esc(e ? e.title : '')}" maxlength="150">`)}
+    ${L1('المقرر', `<select id="e_c"><option value="">—</option>${courses.map(c => `<option value="${esc(c.id)}" ${e && e.course === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>`)}
+    <div class="grid">${L1('المدة (دقيقة)', `<input id="e_m" type="number" min="1" max="300" value="${e ? e.minutes : 30}">`)}${L1('درجة النجاح %', `<input id="e_p" type="number" min="0" max="100" value="${e ? e.pass : 60}">`)}${L1('عدد المحاولات', `<input id="e_a" type="number" min="1" max="20" value="${e ? e.attempts : 1}">`)}</div>
+    <div class="grid">${L1('وقت الإتاحة (اختياري)', `<input id="e_o" type="datetime-local" value="${dtl(e && e.opens_at)}">`)}${L1('وقت الإغلاق (اختياري)', `<input id="e_cl" type="datetime-local" value="${dtl(e && e.closes_at)}">`)}</div>
+    ${L1('الحالة', `<select id="e_s">${[['draft', 'مسودة (لا يراه المتدربون)'], ['open', 'متاح'], ['archived', 'مؤرشف']].map(([k, v]) => `<option value="${k}" ${(e ? e.status : 'draft') === k ? 'selected' : ''}>${v}</option>`).join('')}</select>`)}
+    <label class="inl"><input type="checkbox" id="e_r" ${!e || e.show_result ? 'checked' : ''}> إظهار الدرجة للمتدرب بعد التسليم</label>
+    <h2>الأسئلة</h2><div id="qlist">${R.examQs.map(qBox).join('')}</div>
+    <div class="row"><select id="qtype">${Object.entries(QT).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select> <button data-act="qadd">إضافة سؤال</button></div>
+    <p><button data-act="exsave">حفظ الاختبار</button> <button data-act="exback">إلغاء</button></p></section>`;
+}
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-act]'); if (!b) return; const d = b.dataset;
+  switch (d.act) {
+    case 'sgopen': return run(() => api('/api/owner/settings', { signup_open: d.v }), d.v === '1' ? 'فُتح استقبال طلبات التسجيل.' : 'أُغلق استقبال طلبات التسجيل.');
+    case 'sgdo': if (d.ok === '0' && !confirm('رفض هذا الطلب؟')) return; return run(() => api('/api/owner/signups/decide', { id: +d.id, approve: d.ok === '1' }), d.ok === '1' ? 'قُبل الطلب وأُنشئ حساب المتدرب؛ يدخل بكلمة المرور التي اختارها.' : 'رُفض الطلب.');
+    case 'exnew': R.examEdit = null; R.examRes = 0; return show('exams');
+    case 'exedit': R.examEdit = +d.id; R.examRes = 0; return show('exams');
+    case 'exres': R.examRes = +d.id; R.examEdit = undefined; return show('exams');
+    case 'exback': R.examEdit = undefined; R.examRes = 0; return show('exams');
+    case 'excsv': return download('exam_results.csv', '﻿' + ['المتدرب,اسم المستخدم,البدء,التسليم,الدرجة,النتيجة', ...R.examRows.map(a => [a.name, a.username, dt(a.started_at), dt(a.submitted_at), a.score, a.passed ? 'ناجح' : 'لم ينجح'].map(v => `"${String(v == null ? '' : v).replace(/"/g, '""').replace(/^([=+\-@])/, "'$1")}"`).join(','))].join('\n'), 'text/csv');
+    case 'exdel': if (!confirm('حذف الاختبار؟ (إن كانت له محاولات يُؤرشف وتبقى الدرجات)')) return; return run(() => api('/api/owner/exams/delete', { id: +d.id }), 'تم.');
+    case 'qadd': R.examQs = readQs(); R.examQs.push({ type: val('qtype'), q: '', points: 1 }); $('#qlist').innerHTML = R.examQs.map(qBox).join(''); return;
+    case 'qdel': R.examQs = readQs(); R.examQs.splice(+d.i, 1); $('#qlist').innerHTML = R.examQs.map(qBox).join(''); return;
+    case 'exsave': return run(async () => { await api('/api/owner/exams/save', { id: +val('e_id') || 0, title: val('e_t'), course: val('e_c'), minutes: +val('e_m'), pass: +val('e_p'), attempts: +val('e_a'), opens_at: fromDtl(val('e_o')), closes_at: fromDtl(val('e_cl')),
+      status: val('e_s'), show_result: $('#e_r').checked, questions: readQs() }); R.examEdit = undefined; }, 'حُفظ الاختبار.');
+    case 'cadd': { const c = readCourses(); c.push({ id: newId('c'), name: '', exps: [] }); $('#clist').innerHTML = c.map(courseBox).join(''); return; }
+    case 'cdel': { const c = readCourses(); c.splice(+d.i, 1); $('#clist').innerHTML = c.map(courseBox).join(''); return; }
+    case 'csave': return run(() => saveContent('courses', readCourses()), 'حُفظت المقررات.');
+    case 'nadd': return run(() => { const to = [...document.querySelectorAll('.nto:checked')].map(x => x.value), ed = R.noticeEdit;
+      const item = { id: ed || newId('n'), title: val('nt').trim(), text: val('nx').trim(), to, at: fromDtl(val('na')) || Date.now(), until: fromDtl(val('nu')), archived: false }; R.noticeEdit = null;
+      return saveContent('notices', ed ? R.noticeList.map(x => x.id === ed ? item : x) : [item, ...R.noticeList]); }, 'نُشرت التعليمات.');
+    case 'nedit': { const x = R.noticeList.find(n => n.id === d.id); R.noticeEdit = x.id; $('#nt').value = x.title; $('#nx').value = x.text; $('#na').value = dtl(x.at); $('#nu').value = dtl(x.until);
+      document.querySelectorAll('.nto').forEach(c => c.checked = x.to.includes(c.value)); scrollTo(0, 0); return; }
+    case 'narch': return run(() => saveContent('notices', R.noticeList.map(x => x.id === d.id ? { ...x, archived: !x.archived } : x)), 'تم.');
+    case 'ndel': if (!confirm('حذف هذه التعليمات نهائيًا؟')) return; return run(() => saveContent('notices', R.noticeList.filter(x => x.id !== d.id)), 'حُذفت.');
+    case 'madd': return run(() => saveContent('media', [...R.mediaList, { id: newId('m'), title: val('mt').trim(), url: val('mu').trim(), ...(val('mc').trim() ? { cat: val('mc').trim() } : {}) }]), 'أُضيف الرابط.');
+    case 'mdel': return run(() => saveContent('media', R.mediaList.filter(x => x.id !== d.id)), 'حُذف.');
+  }
+});
 api('/api/me').then(j => { me = j.user; $('#who').textContent = `${me.name} · ${me.username}`; show(tab); }).catch(() => {});
 </script></body></html>
