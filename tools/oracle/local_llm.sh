@@ -11,8 +11,9 @@ DIR=/opt/vlab-llm; PORT=8081; ENVF=/etc/vlab/vlab.env
 mem=$(awk '/MemAvailable/ {print int($2/1024)}' /proc/meminfo)
 [ "$mem" -ge 3500 ] || { echo "Only ${mem} MB of memory is free; the local model needs about 4 GB. Stopping."; exit 1; }
 
+export DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=l     # never stop on a hidden question; list services to restart, restart none
 echo "1/5 tools"; apt-get update -qq; apt-get install -y -qq git cmake build-essential curl >/dev/null
-echo "2/5 llama.cpp"; mkdir -p "$DIR"
+echo "2/5 llama.cpp (building takes 5-15 minutes with no output; this is normal)"; mkdir -p "$DIR"
 if [ -d "$DIR/llama.cpp/.git" ]; then git -C "$DIR/llama.cpp" pull -q; else git clone -q --depth 1 https://github.com/ggml-org/llama.cpp "$DIR/llama.cpp"; fi
 cmake -S "$DIR/llama.cpp" -B "$DIR/build" -DCMAKE_BUILD_TYPE=Release -DLLAMA_CURL=OFF -DGGML_NATIVE=ON >/dev/null
 cmake --build "$DIR/build" --target llama-server -j "$(nproc)" >/dev/null
@@ -47,4 +48,5 @@ printf 'LLM_BASE_URL=http://127.0.0.1:%s/v1\nLLM_API_KEY=%s\nLLM_MODEL=local\n' 
 if grep -q '^ANTHROPIC_API_KEY=' "$ENVF"; then echo "Note: ANTHROPIC_API_KEY is also set and takes precedence; remove it from $ENVF to use only the local model."; fi
 systemctl restart vlab
 for _ in $(seq 1 60); do curl -fs -H "Authorization: Bearer $KEY" "http://127.0.0.1:$PORT/v1/models" >/dev/null && break; sleep 2; done
-curl -fs -H "Authorization: Bearer $KEY" "http://127.0.0.1:$PORT/v1/models" >/dev/null && echo "Done: the assistant now answers from the local model on this server." || { echo "The model service did not answer; see: journalctl -u vlab-llm -n 50"; exit 1; }
+if curl -fs -H "Authorization: Bearer $KEY" "http://127.0.0.1:$PORT/v1/models" >/dev/null; then echo "Done: the assistant now answers from the local model on this server."
+else echo "The model service did not answer; see: journalctl -u vlab-llm -n 50"; exit 1; fi
