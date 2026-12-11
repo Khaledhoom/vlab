@@ -19,6 +19,6 @@
 | Capacity | Load measured on the application code locally (60 users); not yet measured on Cloudflare's network | Measure after deployment |
 | 3D view | Rotate, zoom, pan, touch and placing via the same sockets work; dragging parts and moving meter probes are done in the 2D view | Partial, documented |
 | Media centre | The watch position is remembered for direct video files only; YouTube/Vimeo do not expose it without their player libraries | By design |
-| Local assistant | tools/oracle/local_llm.sh is written and lint-checked but not run here (model download blocked in the build environment); a 3B model answers less well and slower | Run on the server |
+| Local assistant | Installed on the Oracle server on 11 Dec 2026 (service vlab-llm) and its self-check passed; a 3B model answers less well and slower than a large cloud model | By design |
 | Exams | Theory and numeric questions are graded on the server; a "lab" question takes the trainee's own experiment check, which runs in their browser | By design, documented |
 
