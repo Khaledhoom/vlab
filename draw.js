@@ -77,6 +77,37 @@ function glyph(D, c, k, st) {
   }
   return '';
 }
+// parts as they look in the owners' photos, drawn along the lead (x) axis, centred: used on the breadboard of Board 4
+function realBody(c, D, len, p, sel) {
+  const t = c.type, S2 = sel.includes('#00e5ff') ? sel : 'stroke="rgba(0,0,0,.55)" stroke-width="1"';
+  if (t === 'R' || t === 'RMF') {
+    const L = Math.min(len * 0.72, p * 2.6), H = p * 0.62, bands = colorBands(c.p.R); if (!bands) return '';
+    return `<rect x="${-L / 2}" y="${-H / 2}" width="${L}" height="${H}" rx="${H / 2}" fill="${t === 'RMF' ? '#8fb8d8' : '#e3cfa4'}" ${S2} filter="url(#fSh)"/><rect x="${-L / 2 + 3}" y="${-H / 2 + 1.5}" width="${L - 6}" height="${H * 0.28}" rx="${H * 0.14}" fill="#fff" opacity=".35"/>` +
+      bands.map((col, i) => `<rect x="${-L * 0.36 + i * L * 0.2 + (i === bands.length - 1 ? L * 0.08 : 0)}" y="${-H / 2}" width="${L * 0.08}" height="${H}" fill="${col}"/>`).join('');
+  }
+  if (t === 'CE' || t === 'CT') {                    // radial part standing up: seen from above, with the − stripe on the − lead's side
+    const r = p * (t === 'CT' ? 0.55 : 0.9), id = 'rb' + c.id.replace(/\W/g, '');
+    return `<clipPath id="${id}"><circle r="${r}"/></clipPath><circle r="${r}" fill="${t === 'CT' ? '#d9a400' : '#22408f'}" ${S2} filter="url(#fSh)"/>` +
+      `<rect x="${r * 0.35}" y="${-r}" width="${r}" height="${2 * r}" fill="${t === 'CT' ? '#7a5a00' : '#9aa3b5'}" clip-path="url(#${id})"/><text x="${r * 0.68}" y="4" font-size="${r * 0.7}" text-anchor="middle" fill="#fff" font-family="Arial" font-weight="700">−</text>` +
+      (t === 'CE' ? `<path d="M${-r * 0.45} 0H${r * 0.1}M${-r * 0.17} ${-r * 0.28}V${r * 0.28}" stroke="#c9d1e6" stroke-width="1.2"/>` : '');
+  }
+  if (t === 'CC' || t === 'CM') return `<ellipse rx="${p * 0.62}" ry="${p * 0.5}" fill="${t === 'CM' ? '#a06a3a' : '#d9822b'}" ${S2} filter="url(#fSh)"/><text y="3" font-size="${p * 0.42}" text-anchor="middle" fill="#3a1d00" font-family="Arial" font-weight="700">${capCode(c.p.C)}</text>`;
+  if (t === 'CF') return `<rect x="${-p * 0.75}" y="${-p * 0.45}" width="${p * 1.5}" height="${p * 0.9}" rx="3" fill="#c8a21b" ${S2} filter="url(#fSh)"/><text y="3" font-size="${p * 0.4}" text-anchor="middle" fill="#3a2a00" font-family="Arial" font-weight="700">${capCode(c.p.C)}</text>`;
+  if (D.sym === 'D' || D.sym === 'Z') {                // axial: black epoxy with a silver band, or orange glass with a black band, band at the cathode (K, +x)
+    const glass = D.sym === 'Z' || t === 'D4148' || t === 'DAA118' || t === 'DGE', L = Math.min(len * 0.5, p * (glass ? 1.2 : 1.5)), H = p * (glass ? 0.42 : 0.55);
+    return `<rect x="${-L / 2}" y="${-H / 2}" width="${L}" height="${H}" rx="${H * 0.35}" fill="${glass ? '#e8743b' : '#1c1c1c'}" ${S2} filter="url(#fSh)"/>` + (glass ? `<rect x="${-L / 2 + 2}" y="${-H / 2 + 1}" width="${L - 4}" height="${H * 0.3}" rx="1" fill="#fff" opacity=".4"/>` : '') +
+      `<rect x="${L / 2 - L * 0.22}" y="${-H / 2}" width="${L * 0.12}" height="${H}" fill="${glass ? '#111' : '#cfcfcf'}"/>`;
+  }
+  return '';
+}
+function capCode(C) { const pf = Math.round(C * 1e12); if (pf < 100) return String(pf); const e = String(pf).length - 2; return String(pf).slice(0, 2) + Math.min(e, 9); }   // 100 nF → 104
+function to220(c, pts, p, sel) {                     // TO-220 regulator standing in the breadboard: body and metal tab behind the leads
+  const a = pts[0], b = pts[pts.length - 1], ang = Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI, span = Math.hypot(b.x - a.x, b.y - a.y);
+  const cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2, w = Math.max(span + p * 0.9, p * 2.6), S2 = sel.includes('#00e5ff') ? sel : 'stroke="#000" stroke-width="1"';
+  const name = c.type.replace(/^U/, '');
+  return `<g transform="translate(${cx} ${cy}) rotate(${ang})"><rect x="${-w / 2}" y="${-p * 1.95}" width="${w}" height="${p * 0.95}" rx="2" fill="#c3c7cc" ${S2}/><circle cy="${-p * 1.5}" r="${p * 0.24}" fill="#555"/>` +
+    `<rect x="${-w / 2}" y="${-p * 1.05}" width="${w}" height="${p * 0.95}" rx="2" fill="#1b1b1b" ${S2} filter="url(#fSh)"/><text y="${-p * 0.42}" font-size="${p * 0.5}" text-anchor="middle" fill="#ddd" font-family="Arial" font-weight="700">${name}</text></g>`;
+}
 function drawPart(c, pts, selected, opts = {}) {
   const D = PARTS[c.type], pitch = opts.pitch || BOARDS[S.board].pitch, sel = selected ? `stroke="#00e5ff" stroke-width="4"` : `stroke="#222" stroke-width="1.5"`;
   const lead = (a, b) => `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="#7a6320" stroke-width="6"/><line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="#e1bf5a" stroke-width="2.5"/>`;
@@ -89,12 +120,17 @@ function drawPart(c, pts, selected, opts = {}) {
     const [a, b] = pts, dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1, ang = Math.atan2(dy, dx) * 180 / Math.PI;
     const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, bw = Math.min(len * 0.78, pitch * 2.6), bh = pitch * 0.62;
     const fill = MOD_FILL[D.sym] || (c.type === 'R2W' || c.type === 'RWW' ? 'url(#gModK)' : D.sym === 'LED' ? '#fde7e7' : 'url(#gMod)');
-    h += lead(a, b) + `<g transform="translate(${mx} ${my}) rotate(${ang})"><rect x="${-bw / 2}" y="${-bh / 2}" width="${bw}" height="${bh}" rx="6" fill="${fill}" ${sel} filter="url(#fSh)"/><rect x="${-bw / 2 + 3}" y="${-bh / 2 + 2}" width="${bw - 6}" height="${bh * 0.28}" rx="4" fill="#fff" opacity=".35"/>`;
+    const real = a.kind === 'bb' && b.kind === 'bb' ? realBody(c, D, len, pitch, sel) : '';   // on the breadboard: the part itself, as in the owners' photos
+    if (real) h += lead(a, b) + `<g transform="translate(${mx} ${my}) rotate(${ang})">${real}</g>`;
+    else h += lead(a, b) + `<g transform="translate(${mx} ${my}) rotate(${ang})"><rect x="${-bw / 2}" y="${-bh / 2}" width="${bw}" height="${bh}" rx="6" fill="${fill}" ${sel} filter="url(#fSh)"/><rect x="${-bw / 2 + 3}" y="${-bh / 2 + 2}" width="${bw - 6}" height="${bh * 0.28}" rx="4" fill="#fff" opacity=".35"/>`;
     const k = Math.min(bw, pitch * 1.6) / 2, ink = fill === 'url(#gModK)' ? '#fff' : '#111';
-    h += glyph(D, c, k, `stroke="${ink}" stroke-width="2.2" fill="none"`) + '</g>';
+    if (!real) h += glyph(D, c, k, `stroke="${ink}" stroke-width="2.2" fill="none"`) + '</g>';
     if (D.sym === 'LED' && live && live.Imean > 1e-4) { const br = Math.min(1, live.Imean / 0.012); h += `<circle cx="${mx}" cy="${my}" r="${pitch * (0.5 + 0.6 * br)}" fill="${c.p.col}" opacity="${0.25 + 0.5 * br}" filter="url(#fGlow)"/>`; }
     const lbl = valueLabel(c); if (lbl) h += `<text x="${mx}" y="${my - bh / 2 - 5}" font-size="11" text-anchor="middle" fill="${dark ? '#fff' : '#111'}" font-family="Arial" paint-order="stroke" stroke="${dark ? '#2f63b5' : '#fff'}" stroke-width="3">${lbl}</text>`;
     pts.forEach((p, i) => { if (D.pins[i] !== '1' && D.pins[i] !== '2') h += `<text x="${p.x + 9}" y="${p.y + 20}" font-size="11" font-weight="700" font-family="Arial" fill="#ffb300" paint-order="stroke" stroke="#000" stroke-width="3">${D.pins[i]}</text>`; });
+  } else if (D.sym === 'REG' && pts.length === 3 && pts.every(p => p.kind === 'bb')) {
+    h += to220(c, pts, pitch, sel);
+    pts.forEach((p, i) => h += `<text x="${p.x + 8}" y="${p.y + 16}" font-size="10" font-weight="700" font-family="Arial" fill="#ffb300" paint-order="stroke" stroke="#000" stroke-width="3">${D.pins[i]}</text>`);
   } else {
     const xs = pts.map(p => p.x), ys = pts.map(p => p.y), cx = xs.reduce((a, b) => a + b) / pts.length, cy = ys.reduce((a, b) => a + b) / pts.length;
     const big = pts.length > 3, w = big ? Math.max(Math.max(...xs) - Math.min(...xs) - pitch * 0.4, pitch * 1.6) : pitch * 1.1, hh = big ? Math.max(Math.max(...ys) - Math.min(...ys) - pitch * 0.9, pitch * 1.0) : pitch * 0.85;

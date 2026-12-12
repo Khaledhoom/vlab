@@ -66,7 +66,7 @@ input[type=range]{accent-color:var(--acc);padding:0;border:0;background:none;min
 .delx{cursor:pointer}.delx:hover circle{fill:#ff4d50}
 details.more{margin:8px 0;border:1px solid var(--line);border-radius:10px;padding:6px 10px}details.more summary{cursor:pointer;font-size:13px;color:var(--mut);min-height:32px;display:flex;align-items:center}
 .owner{font-size:12.5px;color:var(--mut);border-top:1px solid var(--line);padding-top:8px}
-footer .copy{margin-inline-start:auto;color:var(--mut);font-size:11.5px;white-space:nowrap}@media (max-width:700px){footer .copy{display:none}}
+footer .copy{margin-inline-start:auto;color:var(--mut);font-size:11.5px;white-space:nowrap}@media (max-width:700px){footer .copy{display:none}.velMark{display:none}}
 .stdoc{background:none;border:0;color:inherit;font:inherit;cursor:pointer;padding:2px 6px;border-radius:6px;text-align:start;min-height:0}.stdoc.e{color:#ff7b7b;background:rgba(255,92,92,.12)}.stdoc.w{color:#ffc24d;background:rgba(255,176,32,.12)}
 .doc{border:1px solid var(--line);border-inline-start:5px solid;border-radius:10px;padding:10px 12px;margin:10px 0}.doc.err{border-inline-start-color:#ff5c5c}.doc.warn{border-inline-start-color:#ffb020}.doc.tip{border-inline-start-color:#5aa9ff}
 .doc .dh{font-size:14.5px}.doc p{margin:6px 0;color:var(--mut)}.doc .df ol{margin:4px 0;padding-inline-start:20px}.doc .df li{margin:3px 0;line-height:1.6}.doc button{margin-top:6px}
@@ -79,7 +79,7 @@ footer .copy{margin-inline-start:auto;color:var(--mut);font-size:11.5px;white-sp
 #app{display:grid;grid-template-rows:auto 1fr auto;height:100vh;height:100dvh}
 header{display:flex;align-items:center;gap:14px;padding:8px 14px;background:linear-gradient(180deg,#161b22,#12161c);border-bottom:1px solid var(--line)}
 .brand{display:flex;align-items:center;gap:11px}
-.logo{height:46px;background:#fff;border-radius:8px;display:flex;align-items:center;padding:3px 5px;box-sizing:border-box;flex:none}.logo img{height:100%;width:auto;display:block}.logoSlot img{max-width:100%;max-height:100%;display:block}
+.velMark{height:46px;width:46px;flex:none;border-radius:50%}.logo{height:46px;background:#fff;border-radius:8px;display:flex;align-items:center;padding:3px 5px;box-sizing:border-box;flex:none}.logo img{height:100%;width:auto;display:block}.logoSlot img{max-width:100%;max-height:100%;display:block}
 .ident #hApp{font-weight:700;font-size:16px;letter-spacing:-.1px}.ident small{display:block;color:var(--mut);font-size:11.5px;line-height:1.35}
 .seg{display:inline-flex;background:#0f1318;border:1px solid var(--line);border-radius:10px;padding:3px;gap:2px}
 .seg button{white-space:nowrap;border:0;background:transparent;min-height:30px;padding:4px 10px;border-radius:7px;font-weight:600;color:var(--mut)}
@@ -99,7 +99,7 @@ main{display:grid;grid-template-columns:292px minmax(0,1fr) 372px;min-height:0}
 #projName{color:var(--ink)!important}
 </style>
 <header>
-  <div class="brand"><div class="logo"><img src="__LOGO__" alt="TVTC"></div>
+  <div class="brand"><img class="velMark" src="__VEL__" alt="VEL 2026"><div class="logo"><img src="__LOGO__" alt="TVTC"></div>
   <div class="ident"><div id="hApp"></div><small id="hOrg"></small><small id="hCollege"></small></div></div>
   <div class="sp"></div>
   <div class="seg" id="boardSeg"><button class="bsel" data-b="B1" onclick="switchBoard('B1')"><span class="chip" style="background:#2f63b5"></span>Board 1</button><button class="bsel" data-b="B2" onclick="switchBoard('B2')"><span class="chip" style="background:#eef0ee;box-shadow:inset 0 0 0 2px #4a6b96"></span>Board 2</button><button class="bsel" data-b="B3" onclick="switchBoard('B3')"><span class="chip" style="background:#f5f6f6;box-shadow:inset 0 0 0 2px #8a96a3"></span>Board 3</button><button class="bsel" data-b="B4" onclick="switchBoard('B4')"><span class="chip" style="background:#262b32;box-shadow:inset 0 0 0 2px #f4f3ee"></span>Board 4</button><button class="bsel" data-b="B5" onclick="switchBoard('B5')"><span class="chip" style="background:#f3f0e6;box-shadow:inset 0 0 0 2px #26476e"></span>Board 5</button></div>
@@ -176,7 +176,8 @@ details ol{padding-inline-start:20px;margin:8px 0}details li{margin:3px 0}
 .mfloat{position:fixed;z-index:60;right:16px;bottom:16px;width:min(480px,92vw);background:#0f1318;border:1px solid var(--line);border-radius:12px;box-shadow:0 18px 40px rgba(0,0,0,.55);overflow:hidden;resize:both;min-width:260px;min-height:180px;display:flex;flex-direction:column}
 .mfloat .mbar{display:flex;align-items:center;gap:4px;padding:4px 8px;background:#1a2028;cursor:move;touch-action:none;font-size:12.5px}.mfloat .mbar b{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;max-width:60%}.mfloat .mbar .sp{flex:1}
 .mfloat .mbody{flex:1;min-height:0;aspect-ratio:16/9}.mfloat iframe,.mfloat video{width:100%;height:100%;border:0;display:block;background:#000}
-.mfloat.mmin .mbody{display:none}.mfloat.mmin{min-height:0;height:auto!important;resize:none}.mfloat.mmax{inset:56px 8px 8px 8px;width:auto;height:auto;resize:none}
+.mfloat .mctl{display:flex;align-items:center;gap:4px;padding:4px 8px;background:#151a21;flex-wrap:wrap;font-size:12px}.mfloat .mctl select{width:auto;padding:2px 4px;font-size:12px}.mfloat.maudio .mbody{aspect-ratio:auto}.mfloat .maud{padding:14px;color:#dfe6ee;font-size:14px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.mfloat audio{width:100%;display:block}.mfloat .mfail{padding:16px;color:#ffd7a8;font-size:14px;height:100%;display:flex;flex-direction:column;justify-content:center;gap:10px;align-items:flex-start}
+.mfloat.mmin .mbody,.mfloat.mmin .mctl{display:none}.mfloat.mmin{min-height:0;height:auto!important;resize:none}.mfloat.mmax{inset:56px 8px 8px 8px;width:auto;height:auto;resize:none}
 .mfloat.msplit{top:0;bottom:0;inset-inline-start:0;width:36vw;height:auto;border-radius:0;resize:horizontal}body.msplitOn #app{margin-inline-start:36vw}
 #b3d{font-weight:700}#b3d.on{background:#2f6fd6;color:#fff}#v3d{position:absolute;inset:0;z-index:2}#v3d canvas{width:100%;height:100%;display:block;touch-action:none;cursor:grab}#v3d .v3bar{position:absolute;bottom:14px;left:14px;display:flex;gap:6px;align-items:center}#v3d .v3low{font-size:12px;color:#cfd6df;display:flex;gap:4px;align-items:center;background:rgba(0,0,0,.45);padding:4px 8px;border-radius:8px}#v3d .v3hint{position:absolute;top:58px;left:14px;right:14px;font-size:12px;color:#aab4c0;pointer-events:none}.bact button{border-radius:10px;font-size:13px}.clean{background:rgba(58,22,25,.92);border:1px solid #8b2c30;color:#ffd0d2}.clean:hover{background:#5a1d20}.rst{background:rgba(23,28,35,.92)}
 .zoom button{width:40px;height:38px;justify-content:center;border:0;border-radius:0;background:transparent}.zoom button+button{border-top:1px solid var(--line)}
@@ -222,7 +223,7 @@ footer .dot{width:7px;height:7px;border-radius:50%;background:#555;display:inlin
     <div id="insp"></div><div class="rack-title" data-t="inst"></div><div id="instBody"></div>
   </aside>
 </main>
-<footer><span id="stSim"></span><span id="stTime"></span><span id="saveState"></span><span id="stWarn"></span><span class="copy" dir="ltr">Copyright © RAKAN 2026 — All Rights Reserved.</span></footer>
+<footer><span id="stSim"></span><span id="stTime"></span><span id="saveState"></span><span id="stWarn"></span><span class="copy" dir="ltr">Copyright © VEL 2026 — All Rights Reserved.</span></footer>
 <nav class="tabbar mob"><button onclick="toggleDrawer('#left')"><span data-ic="grid"></span><span data-t="lib"></span></button><button onclick="setRun(!S.running)" id="runMob"></button><button onclick="toggleDrawer('#right')"><span data-ic="gauge"></span><span data-t="inst"></span></button><button onclick="moreMenu()"><span data-ic="menu"></span><span data-t="more"></span></button></nav>
 </div>
 <style>

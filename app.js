@@ -1,10 +1,10 @@
 // ===== Main application =====
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const IDENT = {
-  ar: { org: 'المؤسسة العامة للتدريب التقني والمهني', college: 'الكلية التقنية بالرياض', app: 'المعمل الهندسي الافتراضي المتكامل' },
-  en: { org: 'Technical and Vocational Training Corporation (TVTC)', college: 'College of Technology in Riyadh', app: 'Virtual Electrical and Electronics Engineering Laboratory' },
-  trainees: ['راكان بن علي معيدي', 'علي بن خالد حُمدي', 'تركي القحطاني'], email: '446248065@tvtc.edu.sa',
-  owners: ['راكان بن علي معيدي', 'علي بن خالد حُمدي'], copyright: 'Copyright © RAKAN 2026 — All Rights Reserved.',
+  ar: { org: 'المؤسسة العامة للتدريب التقني والمهني', brand: 'VEL 2026', app: 'المعمل الهندسي الافتراضي المتكامل' },
+  en: { org: 'Technical and Vocational Training Corporation (TVTC)', brand: 'VEL 2026', app: 'Virtual Electrical and Electronics Engineering Laboratory' },
+  trainees: ['م. راكان بن علي معيدي', 'م. علي بن خالد حُمدي', 'م. تركي القحطاني'], email: '446248065@tvtc.edu.sa',
+  owners: ['م. راكان بن علي معيدي', 'م. علي بن خالد حُمدي'], copyright: 'Copyright © VEL 2026 — All Rights Reserved.',
   build: (document.querySelector('meta[name="vlab-build"]') || {}).content || 'dev'
 };
 const TX = {
@@ -415,10 +415,11 @@ function placePin(sid) {
     S.mode = { k: 'select' }; S.sel = { t: 'c', id }; renderDyn(); renderSide(); focusMainValue();
   } else renderDyn();
 }
-// on Board 4 each a–e / f–j column is one node, so leads go along a row; DIP ICs straddle the channel (pin 1 on row f, upper half on row e)
+// on Board 4 each a–e / f–j row is one node, so leads go down the strip, one row apart per lead;
+// DIP ICs straddle the channel: pins 1…n/2 down the e side, the rest back up the f side
 function breadboardOffsets(n, p) {
-  if (n <= 3) return Array.from({ length: n }, (_, i) => [i * (n === 2 ? 4 : 2) * p, 0]);
-  const half = Math.ceil(n / 2); return Array.from({ length: n }, (_, i) => i < half ? [i * p, 0] : [(n - 1 - i) * p, -3 * p]);
+  if (n <= 3) return Array.from({ length: n }, (_, i) => [0, i * (n === 2 ? 4 : 2) * p]);
+  const half = Math.ceil(n / 2); return Array.from({ length: n }, (_, i) => i < half ? [0, i * p] : [3 * p, (n - 1 - i) * p]);
 }
 function dropPart(type, ev) {
   const pt = svgPt(ev), B = BOARDS[S.board], D = PARTS[type];
@@ -462,7 +463,7 @@ function toast(msg) { const e = $('#toast'); e.textContent = msg; e.classList.ad
 // ---------- side panels ----------
 function renderHeader() {
   const I = IDENT[S.lang];
-  $('#hOrg').textContent = I.org; $('#hCollege').textContent = I.college; $('#hApp').textContent = I.app;
+  $('#hOrg').textContent = I.org; $('#hCollege').textContent = I.brand; $('#hApp').textContent = I.app;
   document.querySelectorAll('.hubT').forEach(e => e.textContent = e.dataset[S.lang]); $('#hubLbl').textContent = S.lang === 'ar' ? 'المركز' : 'Hub'; renderHubBtn();
   $('#runBtn').innerHTML = `<i></i>${S.running ? t('stop') : t('run')}`; $('#runBtn').classList.toggle('on', S.running);
   $('#runMob').innerHTML = ic(S.running ? 'stop' : 'play') + `<span>${S.running ? t('stop') : t('run')}</span>`; $('#runMob').classList.toggle('on', S.running);
@@ -848,7 +849,7 @@ function about() {
     ['⏳', 'Automatic e-mail notification to the college address — needs an SMTP server (tickets appear in the supervisor panel meanwhile)'],
     ['✔', `Library of ${EXP_LIB.length} experiments, including course experiments 1–11, that build themselves on Board 4; each matches theory in the automated tests`], ['✔', `Engineering tutorials centre: site usage, boards, ${Object.keys(PARTS).length} parts, experiments; videos added by the owners (original or licensed)`],
     ['✔', 'AI Engineering Assistant: direct commands as buttons, confirmation before deleting; reads circuit-doctor findings and the loaded experiment'], ['✔', 'Graded practical tests: own part values per attempt, calculation and reading graded, results visible to supervisors'], ['✔', 'Lab report as a direct PDF file, besides HTML and printing'], ['◐', 'Accounts, owners\' dashboard and content management: complete and tested; going live waits for the owners\' domain and hosting']];
-  modal(t('about'), `<div class="logoSlot"><img src="__LOGO__" alt="TVTC"></div><h3>${I[S.lang].app}</h3><p>${I[S.lang].org}<br>${I[S.lang].college}</p>
+  modal(t('about'), `<div class="logoSlot"><img src="__LOGO__" alt="TVTC"></div><h3>${I[S.lang].app}</h3><p>${I[S.lang].org}<br>${I[S.lang].brand}</p>
     <p><b>${ar ? 'إعداد المهندسين' : 'Prepared by the engineers'}:</b> ${I.trainees.join(' — ')}</p><p><b>${ar ? 'البريد المعتمد' : 'Contact'}:</b> ${I.email}</p>
     <p class="owner"><b dir="ltr">${I.copyright}</b><br>${ar ? 'المالكان' : 'Owners'}: ${I.owners.join(' — ')} · ${ar ? 'الإصدار' : 'build'} <span dir="ltr">${esc(I.build)}</span><br><small>${ar ? 'مشروع مستقل؛ استخدام شعار المؤسسة لا يعني أنها تستضيف الموقع أو تملكه أو تعتمده رسميًا.' : 'Independent project; use of the TVTC logo does not imply that TVTC hosts, owns or officially endorses it.'}</small></p>
     <h4>${ar ? 'حالة التنفيذ' : 'Implementation status'}</h4><table class="st">${rows.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('')}</table>
@@ -861,7 +862,7 @@ function report() {
   const meters = ['M1', 'M2', 'M3'].map(M => { const r = realReading(M, meterReading(M)); return `<tr><td>${M} ${METERS[S.P.inst[M].model].title}</td><td>${S.P.inst[M].dial}</td><td dir="ltr">${r.v} ${r.u || ''}</td></tr>`; }).join('');
   const sv = svg.cloneNode(true); sv.setAttribute('viewBox', `0 0 ${BOARDS[S.board].W} ${BOARDS[S.board].H}`); sv.removeAttribute('id');
   const cv = $('#scopeCv');
-  $('#report').innerHTML = `<div class="rhead"><div class="logoSlot"><img src="__LOGO__" alt="TVTC"></div><div><b>${I[S.lang].org}</b><br>${I[S.lang].college}<br>${I[S.lang].app}</div></div>
+  $('#report').innerHTML = `<div class="rhead"><div class="logoSlot"><img src="__LOGO__" alt="TVTC"></div><div><b>${I[S.lang].org}</b><br>${I[S.lang].brand}<br>${I[S.lang].app}</div></div>
     <h2 contenteditable="true">${ar ? 'اسم التجربة: ' : 'Experiment: '}…</h2><p>${ar ? 'المتدربون' : 'Trainees'}: ${I.trainees.join(' — ')}<br>${ar ? 'التاريخ' : 'Date'}: <span dir="ltr">${d.toLocaleString(ar ? 'ar-SA-u-ca-gregory-nu-latn' : 'en-GB')}</span> · ${BOARDS[S.board].short} · ${esc(S.names[S.board])}</p>
     <h3>${ar ? 'صورة الدائرة' : 'Circuit'}</h3><div class="rsvg">${sv.outerHTML}</div>
     <h3>${ar ? 'العناصر' : 'Components'}</h3><table class="st"><tr><th>ID</th><th>${ar ? 'العنصر' : 'Part'}</th><th>${ar ? 'القيمة' : 'Value'}</th><th>${ar ? 'النقاط' : 'Sockets'}</th></tr>${comps}</table>

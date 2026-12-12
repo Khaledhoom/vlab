@@ -1,14 +1,14 @@
 # Virtual Electrical & Electronics Engineering Laboratory — المعمل الهندسي الافتراضي المتكامل
 
 A browser-based electrical and electronics laboratory for the Technical and Vocational Training Corporation (TVTC),
-College of Technology in Riyadh: trainer boards and a free prototyping station, a real circuit simulator
+VEL 2026: trainer boards and a free prototyping station, a real circuit simulator
 (MNA, Newton–Raphson, trapezoidal integration), two Fluke 117 and one UNI-T UT139A multimeters, a TDS 2002B-style
 oscilloscope, an analysis centre, a circuit doctor that explains mistakes and fixes, and SPICE export.
 
 مختبر كهربائي وإلكتروني يعمل في المتصفح: لوحات تدريب ومحطة تجارب حرة، ومحاكي دوائر حقيقي، وأجهزة قياس،
 وأوسيلسكوب، ومركز تحليل، ومرشد أخطاء يشرح الخطأ وحلّه، وتصدير SPICE.
 
-**Copyright © RAKAN 2026 — All Rights Reserved.** Owners: راكان بن علي معيدي، علي بن خالد حُمدي. See `LICENSE` and `THIRD_PARTY.md`.
+**Copyright © VEL 2026 — All Rights Reserved.** Owners: م. راكان بن علي معيدي، م. علي بن خالد حُمدي. See `LICENSE` and `THIRD_PARTY.md`.
 
 ## Quality record — سجل الجودة
 - **Test report (latest full run):** [`docs/TEST_REPORT.md`](docs/TEST_REPORT.md) — every suite, every count, the ngspice comparison table.

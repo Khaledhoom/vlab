@@ -21,4 +21,8 @@
 | Media centre | The watch position is remembered for direct video files only; YouTube/Vimeo do not expose it without their player libraries | By design |
 | Local assistant | Installed on the Oracle server on 11 Dec 2026 (service vlab-llm) and its self-check passed; a 3B model answers less well and slower than a large cloud model | By design |
 | Exams | Theory and numeric questions are graded on the server; a "lab" question takes the trainee's own experiment check, which runs in their browser | By design, documented |
+| Board 4 rails | The printed rail line on the real board breaks in the middle; the photo does not show whether the halves are joined. The simulation joins them; the board page tells trainees to check with a meter | Documented |
+| Media centre | Real YouTube playback cannot be tried in the build environment (no access to YouTube); embedding, error messages and controls are tested with the official message channel's logic and with real direct video/audio | Try on the server |
+| Spoken notices | Use the browser's own voices; with no Arabic voice installed the chime and the banner still appear | By design |
+| Intro video (4–6 min) | Not produced: needs the narrator's voice, as with the lessons | Waiting for owners |
 

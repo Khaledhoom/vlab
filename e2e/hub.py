@@ -11,7 +11,7 @@ def check(name, ok, info=''):
     if not ok: fails.append(name)
 async def main():
     async with async_playwright() as p:
-        b = await p.chromium.launch(); pg = await b.new_page(viewport={'width': 1440, 'height': 900})
+        b = await p.chromium.launch(args=['--autoplay-policy=no-user-gesture-required']); pg = await b.new_page(viewport={'width': 1440, 'height': 900})
         errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
         await pg.route('**/*', lambda r: r.abort() if r.request.url.startswith('https://') else r.continue_())   # offline: nothing external loads
         await pg.goto(URL); await pg.wait_for_timeout(800); await pg.evaluate('closeModal()')
@@ -32,9 +32,24 @@ async def main():
         await pg.evaluate("CONTENT.notices=[{id:'x1',title:'a',text:'b',to:['trainee'],at:1,by:'o',archived:false},{id:'x2',title:'c',text:'d',to:['trainee'],at:2,by:'o',archived:false}]; renderHubBtn()")
         before = await pg.inner_text('#bellN'); await pg.evaluate("noticesPanel()"); after = await pg.evaluate("$('#bellN').style.display")
         check('Bell counts unread notices and clears once read', before == '2' and after == 'none', f'{before} {after}')
-        parse = await pg.evaluate("['https://youtu.be/abcdefghijk?t=30','https://vimeo.com/123456','https://x.test/a.mp4','https://example.com/page','http://youtu.be/abcdefghijk','javascript:alert(1)'].map(u=>{const m=mediaParse(u);return m?m.kind+':'+m.src:null})")
+        parse = await pg.evaluate("['https://youtu.be/abcdefghijk?t=30','https://vimeo.com/123456','https://x.test/a.mp4','https://example.com/page','http://youtu.be/abcdefghijk','javascript:alert(1)','https://x.test/song.mp3','blob:null/abc'].map(u=>{const m=mediaParse(u);return m?m.kind+':'+m.src:null})")
         check('Media links: YouTube (no-cookie, start time), Vimeo, direct file, other page, and refusal of http/javascript',
-              parse[0] == 'yt:https://www.youtube-nocookie.com/embed/abcdefghijk?rel=0&start=30' and parse[1] == 'vimeo:https://player.vimeo.com/video/123456' and parse[2].startswith('file:') and parse[3].startswith('link:') and parse[4] is None and parse[5] is None, str(parse))
+              parse[0] == 'yt:https://www.youtube-nocookie.com/embed/abcdefghijk?rel=0&enablejsapi=1&start=30' and parse[1] == 'vimeo:https://player.vimeo.com/video/123456' and parse[2].startswith('file:') and parse[3].startswith('link:') and parse[4] is None and parse[5] is None and parse[6] == 'audio:https://x.test/song.mp3' and parse[7] is None, str(parse))
+        # a local audio file: a 20 s WAV made in the page, played from the device (never uploaded), with speed and seeking
+        loc = await pg.evaluate("""(async()=>{const sr=8000,n=sr*20,b=new ArrayBuffer(44+n*2),v=new DataView(b),w=(o,s)=>[...s].forEach((c,i)=>v.setUint8(o+i,c.charCodeAt(0)));
+          w(0,'RIFF');v.setUint32(4,36+n*2,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n*2,true);
+          for(let i=0;i<n;i++)v.setInt16(44+i*2,Math.sin(i/8)*8000,true);
+          mediaLocal(new File([b],'tone.wav',{type:'audio/wav'})); const a=$('#mPlayer audio'); await new Promise(r=>a.readyState>=1?r():a.addEventListener('loadedmetadata',r));
+          mediaRate(1.5); a.pause(); a.currentTime=2; mediaSeek(10); await new Promise(r=>setTimeout(r,200));
+          return [Math.round(a.duration), a.playbackRate, Math.round(a.currentTime), hGet('hist',[]).some(h=>h.url.startsWith('blob:')), $('#mPlayer').classList.contains('maudio')]})()""")
+        check('A local audio file plays inside the lab: length read, speed 1.5×, +10 s seek, not kept in history', loc == [20, 1.5, 12, False, True], str(loc))
+        await pg.evaluate("mediaFail('https://www.youtube.com/watch?v=abcdefghijk', hTx('صاحب هذا المقطع منع تشغيله داخل المواقع الأخرى. يمكنك فتحه على YouTube.','x'))")
+        fl = await pg.evaluate("[$('#mPlayer .mfail p').textContent, !!$('#mPlayer .mfail button')]")
+        check('A video that refuses embedding shows a clear message and an «open on its site» button', 'منع' in fl[0] and fl[1], str(fl))
+        await pg.evaluate("CONTENT.media=[{url:'https://vimeo.com/1',title:'a'},{url:'https://vimeo.com/2',title:'b'}]; mediaQueue('lib')"); q1 = await pg.evaluate("[MEDIA.qi, $('#mTitle').textContent]")
+        await pg.evaluate("mediaNext(1)"); q2 = await pg.evaluate("[MEDIA.qi, $('#mTitle').textContent, $('#mPlayer .mctl').textContent.includes('2/2')]")
+        check('Play all: the library plays as a list, next goes to the second item', q1 == [0, 'a'] and q2 == [1, 'b', True], f'{q1} {q2}')
+        await pg.evaluate("mediaClose()")
         await pg.evaluate("mediaPlay('https://vimeo.com/123456','v')"); await pg.wait_for_timeout(300)
         fr = await pg.evaluate("(()=>{const f=$('#mPlayer iframe'); return [f.getAttribute('sandbox'), f.getAttribute('referrerpolicy')]})()")
         check('The player is sandboxed and sends no full referrer', 'allow-scripts' in fr[0] and 'allow-top-navigation' not in fr[0] and fr[1] == 'strict-origin-when-cross-origin', str(fr))
@@ -45,8 +60,9 @@ async def main():
         hist = await pg.evaluate("hGet('hist',[]).map(x=>x.url)"); check('Watch history keeps the played link', hist[:1] == ['https://vimeo.com/123456'], str(hist))
         await pg.evaluate("store.set('mute',false); toggleMute()"); check('Sounds can be muted', await pg.evaluate("store.get('mute',false)") is True)
         await pg.evaluate("aboutProject()"); ab = await pg.inner_text('#modalB')
-        check('About page names both owners and the version', 'راكان بن علي معيدي' in ab and 'علي بن خالد' in ab and ('الإصدار' in ab or 'Version' in ab), ab[:200])
-        check('No «التطبيقية» left in the college name', await pg.evaluate("IDENT.ar.college") == 'الكلية التقنية بالرياض')
+        check('About page names both owners and the version', 'م. راكان بن علي معيدي' in ab and 'م. علي بن خالد' in ab and ('الإصدار' in ab or 'Version' in ab), ab[:200])
+        idn = await pg.evaluate("[IDENT.ar.brand, IDENT.owners.join('|'), IDENT.copyright, document.body.innerText.includes('الكلية التقنية')]")
+        check('Identity: VEL 2026, owners as م., copyright VEL 2026, no college name on the page', idn[0] == 'VEL 2026' and idn[1] == 'م. راكان بن علي معيدي|م. علي بن خالد حُمدي' and idn[2] == 'Copyright © VEL 2026 — All Rights Reserved.' and not idn[3], str(idn))
         check('SCR, TRIAC and the priority encoder are in the parts library', await pg.evaluate("['SCR','TRIAC','ENC83'].every(k=>PARTS[k])"))
         cp = await pg.evaluate("""(()=>{const g=S.sockets.filter(x=>x.kind==='grid'), a=g[40], b=g.find(x=>Math.abs(x.y-a.y)<1 && Math.abs(x.x-a.x-2*BOARDS[S.board].pitch)<1);
           mutate(P=>P.comps.push({id:'cx',type:'R',pins:[a.id,b.id],p:{...partDefaults('R'),R:4700}})); S.sel={t:'c',id:'cx'};

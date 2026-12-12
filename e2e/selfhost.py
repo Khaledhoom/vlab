@@ -56,6 +56,10 @@ async def main():
         await pg.evaluate("closeModal();expPage('ohm')"); await pg.wait_for_timeout(2500)
         vids = await pg.evaluate("[...document.querySelectorAll('#modalB video')].map(v=>v.readyState>0&&v.duration>40)")
         check('Ohm\'s law page plays both lesson videos', vids == [True, True], str(vids))
+        mc = await pg.evaluate("""(async()=>{closeModal(); const t0=performance.now(); mediaPlay(location.origin+'/videos/ohmlaw.mp4','درس'); const v=$('#mPlayer video');
+          await new Promise(r=>v.readyState>=1?r():v.addEventListener('loadedmetadata',r)); v.pause(); v.currentTime=5; mediaSeek(10); mediaRate(1.25); await new Promise(r=>setTimeout(r,400));
+          const res=[v.duration>40, Math.round(v.currentTime), v.playbackRate, !!$('#mPlayer')]; setRun(true); await new Promise(r=>setTimeout(r,1500)); res.push(!!(S.last&&S.last.el)); mediaClose(); setRun(false); return res})()""")
+        check('Media centre plays a direct https video link inside the lab (length, +10 s, 1.25×) while the simulation keeps running', mc == [True, 15, 1.25, True, True], str(mc))
         check('no page errors in the lab', not errs, '; '.join(errs))
         for path in ['..%2f..%2fetc%2fpasswd', 'videos/..%2f..%2fworker%2fnode%2fserver.mjs', '%2e%2e/%2e%2e/etc/passwd']:
             check(f'path trick refused: /{path}', (await pg.request.get(BASE + path)).status == 404)
@@ -80,8 +84,13 @@ async def main():
         check('the owner creates an exam and a notice', r.status == 200 and r2.status == 200, f'{r.status} {r2.status}')
         await v.fill('#username', 'saad.h'); await v.fill('#password', 'Trainee-pass-2026'); await v.click('#f button.pri'); await v.wait_for_timeout(2500)
         check('the approved trainee signs in with the password chosen at sign-up', await v.locator('#board').count() == 1, v.url)
-        dbg = await v.evaluate("(async()=>{let ex;try{ex=await api('/api/exams')}catch(e){ex=String(e)};return JSON.stringify({api:CAP.api,n:CONTENT.notices,bell:$('#bellN').outerHTML,ex}).slice(0,600)})()")
-        check('the notification bell shows the new notice', (await v.inner_text('#bellN')).strip() == '1', dbg)
+        check('the notification bell shows the new notice', (await v.inner_text('#bellN')).strip() == '1', await v.inner_text('#bellN'))
+        await v.evaluate("window.SAID=[]; speechSynthesis.speak=u=>SAID.push(u.text); clearInterval(NOTICE_POLL); NOTICE_POLL=null; NOTICE_EVERY=1000; watchNotices(); expLoad('ohm'); closeModal(); setRun(true)")
+        r3 = await pg.request.post(BASE + 'api/owner/content', data={'key': 'notices', 'value': [{'id': 'n1', 'title': 'تنبيه', 'text': 'اختبار اليوم', 'to': ['trainee'], 'at': 0, 'archived': False}, {'id': 'n2', 'title': 'تغيير موعد المعمل', 'text': 'الساعة العاشرة', 'to': ['trainee'], 'at': 0, 'archived': False}]}, headers=H)
+        await v.wait_for_timeout(3500)
+        live = await v.evaluate("[$('#bellN').textContent, SAID.slice(), !!(S.last&&S.last.el)]")
+        check('A notice published while the trainee runs an experiment arrives by itself: bell 2, spoken once, simulation still running', r3.status == 200 and live[0] == '2' and len(live[1]) == 1 and 'تغيير موعد المعمل' in live[1][0] and live[2], str(live))
+        await v.evaluate("setRun(false)")
         await v.evaluate("examsPanel()"); await v.wait_for_timeout(1200); await v.click('#modalB button.primary'); await v.wait_for_timeout(1500)
         await v.check('input[name="q0"][value="1"]'); await v.fill('input[name="q1"]', '0.0101'); await v.click('#exForm button[type=submit]'); await v.wait_for_timeout(1000)
         check('the trainee takes the exam in the lab and is graded 100% by the server', '100%' in await v.inner_text('#modalB'), await v.inner_text('#modalB'))

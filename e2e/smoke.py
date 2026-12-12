@@ -36,7 +36,7 @@ async def main():
         if WITH_API:
             await pg.goto(ROOT); check('the lab is unreachable before signing in (sent to /login)', pg.url.endswith('/login'), pg.url)
             body = await pg.inner_text('body')
-            check('login page: logo, user name, password, recovery link, sign-up request link (open by default), copyright', await pg.locator('.logo img').count() == 1 and await pg.locator('#username').count() == 1 and await pg.locator('[data-mode=forgot]').count() == 1 and await pg.locator('[data-mode=register]').count() == 0 and await pg.locator('[data-mode=signup]').count() == 1 and 'Copyright © RAKAN 2026' in body)
+            check('login page: logo, user name, password, recovery link, sign-up request link (open by default), copyright', await pg.locator('.logo img').count() == 1 and await pg.locator('#username').count() == 1 and await pg.locator('[data-mode=forgot]').count() == 1 and await pg.locator('[data-mode=register]').count() == 0 and await pg.locator('[data-mode=signup]').count() == 1 and 'Copyright © VEL 2026' in body)
             await pg.fill('#password', 'abc'); await pg.click('.eye'); check('show/hide password works', await pg.get_attribute('#password', 'type') == 'text')
             await pg.click('#lang'); check('language switches to English', 'Sign in' in await pg.inner_text('#title')); await pg.click('#lang')
             o = await (await b.new_context(viewport={'width': 1400, 'height': 900})).new_page(); o.on('pageerror', lambda e: errs.append('owner: ' + str(e)))

@@ -31,6 +31,29 @@ function renderHubBtn() {
   const b = $('#bellN'); if (b) { const n = unreadNotices().length; b.textContent = n || ''; b.style.display = n ? '' : 'none'; }
   const m = $('#muteLbl'); if (m) m.textContent = store.get('mute', false) ? hTx('تشغيل الأصوات', 'Sounds on') : hTx('كتم الأصوات', 'Mute sounds');
 }
+// a new notice: the bell counts it, a two-tone chime sounds and the browser reads the title aloud (unless muted).
+// Each notice is announced once per browser; the lab asks the server for new ones every 30 s while it is open.
+function announceNotices() {
+  const seen = new Set(hGet('seen', [])), fresh = unreadNotices().filter(n => !seen.has(n.id));
+  if (!fresh.length) return [];
+  hSet('seen', [...seen, ...fresh.map(n => n.id)].slice(-300));
+  const n = fresh.sort((a, b) => b.at - a.at)[0], ar = hAr();
+  toast((ar ? '🔔 إعلان جديد: ' : '🔔 New notice: ') + n.title);
+  if (!store.get('mute', false)) {
+    sfx('alert'); setTimeout(() => sfx('alert'), 260);
+    try {
+      const u = new SpeechSynthesisUtterance((ar ? 'إعلان جديد من إدارة المعمل: ' : 'New notice from the lab admins: ') + n.title);
+      u.lang = ar ? 'ar-SA' : 'en-US'; u.rate = 0.95; const v = speechSynthesis.getVoices().find(x => x.lang && x.lang.startsWith(ar ? 'ar' : 'en')); if (v) u.voice = v;
+      setTimeout(() => speechSynthesis.speak(u), 600);
+    } catch (e) {}
+  }
+  return fresh.map(n => n.id);
+}
+let NOTICE_POLL = null, NOTICE_EVERY = 30000;
+function watchNotices() {                                 // website mode only: the server is the source of notices
+  if (!CAP.api || NOTICE_POLL) return;
+  NOTICE_POLL = setInterval(async () => { if (document.hidden) return; try { const r = await api('/api/content'); if (Array.isArray(r.notices)) { CONTENT.notices = r.notices; renderHubBtn(); announceNotices(); } } catch (e) {} }, NOTICE_EVERY);
+}
 function noticesPanel() {
   const list = CONTENT.notices || [], read = new Set(hGet('read', []));
   modal(hTx('مركز الإشعارات', 'Notifications'), list.length ? list.slice().sort((a, b) => b.at - a.at).map(n => `<div class="ntc ${read.has(n.id) ? '' : 'new'}"><b>${esc(n.title)}</b><p>${esc(n.text).replace(/\n/g, '<br>')}</p>
@@ -87,48 +110,106 @@ function coursesPanel() {
 }
 
 // ---------- the media centre: a floating, resizable player that stays over the lab ----------
+const MEDIA = { local: new Map(), queue: [], qi: -1, yt: null };   // local files: blob address → name (this tab only, never uploaded)
 function mediaParse(url) {                                // → { kind, src } for sources that allow embedding; else kind 'link'
+  if (MEDIA.local.has(url)) return { kind: /^audio\//.test(MEDIA.local.get(url).type) ? 'audio' : 'file', src: url, local: true };
   let u; try { u = new URL(url); } catch (e) { return null; }
   if (u.protocol !== 'https:') return null;
   const yt = /(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([\w-]{11})/.exec(url);
-  if (yt) { const tm = +(u.searchParams.get('t') || '').replace(/s$/, '') || 0; return { kind: 'yt', src: `https://www.youtube-nocookie.com/embed/${yt[1]}?rel=0${tm ? '&start=' + tm : ''}` }; }
+  if (yt) { const tm = +(u.searchParams.get('t') || '').replace(/s$/, '') || 0; return { kind: 'yt', id: yt[1], src: `https://www.youtube-nocookie.com/embed/${yt[1]}?rel=0&enablejsapi=1${tm ? '&start=' + tm : ''}` }; }
   const vm = /vimeo\.com\/(?:video\/)?(\d+)/.exec(url); if (vm) return { kind: 'vimeo', src: `https://player.vimeo.com/video/${vm[1]}` };
-  if (/\.(mp4|webm|ogg|m4v)(\?|$)/i.test(u.pathname)) return { kind: 'file', src: url };
+  if (/\.(mp3|wav|m4a|aac|oga|opus|flac)(\?|$)/i.test(u.pathname)) return { kind: 'audio', src: url };
+  if (/\.(mp4|webm|ogg|ogv|m4v|mov)(\?|$)/i.test(u.pathname)) return { kind: 'file', src: url };
   return { kind: 'link', src: url };
 }
 function mediaPanel() {
-  const ar = hAr(), lib = CONTENT.media || [], fav = hGet('fav', []), hist = hGet('hist', []);
+  const ar = hAr(), lib = CONTENT.media || [], fav = hGet('fav', []), hist = hGet('hist', []), rate = hGet('rate', 1), auto = hGet('autoNext', true);
   const row = (m, rm) => `<div class="mrow"><button onclick='mediaPlay(${JSON.stringify(m.url)}, ${JSON.stringify(m.title || '')})'>▶</button><span>${esc(m.title || m.url)}${m.cat ? ` <small class="chip2">${esc(m.cat)}</small>` : ''}</span>
-    <button class="mini ${fav.some(f => f.url === m.url) ? 'fav' : ''}" title="${ar ? 'المفضلة' : 'Favourite'}" onclick='mediaFav(${JSON.stringify(m.url)}, ${JSON.stringify(m.title || '')})'>★</button>${rm ? `<button class="mini" onclick='mediaForget(${JSON.stringify(m.url)})'>✕</button>` : ''}</div>`;
-  modal(hTx('مركز الوسائط المتعددة', 'Media centre'), `<p class="hint">${ar ? 'الصق رابط يوتيوب أو فيميو أو رابط فيديو مباشر (https). يُعرض في نافذة عائمة تبقى فوق المعمل، أو بجانب البورد في وضع الشاشة المنقسمة. المصادر التي تمنع التضمين تُفتح خارجيًا. الفيديو الخارجي يحتاج إنترنت، ولا يصل إلى بيانات المعمل.' : 'Paste a YouTube, Vimeo or direct (https) video link. It plays in a floating window over the lab, or beside the board in split view. Sources that forbid embedding open outside. External video needs the internet and cannot reach lab data.'}</p>
-    <div class="row"><input id="mUrl" dir="ltr" style="flex:1" placeholder="https://www.youtube.com/watch?v=…"><button class="primary" onclick="mediaPlay($('#mUrl').value.trim(), '')">${ar ? 'تشغيل' : 'Play'}</button></div>
-    <h4>${ar ? 'مكتبة المعمل' : 'Lab library'}</h4>${lib.map(m => row(m)).join('') || `<p class="hint">${ar ? 'يضيف المالكون الروابط من لوحتهم.' : 'The owners add links from their dashboard.'}</p>`}
-    <h4>${ar ? 'المفضلة' : 'Favourites'}</h4>${fav.map(m => row(m, false)).join('') || '<p class="hint">—</p>'}
-    <h4>${ar ? 'سجل المشاهدة' : 'History'}</h4>${hist.slice(0, 15).map(m => row(m, true)).join('') || '<p class="hint">—</p>'}`);
+    <button class="mini ${fav.some(f => f.url === m.url) ? 'fav' : ''}" title="${ar ? 'المفضلة' : 'Favourite'}" onclick='mediaFav(${JSON.stringify(m.url)}, ${JSON.stringify(m.title || '')})'>★</button>${rm ? `<button class="mini" title="${ar ? 'حذف' : 'Remove'}" onclick='mediaForget(${JSON.stringify(m.url)})'>✕</button>` : ''}</div>`;
+  modal(hTx('مركز الوسائط المتعددة', 'Media centre'), `<p class="hint">${ar ? 'الصق رابط يوتيوب أو فيميو، أو رابط فيديو (MP4، WebM) أو صوت (MP3، WAV، M4A) مباشر، أو اختر ملفًا من جهازك. يعمل داخل المعمل في نافذة عائمة أو بجانب البورد، ولا يؤثر في المحاكاة (تعمل في خيط منفصل). الملف المحلي يُشغَّل من جهازك ولا يُرفع إلى الخادم. المقطع الذي يمنع صاحبُه تضمينه تظهر رسالة تخبرك بذلك مع زر لفتحه في موقعه.' : 'Paste a YouTube or Vimeo link, a direct video (MP4, WebM) or audio (MP3, WAV, M4A) link, or pick a file from your device. It plays inside the lab, floating or beside the board, without slowing the simulation (which runs in its own thread). A local file plays from your device and is never uploaded. A video whose owner blocks embedding shows a message and a button to open it on its site.'}</p>
+    <div class="row"><input id="mUrl" dir="ltr" style="flex:1" placeholder="https://www.youtube.com/watch?v=…  ·  https://…/lesson.mp4"><button class="primary" onclick="mediaPlay($('#mUrl').value.trim(), '')">${ar ? 'تشغيل' : 'Play'}</button></div>
+    <div class="row" style="margin-top:6px"><label class="row" style="gap:6px">${ar ? 'ملف من جهازك (فيديو أو صوت):' : 'A file on your device (video or audio):'} <input id="mFile" type="file" accept="video/*,audio/*" style="width:auto" onchange="mediaLocal(this.files[0])"></label></div>
+    <fieldset><legend>${ar ? 'إعدادات التشغيل' : 'Playback settings'}</legend><div class="row"><label class="row" style="gap:6px">${ar ? 'السرعة' : 'Speed'} <select id="mRateDef" onchange="hSet('rate', +this.value); mediaRate(+this.value)">${[0.5, 0.75, 1, 1.25, 1.5, 2].map(r => `<option value="${r}" ${r === rate ? 'selected' : ''}>${r}×</option>`).join('')}</select></label>
+      <label class="inl"><input type="checkbox" id="mAuto" ${auto ? 'checked' : ''} onchange="hSet('autoNext', this.checked)"> ${ar ? 'شغّل التالي في القائمة تلقائيًا' : 'Play the next item automatically'}</label></div></fieldset>
+    <h4>${ar ? 'مكتبة المعمل' : 'Lab library'} ${lib.length ? `<button class="mini" onclick="mediaQueue('lib')">▶ ${ar ? 'تشغيل القائمة' : 'Play all'}</button>` : ''}</h4>${lib.map(m => row(m)).join('') || `<p class="hint">${ar ? 'يضيف المالكون الروابط من لوحتهم.' : 'The owners add links from their dashboard.'}</p>`}
+    <h4>${ar ? 'المفضلة' : 'Favourites'} ${fav.length ? `<button class="mini" onclick="mediaQueue('fav')">▶ ${ar ? 'تشغيل القائمة' : 'Play all'}</button>` : ''}</h4>${fav.map(m => row(m, false)).join('') || '<p class="hint">—</p>'}
+    <h4>${ar ? 'آخر المقاطع' : 'Recently played'}</h4>${hist.slice(0, 15).map(m => row(m, true)).join('') || '<p class="hint">—</p>'}`);
 }
 function mediaFav(url, title) { const f = hGet('fav', []), i = f.findIndex(x => x.url === url); if (i >= 0) f.splice(i, 1); else f.unshift({ url, title }); hSet('fav', f.slice(0, 100)); mediaPanel(); }
-function mediaForget(url) { hSet('hist', hGet('hist', []).filter(x => x.url !== url)); mediaPanel(); }
-function mediaPlay(url, title) {
+function mediaForget(url) { hSet('hist', hGet('hist', []).filter(x => x.url !== url)); hSet('fav', hGet('fav', []).filter(x => x.url !== url)); mediaPanel(); }
+function mediaLocal(file) {
+  if (!file) return;
+  if (!/^(video|audio)\//.test(file.type)) return toast(hTx('اختر ملف فيديو أو صوت.', 'Choose a video or audio file.'));
+  const url = URL.createObjectURL(file); MEDIA.local.set(url, { name: file.name, type: file.type });
+  mediaPlay(url, file.name);
+}
+function mediaQueue(which) {
+  const list = which === 'fav' ? hGet('fav', []) : (CONTENT.media || []); if (!list.length) return;
+  MEDIA.queue = list.map(m => ({ url: m.url, title: m.title || '' })); MEDIA.qi = 0; mediaPlay(MEDIA.queue[0].url, MEDIA.queue[0].title, true);
+}
+function mediaNext(step = 1) {
+  const i = MEDIA.qi + step; if (i < 0 || i >= MEDIA.queue.length) return toast(hTx('نهاية القائمة', 'End of the list'));
+  MEDIA.qi = i; mediaPlay(MEDIA.queue[i].url, MEDIA.queue[i].title, true);
+}
+function mediaEnded() { if (hGet('autoNext', true) && MEDIA.qi >= 0 && MEDIA.qi < MEDIA.queue.length - 1) mediaNext(1); }
+function mediaPlay(url, title, fromQueue) {
   const m = mediaParse(url), ar = hAr();
   if (!m) return toast(ar ? 'رابط غير صالح: يجب أن يبدأ بـ https://' : 'Invalid link: it must start with https://');
-  hSet('hist', [{ url, title }, ...hGet('hist', []).filter(x => x.url !== url)].slice(0, 50));
-  if (m.kind === 'link') { window.open(url, '_blank', 'noopener,noreferrer'); return toast(ar ? 'هذا المصدر لا يدعم التشغيل داخل الموقع؛ فُتح في نافذة خارجية.' : 'This source cannot play inside the site; it opened outside.'); }
+  if (!fromQueue) { MEDIA.queue = []; MEDIA.qi = -1; }
+  if (!m.local) hSet('hist', [{ url, title }, ...hGet('hist', []).filter(x => x.url !== url)].slice(0, 50));   // a local file's address dies with the tab: not kept
+  if (m.kind === 'link') { window.open(url, '_blank', 'noopener,noreferrer'); return toast(ar ? 'هذا المصدر لا يدعم التشغيل داخل الموقع؛ فُتح في نافذة خارجية.' : 'This source cannot play inside the site; it opened in a new window.'); }
   closeModal();
   let w = $('#mPlayer');
   if (!w) {
     w = document.createElement('div'); w.id = 'mPlayer'; w.className = 'mfloat';
-    w.innerHTML = `<div class="mbar"><b id="mTitle"></b><span class="sp"></span><button class="mini" title="${ar ? 'تصغير' : 'Minimise'}" onclick="mediaDock('min')">▁</button><button class="mini" title="${ar ? 'شاشة منقسمة' : 'Split view'}" onclick="mediaDock('split')">◧</button>
-      <button class="mini" title="${ar ? 'تثبيت في الزاوية' : 'Snap to corner'}" onclick="mediaDock('corner')">◲</button><button class="mini" title="${ar ? 'تكبير' : 'Maximise'}" onclick="mediaDock('max')">□</button><button class="mini" title="${ar ? 'إغلاق' : 'Close'}" onclick="mediaClose()">✕</button></div><div class="mbody"></div>`;
+    w.innerHTML = `<div class="mbar"><b id="mTitle"></b><span class="sp"></span><button class="mini" title="${ar ? 'تصغير' : 'Minimise'}" onclick="mediaDock('min')">▁</button><button class="mini" title="${ar ? 'شاشة منقسمة بجانب البورد' : 'Split view beside the board'}" onclick="mediaDock('split')">◧</button>
+      <button class="mini" title="${ar ? 'تثبيت في الزاوية' : 'Snap to corner'}" onclick="mediaDock('corner')">◲</button><button class="mini" title="${ar ? 'تكبير' : 'Maximise'}" onclick="mediaDock('max')">□</button><button class="mini" title="${ar ? 'إغلاق' : 'Close'}" onclick="mediaClose()">✕</button></div>
+      <div class="mbody"></div><div class="mctl"></div>`;
     document.body.appendChild(w); mediaDrag(w);
   }
   w.querySelector('#mTitle').textContent = title || url;
-  const key = 'pos:' + url, start = hGet(key, 0);
-  w.querySelector('.mbody').innerHTML = m.kind === 'file' ? `<video controls preload="metadata" src="${esc(m.src)}"></video>`
-    : `<iframe src="${esc(m.src)}" title="${esc(title || 'video')}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" sandbox="allow-scripts allow-same-origin allow-presentation allow-popups"></iframe>`;
-  const v = w.querySelector('video');
-  if (v) { v.addEventListener('loadedmetadata', () => { if (start && start < v.duration - 5) v.currentTime = start; }); v.addEventListener('timeupdate', () => { if (Math.round(v.currentTime) % 5 === 0) hSet(key, v.currentTime); }); }
+  const key = 'pos:' + url, start = m.local ? 0 : hGet(key, 0), body = w.querySelector('.mbody');
+  w.classList.toggle('maudio', m.kind === 'audio'); MEDIA.yt = null;
+  body.innerHTML = m.kind === 'file' ? `<video controls autoplay preload="metadata" src="${esc(m.src)}"></video>`
+    : m.kind === 'audio' ? `<div class="maud">♪ <span>${esc(title || url)}</span></div><audio controls autoplay preload="metadata" src="${esc(m.src)}"></audio>`
+    : `<iframe src="${esc(m.src)}${m.kind === 'yt' ? '&origin=' + encodeURIComponent(location.origin) : ''}" title="${esc(title || 'video')}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" sandbox="allow-scripts allow-same-origin allow-presentation allow-popups"></iframe>`;
+  const q = MEDIA.qi >= 0 && MEDIA.queue.length > 1;
+  w.querySelector('.mctl').innerHTML = `${q ? `<button class="mini" title="${ar ? 'السابق' : 'Previous'}" onclick="mediaNext(-1)">⏮</button>` : ''}<button class="mini" title="${ar ? 'رجوع 10 ثوانٍ' : 'Back 10 s'}" onclick="mediaSeek(-10)">−10</button><button class="mini" title="${ar ? 'تشغيل / إيقاف مؤقت' : 'Play / pause'}" onclick="mediaToggle()">⏯</button><button class="mini" title="${ar ? 'تقديم 10 ثوانٍ' : 'Forward 10 s'}" onclick="mediaSeek(10)">+10</button>${q ? `<button class="mini" title="${ar ? 'التالي' : 'Next'}" onclick="mediaNext(1)">⏭</button><small>${MEDIA.qi + 1}/${MEDIA.queue.length}</small>` : ''}
+    <select id="mRate" title="${ar ? 'السرعة' : 'Speed'}" onchange="mediaRate(+this.value)">${[0.5, 0.75, 1, 1.25, 1.5, 2].map(r => `<option value="${r}" ${r === hGet('rate', 1) ? 'selected' : ''}>${r}×</option>`).join('')}</select>${m.kind !== 'audio' ? `<button class="mini" title="${ar ? 'ملء الشاشة' : 'Full screen'}" onclick="mediaFull()">⛶</button>` : ''}${m.kind === 'yt' || m.kind === 'vimeo' ? `<button class="mini" title="${ar ? 'فتح في موقعه' : 'Open on its site'}" onclick="window.open(${esc(JSON.stringify(url))}, '_blank', 'noopener,noreferrer')">↗</button>` : ''}`;
+  const v = body.querySelector('video, audio');
+  if (v) {
+    v.playbackRate = hGet('rate', 1);
+    v.addEventListener('loadedmetadata', () => { if (start && start < v.duration - 5) v.currentTime = start; });
+    if (!m.local) v.addEventListener('timeupdate', () => { if (Math.round(v.currentTime) % 5 === 0) hSet(key, v.currentTime); });
+    v.addEventListener('ended', () => { hSet(key, 0); mediaEnded(); });
+    v.addEventListener('error', () => mediaFail(url, ar ? 'تعذّر تشغيل هذا الملف: الرابط لا يعمل أو صيغة غير مدعومة في هذا المتصفح.' : 'This file cannot play: the link is broken or the format is not supported by this browser.'));
+  }
+  if (m.kind === 'yt') {                                  // the official embed's own message channel: errors, end, speed, seeking
+    const f = body.querySelector('iframe'); MEDIA.yt = { win: null, t: 0, id: m.id, url };
+    f.addEventListener('load', () => { MEDIA.yt && (MEDIA.yt.win = f.contentWindow); ytCmd('listening'); setTimeout(() => ytCmd('setPlaybackRate', [hGet('rate', 1)]), 800); });
+  }
   mediaDock(store.get('mDock', 'corner'));
 }
+function ytCmd(func, args = []) {
+  const y = MEDIA.yt; if (!y || !y.win) return;
+  y.win.postMessage(JSON.stringify(func === 'listening' ? { event: 'listening', id: 'vel' } : { event: 'command', func, args }), 'https://www.youtube-nocookie.com');
+}
+window.addEventListener('message', e => {                // only messages from the embedded YouTube player are read
+  const y = MEDIA.yt; if (!y || e.origin !== 'https://www.youtube-nocookie.com' || !y.win || e.source !== y.win) return;
+  let d; try { d = JSON.parse(e.data); } catch (x) { return; }
+  if (d.event === 'infoDelivery' && d.info) { if (typeof d.info.currentTime === 'number') y.t = d.info.currentTime; if (d.info.playerState === 0) mediaEnded(); }
+  if (d.event === 'onStateChange' && d.info === 0) mediaEnded();
+  if (d.event === 'onError') mediaFail(y.url, [101, 150].includes(+d.info) ? hTx('صاحب هذا المقطع منع تشغيله داخل المواقع الأخرى. يمكنك فتحه على YouTube.', 'The owner of this video does not allow it to play on other sites. You can open it on YouTube.') : hTx('المقطع غير متاح (حُذف أو خاص أو الرابط غير صحيح).', 'The video is not available (removed, private or a wrong link).'));
+});
+function mediaFail(url, msg) {
+  const b = $('#mPlayer .mbody'); if (!b) return;
+  b.innerHTML = `<div class="mfail"><p>${esc(msg)}</p>${/^https:/.test(url) ? `<button class="primary" onclick="window.open(${esc(JSON.stringify(url))}, '_blank', 'noopener,noreferrer')">${hTx('فتح في موقعه الأصلي', 'Open on its own site')} ↗</button>` : ''}</div>`;
+}
+function mediaEl() { return $('#mPlayer video, #mPlayer audio'); }
+function mediaSeek(s) { const v = mediaEl(); if (v) v.currentTime = Math.max(0, Math.min((v.duration || 0) - 0.1, v.currentTime + s)); else if (MEDIA.yt) ytCmd('seekTo', [Math.max(0, MEDIA.yt.t + s), true]); }
+function mediaToggle() { const v = mediaEl(); if (v) { v.paused ? v.play() : v.pause(); } else if (MEDIA.yt) { MEDIA.yt.paused = !MEDIA.yt.paused; ytCmd(MEDIA.yt.paused ? 'pauseVideo' : 'playVideo'); } }
+function mediaRate(r) { const v = mediaEl(); if (v) v.playbackRate = r; else ytCmd('setPlaybackRate', [r]); const sel = $('#mRate'); if (sel) sel.value = String(r); }
+function mediaFull() { const el = $('#mPlayer video, #mPlayer iframe'); if (el && el.requestFullscreen) el.requestFullscreen().catch(() => toast(hTx('ملء الشاشة غير متاح هنا', 'Full screen is not available here'))); }
 function mediaDock(mode) {
   const w = $('#mPlayer'); if (!w) return;
   if (mode === 'min') { w.classList.toggle('mmin'); return; }
@@ -139,7 +220,7 @@ function mediaDock(mode) {
   if (mode !== 'max') store.set('mDock', mode);
   window.dispatchEvent(new Event('resize'));
 }
-function mediaClose() { const w = $('#mPlayer'); if (w) w.remove(); document.body.classList.remove('msplitOn'); window.dispatchEvent(new Event('resize')); }
+function mediaClose() { const w = $('#mPlayer'); if (w) w.remove(); MEDIA.yt = null; MEDIA.queue = []; MEDIA.qi = -1; document.body.classList.remove('msplitOn'); window.dispatchEvent(new Event('resize')); }
 function mediaDrag(w) {                                   // drag by the title bar; the window keeps inside the screen
   const bar = w.querySelector('.mbar'); let s = null;
   bar.addEventListener('pointerdown', e => { if (e.target.closest('button') || w.classList.contains('msplit') || w.classList.contains('mmax')) return; const r = w.getBoundingClientRect(); s = { x: e.clientX - r.left, y: e.clientY - r.top }; bar.setPointerCapture(e.pointerId); });
@@ -245,7 +326,7 @@ function glossPanel(tab = 'gloss') {
 // ---------- about the project and its owners ----------
 function aboutProject() {
   const ar = hAr(), I = IDENT;
-  modal(hTx('عن المشروع', 'About the project'), `<div class="logoSlot"><img src="__LOGO__" alt="TVTC"></div><h3>${I[S.lang].app}</h3>
+  modal(hTx('عن المشروع', 'About the project'), `<div class="row" style="gap:14px;align-items:center"><img src="__VEL__" alt="VEL 2026" style="width:110px;height:110px"><div class="logoSlot"><img src="__LOGO__" alt="TVTC"></div></div><h3>${I[S.lang].app}</h3>
     <p>${ar ? 'مختبر هندسي افتراضي للكهرباء والإلكترونيات والدوائر الرقمية: خمسة بوردات بعرضين مسطح وثلاثي الأبعاد مرتبطين بالدائرة نفسها، ومحرك محاكاة حقيقي (MNA) مقارن بـ ngspice، وأجهزة قياس ومصادر تغذية ومولد إشارات مرتبطة بالمحاكاة، وتجارب مقررات تُفحص آليًا، واختبارات وتقارير ومركز وسائط ولوحة إدارة للمالكين.' : 'A virtual laboratory for electrical, electronic and digital circuits: five boards in flat and 3D views tied to the same circuit, a real MNA simulator checked against ngspice, instruments, supplies and a function generator driven by the simulation, course experiments checked automatically, exams, reports, a media centre and an owners’ dashboard.'}</p>
     <p>${ar ? 'المحاكاة والحاسبات والمراجع تعمل دون إنترنت؛ الفيديو الخارجي يحتاج اتصالًا، والمتدرب الآلي يحتاج الخادم (أو نموذجًا محليًا عليه).' : 'The simulation, calculators and reference work offline; external video needs a connection, and the assistant needs the server (or a local model on it).'}</p>
     <p><b>${ar ? 'الإصدار' : 'Version'}:</b> <span dir="ltr">${esc(I.build)}</span></p>

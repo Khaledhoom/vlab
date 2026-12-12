@@ -21,7 +21,7 @@ const SEC = { 'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'r
 const json = (status, body, cookie) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...SEC, ...(cookie ? { 'set-cookie': cookie } : {}) } });
 const redirect = (to, cookie) => new Response(null, { status: 302, headers: { location: to, 'cache-control': 'no-store', ...SEC, ...(cookie ? { 'set-cookie': cookie } : {}) } });
 const page = (status, title, html) => new Response(`<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title>
-<body style="font:16px Tahoma,sans-serif;margin:40px;line-height:1.8;background:#11161d;color:#e8edf3">${html}<hr style="border-color:#2a3441"><p dir="ltr" style="color:#8b97a6">Copyright © RAKAN 2026 — All Rights Reserved.</p></body></html>`,
+<body style="font:16px Tahoma,sans-serif;margin:40px;line-height:1.8;background:#11161d;color:#e8edf3">${html}<hr style="border-color:#2a3441"><p dir="ltr" style="color:#8b97a6">Copyright © VEL 2026 — All Rights Reserved.</p></body></html>`,
   { status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', ...SEC } });
 const notFound = () => page(404, '404', '<h2>404</h2><p><a style="color:#7fb2ff" href="/">الصفحة الرئيسية</a></p>');
 async function strictCSP(html) {                    // pages with no inline handlers run only their own scripts, named by hash

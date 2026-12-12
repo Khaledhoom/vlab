@@ -20,3 +20,13 @@
 | RC low-pass |H| @1 kHz | 0.846733 | 0.846733 | 0.000% | PASS |
 | RC low-pass phase @1 kHz (deg) | -32.1419 | -32.1419 | 0.000% | PASS |
 | RC low-pass |H| @10 kHz | 0.157177 | 0.157177 | 0.000% | PASS |
+| Single resistor I | 0.00255319 | 0.00255319 | 0.000% | PASS |
+| Series R: V across R2 | 3.38462 | 3.38462 | 0.000% | PASS |
+| Series R: current | 0.00153846 | 0.00153846 | 0.000% | PASS |
+| Parallel R: total current | 0.0166731 | 0.0166731 | 0.000% | PASS |
+| RL step i(τ) | 0.0632121 | 0.0632121 | 0.000% | PASS |
+| Full-wave Vpeak | 11.3315 | 11.3315 | 0.000% | PASS |
+| Full-wave Vdc (mean) | 7.01389 | 7.01399 | 0.001% | PASS |
+| Voltage doubler Vout (mean) | 18.1873 | 18.1874 | 0.000% | PASS |
+| DC sweep diode I @ 1 V | 0.00382543 | 0.00382393 | 0.039% | PASS |
+| DC sweep diode I @ 2 V | 0.0132418 | 0.0132412 | 0.005% | PASS |

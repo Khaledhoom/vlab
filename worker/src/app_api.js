@@ -117,7 +117,7 @@ export async function appRoutes(req, env, ctx, p, b) {
       if (reply) replies.push({ text: reply, t: now(), by: u.name });
       await env.DB.prepare('UPDATE tickets SET status=?, replies=? WHERE no=?').bind(b.status, JSON.stringify(replies), t.no).run();
       await audit(env, ctx, 'ticket_update', t.no, 'ok', `${t.status} → ${b.status}${reply ? ' + reply' : ''}`);
-      if (t.email && (reply || t.status !== b.status)) await sendMail(env, [t.email], `[${t.no}] ${t.title}`, `Status: ${b.status}\n\n${reply}\n\nCopyright © RAKAN 2026 — All Rights Reserved.`);
+      if (t.email && (reply || t.status !== b.status)) await sendMail(env, [t.email], `[${t.no}] ${t.title}`, `Status: ${b.status}\n\n${reply}\n\nCopyright © VEL 2026 — All Rights Reserved.`);
       return [200, { ok: true }];
     }
     if (m === 'GET' && p === '/api/staff/tests') {

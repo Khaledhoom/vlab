@@ -2,33 +2,52 @@
 <html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><title>تسجيل الدخول — المعمل الهندسي الافتراضي المتكامل</title>
 <style>/*COMMON*/
-main{max-width:430px;margin:0 auto;padding:28px 16px}.head{text-align:center;margin-bottom:16px}.head h1{font-size:20px;margin:12px 0 2px}.head small{color:#8b97a6}.hello{text-align:center;font-size:22px;font-weight:700;margin:4px 0 16px;color:var(--acc,#2f6fd6)}
-.pw{position:relative}.pw input{padding-inline-end:76px}.pw button{position:absolute;inset-inline-end:5px;top:5px;padding:4px 10px;font-size:13px}
-.links{display:flex;justify-content:space-between;margin-top:12px;font-size:14px;flex-wrap:wrap;gap:6px}.chk{display:flex;gap:8px;align-items:flex-start;margin-top:12px}.chk input{width:auto;margin-top:5px}
-button.pri{width:100%;margin-top:16px;padding:11px}.lang{position:absolute;top:12px;inset-inline-start:12px}
+html,body{background:#090c11}
+body::before,body::after{content:"";position:fixed;top:0;bottom:0;width:50%;pointer-events:none;background-size:auto 100%;background-repeat:no-repeat}
+body::before{left:0;background-image:url(__BGL__);background-position:left center;-webkit-mask-image:linear-gradient(90deg,#000 40vh,transparent 64vh);mask-image:linear-gradient(90deg,#000 40vh,transparent 64vh)}
+body::after{right:0;background-image:url(__BGR__);background-position:right center;-webkit-mask-image:linear-gradient(270deg,#000 40vh,transparent 64vh);mask-image:linear-gradient(270deg,#000 40vh,transparent 64vh)}
+main{position:relative;z-index:1;max-width:440px;margin:0 auto;padding:28px 16px}
+.card{background:linear-gradient(180deg,rgba(38,44,55,.9),rgba(24,28,36,.92));border:1px solid rgba(222,190,120,.28);border-radius:22px;padding:22px 30px 18px;box-shadow:0 0 0 1px rgba(255,255,255,.04) inset,0 18px 60px rgba(0,0,0,.6),0 0 40px rgba(201,154,60,.12);backdrop-filter:blur(8px)}
+.vel{display:block;width:150px;height:150px;margin:0 auto 6px;filter:drop-shadow(0 4px 14px rgba(201,154,60,.35))}
+.head{text-align:center}.head h1{font-size:21px;margin:0;color:#f3f5f8}.head small{color:#b9c2cd;font-size:12.5px;display:block;margin-top:2px}
+.hello{text-align:center;font-size:25px;font-weight:700;margin:14px 0 10px;color:#38b6ff;text-shadow:0 0 18px rgba(56,182,255,.35)}
+.sep{display:flex;align-items:center;gap:12px;margin:6px 0 4px;color:#e8edf3;font-weight:700;font-size:16px}.sep::before,.sep::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.22),transparent)}
+#title{display:none}
+input,select,textarea{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.16);border-radius:10px;padding:11px 12px}
+label{color:#dfe5ec}
+.pw{position:relative}.pw input{padding-inline-end:76px}.pw button{position:absolute;inset-inline-end:6px;top:6px;padding:4px 10px;font-size:13px;background:transparent;border:0;color:#b9c2cd}
+.links{display:flex;justify-content:center;margin-top:14px;font-size:14px;flex-wrap:wrap;gap:6px 10px;color:#7d8794}.links a{color:#dfe5ec;text-decoration:none}.links a:hover{text-decoration:underline}
+.chk{display:flex;gap:8px;align-items:flex-start;margin-top:12px;color:#dfe5ec;font-size:14px}.chk input{width:auto;margin-top:5px}
+button.pri{width:100%;margin-top:16px;padding:12px;font-size:16px;font-weight:700;border:0;color:#fff;background:linear-gradient(90deg,#c9963a,#5a7fd0 55%,#2f6fe0);box-shadow:0 0 22px rgba(47,111,224,.35)}
+[dir=ltr] button.pri{background:linear-gradient(90deg,#2f6fe0,#5a7fd0 45%,#c9963a)}
+button.pri:hover{filter:brightness(1.1)}
+.foot a{color:#b9c2cd;text-decoration:none}.foot a:hover{text-decoration:underline}.foot{border-top:1px solid rgba(255,255,255,.12);margin-top:16px;padding-top:10px;text-align:center}.foot .copy{margin:0;font-size:12.5px;color:#b9c2cd}.foot .copy+.copy{margin-top:2px}
+.org{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:10px;color:#9aa4b0;font-size:12px}.org .logo{padding:3px 6px;border-radius:8px}.org .logo img{height:30px}
+.lang{position:absolute;top:12px;inset-inline-start:12px;z-index:2;background:rgba(20,24,31,.8)}
+@media (max-width:820px){body::before,body::after{display:none}main{padding-top:60px}.card{padding:18px 18px 14px}}
 </style></head>
 <body><button class="lang" id="lang" type="button">English</button>
-<main><div class="head"><div class="logo"><img src="__LOGO__" alt="TVTC"></div><h1 data-t="app"></h1><small data-t="sub"></small></div><p class="hello" data-t="hello"></p>
-<div class="card"><h2 id="title" style="margin:0 0 6px;font-size:18px"></h2><div id="msg" role="alert" aria-live="polite"></div>
-<form id="f" novalidate></form></div>
-<p class="copy" dir="ltr">Copyright © RAKAN 2026<br>All Rights Reserved.</p>
-<p class="copy"><a href="/terms" data-t="terms"></a> · <span data-t="indep"></span></p></main>
+<main><div class="card"><div class="head"><img class="vel" src="__VEL__" alt="VEL 2026"><h1 data-t="app"></h1><small data-t="sub"></small></div><p class="hello" data-t="hello"></p>
+<p class="sep"><span id="sepT"></span></p><h2 id="title"></h2><div id="msg" role="alert" aria-live="polite"></div>
+<form id="f" novalidate></form>
+<div class="foot"><p class="copy" dir="ltr">Copyright © VEL 2026 — All Rights Reserved.</p><p class="copy"><a href="/terms" data-t="terms"></a> • <span data-t="indep"></span></p>
+<div class="org"><div class="logo"><img src="__LOGO__" alt="TVTC"></div><span data-t="org"></span></div></div></div></main>
 <script>
 const T = {
-  ar: { hello: 'أهلاً بك يا مهندس', app: 'المعمل الهندسي الافتراضي المتكامل', sub: 'Virtual Electrical and Electronics Engineering Laboratory', login: 'تسجيل الدخول', forgot: 'نسيت كلمة المرور؟', reset: 'تعيين كلمة مرور جديدة', mfa: 'التحقق بخطوتين', change: 'اختر كلمة مرورك', signup: 'إنشاء حساب جديد', remember: 'تذكرني على هذا الجهاز (جهازك الشخصي فقط)', fullname: 'الاسم الثلاثي', email: 'البريد الإلكتروني (اختياري)', newUser: 'اسم المستخدم (حروف إنجليزية صغيرة وأرقام)', ask: 'إرسال الطلب',
+  ar: { hello: 'أهلاً بك يا مهندس', org: 'المؤسسة العامة للتدريب التقني والمهني', app: 'المعمل الهندسي الافتراضي المتكامل', sub: 'Virtual Electrical and Electronics Engineering Laboratory', login: 'تسجيل الدخول', forgot: 'نسيت كلمة المرور؟', reset: 'تعيين كلمة مرور جديدة', mfa: 'التحقق بخطوتين', change: 'اختر كلمة مرورك', signup: 'إنشاء حساب جديد', remember: 'تذكرني على هذا الجهاز (جهازك الشخصي فقط)', fullname: 'الاسم الثلاثي', email: 'البريد الإلكتروني (اختياري)', newUser: 'اسم المستخدم (حروف إنجليزية صغيرة وأرقام)', ask: 'إرسال الطلب',
     signupInfo: 'يُنشأ الحساب بصفة متدرب بعد موافقة إدارة المعمل، وتدخل بعدها بكلمة المرور التي تختارها هنا.', signupSent: 'وصل طلبك. ستتمكن من الدخول بعد موافقة الإدارة.', newAcct: 'ليس لديك حساب؟ أنشئ حسابًا',
     user: 'اسم المستخدم', userHint: 'كما أعطتك الإدارة', ident: 'اسم المستخدم أو البريد المؤكَّد', pw: 'كلمة المرور', cur: 'كلمة المرور المؤقتة (من الإدارة)', pw1: 'كلمة المرور الجديدة', pw2: 'تأكيد كلمة المرور', show: 'إظهار', hide: 'إخفاء', go: 'دخول', send: 'إرسال رابط الاستعادة', save: 'حفظ والدخول إلى المعمل', verify: 'تحقق',
     code: 'رمز التطبيق (6 أرقام)', toLogin: 'العودة إلى تسجيل الدخول', agree: 'أوافق على <a href="/terms" target="_blank">شروط الاستخدام وسياسة الخصوصية</a>',
-    noAcct: 'الحسابات تُنشئها إدارة المعمل؛ ليس لديك حساب؟ راجع المشرف.', rules: '10 أحرف على الأقل، حروف وأرقام، ولا تحتوي اسم المستخدم.', terms: 'الشروط والخصوصية', indep: 'مشروع مستقل؛ الشعار لا يعني اعتماد المؤسسة',
+    noAcct: 'الحسابات تُنشئها إدارة المعمل؛ ليس لديك حساب؟ راجع المشرف.', rules: '10 أحرف على الأقل، حروف وأرقام، ولا تحتوي اسم المستخدم.', terms: 'الشروط والخصوصية', indep: 'مشروع مستقل',
     changeInfo: 'هذه أول مرة تدخل أو أعادت الإدارة تعيين كلمة مرورك: اختر كلمة مرور خاصة بك قبل المتابعة.', forgotInfo: 'تُرسل الاستعادة إلى البريد المؤكَّد في حسابك فقط. إن لم يكن لحسابك بريد فاطلب من الإدارة كلمة مرور مؤقتة جديدة.',
     sentForgot: 'إذا كان للحساب بريد مؤكَّد فستصله رسالة برابط صالح 30 دقيقة. وإلا فاطلب من الإدارة كلمة مرور مؤقتة.',
     verified: 'تم تأكيد بريدك. يمكنك الآن الدخول به أو باسم المستخدم.', badlink: 'الرابط غير صالح أو منتهي أو استُخدم من قبل. اطلب رابطًا جديدًا.', resetOk: 'تم تعيين كلمة المرور وإنهاء الجلسات القديمة. سجّل الدخول بكلمتك الجديدة.',
     need: 'أكمل الحقول المطلوبة.', mismatch: 'تأكيد كلمة المرور لا يطابق.', net: 'تعذّر الاتصال بالخادم. تحقق من الإنترنت وحاول مجددًا.', mfaInfo: 'افتح تطبيق المصادقة واكتب الرمز الظاهر لحساب VLab.' },
-  en: { hello: 'Welcome, engineer', app: 'Virtual Electrical and Electronics Engineering Laboratory', sub: 'المعمل الهندسي الافتراضي المتكامل', login: 'Sign in', forgot: 'Forgot password?', reset: 'Set a new password', mfa: 'Two-step verification', change: 'Choose your password', signup: 'Create an account', remember: 'Remember me on this device (your own device only)', fullname: 'Full name', email: 'E-mail (optional)', newUser: 'User name (lowercase letters and digits)', ask: 'Send request',
+  en: { hello: 'Welcome, engineer', org: 'Technical and Vocational Training Corporation', app: 'Virtual Electrical and Electronics Engineering Laboratory', sub: 'المعمل الهندسي الافتراضي المتكامل', login: 'Sign in', forgot: 'Forgot password?', reset: 'Set a new password', mfa: 'Two-step verification', change: 'Choose your password', signup: 'Create an account', remember: 'Remember me on this device (your own device only)', fullname: 'Full name', email: 'E-mail (optional)', newUser: 'User name (lowercase letters and digits)', ask: 'Send request',
     signupInfo: 'The account is created as a trainee once the lab admins approve it; you then sign in with the password you choose here.', signupSent: 'Your request arrived. You can sign in once the admins approve it.', newAcct: 'No account? Create one',
     user: 'User name', userHint: 'as given by the lab admins', ident: 'User name or confirmed e-mail', pw: 'Password', cur: 'Temporary password (from the admins)', pw1: 'New password', pw2: 'Confirm password', show: 'Show', hide: 'Hide', go: 'Sign in', send: 'Send reset link', save: 'Save and enter the lab', verify: 'Verify',
     code: 'App code (6 digits)', toLogin: 'Back to sign in', agree: 'I accept the <a href="/terms" target="_blank">terms of use and privacy policy</a>',
-    noAcct: 'Accounts are created by the lab admins; no account? Ask your supervisor.', rules: 'At least 10 characters, letters and digits, not containing your user name.', terms: 'Terms and privacy', indep: 'Independent project; the logo does not imply TVTC endorsement',
+    noAcct: 'Accounts are created by the lab admins; no account? Ask your supervisor.', rules: 'At least 10 characters, letters and digits, not containing your user name.', terms: 'Terms and privacy', indep: 'Independent project',
     changeInfo: 'First sign-in, or the admins reset your password: choose your own password to continue.', forgotInfo: 'Recovery goes only to the confirmed e-mail of your account. Without one, ask the admins for a new temporary password.',
     sentForgot: 'If the account has a confirmed e-mail, a link valid for 30 minutes was sent. Otherwise ask the admins for a temporary password.',
     verified: 'Your e-mail is confirmed. You can now sign in with it or with your user name.', badlink: 'The link is invalid, expired or already used. Ask for a new one.', resetOk: 'Password set and old sessions ended. Sign in with the new password.',
@@ -46,10 +65,10 @@ function render() {
   document.documentElement.lang = L; document.documentElement.dir = L === 'ar' ? 'rtl' : 'ltr';
   document.querySelectorAll('[data-t]').forEach(e => e.textContent = t(e.dataset.t)); $('#lang').textContent = L === 'ar' ? 'English' : 'العربية';
   const link = (m, k) => `<a href="#" data-mode="${m}">${t(k)}</a>`;
-  $('#title').textContent = t(mode);
+  $('#title').textContent = t(mode); $('#sepT').textContent = t(mode);
   f.innerHTML = {
     login: field('username', 'text', 'user', `autocomplete="username" dir="ltr" autocapitalize="none" spellcheck="false" placeholder="${t('userHint')}"`) + field('password', 'password', 'pw', 'autocomplete="current-password" dir="ltr"') +
-      `<div class="chk"><input id="remember" name="remember" type="checkbox"${remember ? ' checked' : ''}><label for="remember" style="margin:0">${t('remember')}</label></div><button class="pri" type="submit">${t('go')}</button><div class="links">${link('forgot', 'forgot')}${signupOpen ? ' · ' + link('signup', 'newAcct') : ''}</div>${signupOpen ? '' : `<p class="hint">${t('noAcct')}</p>`}`,
+      `<div class="chk"><input id="remember" name="remember" type="checkbox"${remember ? ' checked' : ''}><label for="remember" style="margin:0">${t('remember')}</label></div><button class="pri" type="submit">${t('go')}</button><div class="links">${link('forgot', 'forgot')}${signupOpen ? ' • ' + link('signup', 'newAcct') : ''}</div>${signupOpen ? '' : `<p class="hint">${t('noAcct')}</p>`}`,
     signup: `<p class="hint">${t('signupInfo')}</p>` + field('name', 'text', 'fullname', 'autocomplete="name" maxlength="80"') + field('username', 'text', 'newUser', 'autocomplete="username" dir="ltr" autocapitalize="none" spellcheck="false" maxlength="32"') +
       `<label for="email">${t('email')}</label><input id="email" name="email" type="email" dir="ltr" autocomplete="email">` + field('password', 'password', 'pw1', 'autocomplete="new-password" dir="ltr"') + `<div class="hint">${t('rules')}</div>` +
       field('confirm', 'password', 'pw2', 'autocomplete="new-password" dir="ltr"') + `<input name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px">` +

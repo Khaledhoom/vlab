@@ -6,7 +6,7 @@ import { signup } from './learn.js';
 import { now, sha256, b32, clean, normEmail, normUser, EMAIL_RE, fail, hashPw, checkPw, pwProblem, totpCheck, limited, newSession, sessionCookie, revokeUser, newToken, useToken, audit, sendMail, mailReady, siteURL, isManager, activeUsers, unhit } from './core.js';
 
 const GENERIC_LOGIN = 'اسم المستخدم أو كلمة المرور غير صحيحة — Wrong user name or password';
-const FOOT = '\n\nCopyright © RAKAN 2026 — All Rights Reserved.';
+const FOOT = '\n\nCopyright © VEL 2026 — All Rights Reserved.';
 const findUser = (env, ident) => ident.includes('@')
   ? env.DB.prepare('SELECT * FROM users WHERE email=? AND verified_at IS NOT NULL AND status<>\'deleted\'').bind(normEmail(ident)).first()
   : env.DB.prepare('SELECT * FROM users WHERE username=? AND status<>\'deleted\'').bind(normUser(ident)).first();

@@ -77,6 +77,35 @@ const D4007 = { IS: 7.02767e-9, N: 1.80803, RS: 0.0341512 }, DM = '.model D4007 
   const r = spice('V1 1 0 DC 0 AC 1\nR1 1 2 1k\nC1 2 0 100n\n.control\nac lin 1 1k 1k\nprint vm(2) vp(2)\nac lin 1 10k 10k\nlet m2=vm(2)\nprint m2\n.endc');
   cmp('RC low-pass |H| @1 kHz', res[0][0], r['vm(2)'], 1e-4); cmp('RC low-pass phase @1 kHz (deg)', res[0][1], r['vp(2)'] * 180 / Math.PI, 1e-3); cmp('RC low-pass |H| @10 kHz', res[1][0], r.m2, 1e-4); }
 
+// 11 one resistor across a source (Ohm's law)
+{ const x = new Sim({ N: 2, elements: [VS('v', 1, 0, DC(12)), { id: 'r', type: 'R', n: [1, 0], p: { R: 4700 } }] }).op();
+  const r = spice('V1 1 0 DC 12\nR1 1 0 4.7k\n.control\nop\nlet i1=-i(V1)\nprint i1\n.endc'); cmp('Single resistor I', x[1] / 4700, r.i1, 1e-6); }
+// 12 three resistors in series: current and the drop across the middle one
+{ const x = new Sim({ N: 4, elements: [VS('v', 1, 0, DC(10)), { id: 'a', type: 'R', n: [1, 2], p: { R: 1000 } }, { id: 'b', type: 'R', n: [2, 3], p: { R: 2200 } }, { id: 'c', type: 'R', n: [3, 0], p: { R: 3300 } }] }).op();
+  const r = spice('V1 1 0 DC 10\nR1 1 2 1k\nR2 2 3 2.2k\nR3 3 0 3.3k\n.control\nop\nlet vr2=v(2)-v(3)\nlet i1=-i(V1)\nprint vr2 i1\n.endc');
+  cmp('Series R: V across R2', x[2] - x[3], r.vr2, 1e-6); cmp('Series R: current', (x[1] - x[2]) / 1000, r.i1, 1e-6); }
+// 13 three resistors in parallel: total current
+{ const x = new Sim({ N: 2, elements: [VS('v', 1, 0, DC(10)), { id: 'a', type: 'R', n: [1, 0], p: { R: 1000 } }, { id: 'b', type: 'R', n: [1, 0], p: { R: 2200 } }, { id: 'c', type: 'R', n: [1, 0], p: { R: 4700 } }] }).op();
+  const r = spice('V1 1 0 DC 10\nR1 1 0 1k\nR2 1 0 2.2k\nR3 1 0 4.7k\n.control\nop\nlet i1=-i(V1)\nprint i1\n.endc'); cmp('Parallel R: total current', x[1] / 1000 + x[1] / 2200 + x[1] / 4700, r.i1, 1e-6); }
+// 14 RL step: current at one time constant (L/R = 100 µs)
+{ const R = 100, L = 10e-3, tau = L / R, s = new Sim({ N: 3, elements: [VS('v', 1, 0, DC(10)), { id: 'r', type: 'R', n: [1, 2], p: { R } }, { id: 'l', type: 'L', n: [2, 0], p: { L } }] });
+  const dt = tau / 2000; for (let i = 0; i < 2000; i++) s.step(dt);
+  const r = spice('V1 1 0 DC 10\nR1 1 2 100\nL1 2 0 10m IC=0\n.control\ntran 0.05u 0.3m uic\nlet vrl=v(1)-v(2)\nmeas tran vr FIND vrl AT=0.1m\n.endc'); cmp('RL step i(τ)', (s.v[1] - s.v[2]) / R, r.vr / R, 2e-3); }
+// 15 full-wave rectifier with a centre-tapped secondary (two antiphase halves) into 1 kΩ
+{ const s = new Sim({ N: 4, elements: [VS('a', 1, 0, { kind: 'sine', amp: 12, freq: 60 }), VS('b', 0, 3, { kind: 'sine', amp: 12, freq: 60 }), { id: 'd1', type: 'D', n: [1, 2], p: D4007 }, { id: 'd2', type: 'D', n: [3, 2], p: D4007 }, { id: 'r', type: 'R', n: [2, 0], p: { R: 1000 } }] }), dt = 5e-6, o = [];
+  for (let i = 0; i < 40000; i++) { s.step(dt); if (i >= 20000) o.push(s.v[2]); } const st = sigStats(o);
+  const r = spice(`V1 1 0 SIN(0 12 60)\nV2 0 3 SIN(0 12 60)\nD1 1 2 D4007\nD2 3 2 D4007\nRL 2 0 1k\n${DM}\n.control\ntran 5u 0.2 0 5u\nmeas tran vpk MAX v(2) from=0.1 to=0.2\nmeas tran vavg AVG v(2) from=0.1 to=0.2\n.endc`);
+  cmp('Full-wave Vpeak', st.max, r.vpk, 2e-3); cmp('Full-wave Vdc (mean)', st.mean, r.vavg, 5e-3); }
+// 16 half-wave voltage doubler (Greinacher): two 100 µF stages, 10 kΩ load, after 2 s
+{ const s = new Sim({ N: 4, elements: [VS('v', 1, 0, { kind: 'sine', amp: 10, freq: 50 }), { id: 'c1', type: 'C', n: [1, 2], p: { C: 100e-6 } }, { id: 'd1', type: 'D', n: [0, 2], p: D4007 }, { id: 'd2', type: 'D', n: [2, 3], p: D4007 }, { id: 'c2', type: 'C', n: [3, 0], p: { C: 100e-6 } }, { id: 'r', type: 'R', n: [3, 0], p: { R: 10000 } }] }), dt = 2e-5, o = [];
+  for (let i = 0; i < 100000; i++) { s.step(dt); if (i >= 99000) o.push(s.v[3]); } const st = sigStats(o);
+  const r = spice(`V1 1 0 SIN(0 10 50)\nC1 1 2 100u\nD1 0 2 D4007\nD2 2 3 D4007\nC2 3 0 100u\nRL 3 0 10k\n${DM}\n.control\ntran 20u 2 0 20u\nmeas tran vavg AVG v(3) from=1.98 to=2\n.endc`);
+  cmp('Voltage doubler Vout (mean)', st.mean, r.vavg, 5e-3); }
+// 17 DC sweep: a 1N4007 behind 100 Ω, current at 1 V and 2 V of the source
+{ const at = V => new Sim({ N: 3, elements: [VS('v', 1, 0, DC(V)), { id: 'r', type: 'R', n: [1, 2], p: { R: 100 } }, { id: 'd', type: 'D', n: [2, 0], p: D4007 }] }).op();
+  const r = spice(`V1 1 0 DC 0\nR1 1 2 100\nD1 2 0 D4007\n${DM}\n.control\ndc V1 0 2 0.5\nlet id=-i(V1)\nmeas dc i1 FIND id AT=1\nmeas dc i2 FIND id AT=2\n.endc`);
+  [[1, r.i1], [2, r.i2]].forEach(([V, ref]) => { const x = at(V); cmp(`DC sweep diode I @ ${V} V`, (x[1] - x[2]) / 100, ref, 2e-3); }); }
+
 console.log(`\n${pass} passed, ${fail} failed`);
 if (process.argv.includes('--md')) fs.writeFileSync('xval_report.md', '| Test | Lab engine | ngspice-42 | Δ | Result |\n|---|---|---|---|---|\n' + rows.map(r => `| ${r.name} | ${r.lab.toPrecision(6)} | ${r.spice.toPrecision(6)} | ${r.err.toFixed(3)}% | ${r.ok ? 'PASS' : 'FAIL'} |`).join('\n') + '\n');
 process.exit(fail ? 1 : 0);

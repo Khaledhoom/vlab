@@ -1,61 +1,75 @@
 // ===== Bench instruments drawn with every board (independent per board project) + Board 4: free-prototyping station =====
 // Bench function generator, dual-channel bench DC supply (CV/CC, OVP, OCP), isolated variable AC supply.
-// Board 4 is the lab's own design (not a replica of a commercial product): two horizontal solderless modules,
-// each 64 columns × (a–e | f–j) with two distribution rails above and below, plus an isolated binding-post panel.
-const BB = { p: 16, x0: 262, my: [128, 488], postX: 112, postY: [214, 344, 474, 604] };
+// Board 4 follows the owners' photo of the lab's solderless station: a black base, four binding posts along the top
+// (black, red, blue, green), two horizontal distribution strips, and four vertical terminal strips of 64 rows × (a–e | f–j)
+// with a vertical distribution strip (− +) on each side. Hole names stay strip-row based (1-a12, 1TP3 …) so saved
+// projects and the experiment layouts keep working: on strip m, "column c" is row c, and a–e / f–j run across it.
+const BB = { p: 16, y0: 284, top: 124, posts: [['GNDP', '#1b1b1b', 'GND'], ['V1', '#d32f2f', 'V+'], ['V2', '#1d5fd1', 'V−'], ['V3', '#1f9d3a', 'AUX']], postX: [760, 900, 1040, 1180], postY: 68 };
 const BB_ROWS = 'abcdefghij';
-function bbRowY(m, r) { const y = BB.my[m - 1], p = BB.p; return r < 5 ? y + (3 + r) * p : y + (5 + r) * p; }       // a–e then f–j after a 3p channel
-function bbRailY(m, which) { const y = BB.my[m - 1], p = BB.p; return { tp: y, tn: y + p, bn: y + 16 * p, bp: y + 17 * p }[which]; }
-function bbRailX(k) { return BB.x0 + (2 + k + Math.floor(k / 5)) * BB.p; }
+const BB_RAILS = [['1TN', '1TP'], ['1BN', '1BP'], ['2BN', '2BP'], ['3BN', '3BP'], ['4BN', '4BP']];   // the five vertical rail strips, left → right (− then +)
+function bbStripX(m) { return 104 + (m - 1) * 304; }                            // left edge of terminal strip m (1–4)
+function bbRailStripX(k) { return 40 + k * 304; }                                // left edge of rail strip k (0–4)
+function bbHoleX(m, r) { return bbStripX(m) + 24 + (r < 5 ? r : r + 2) * BB.p; }  // a–e, a 3-pitch channel, f–j
+function bbRowY(n) { return BB.y0 + (n - 1) * BB.p; }
+function bbRailY(k) { return BB.y0 + (2 + k + Math.floor(k / 5)) * BB.p; }     // 50 holes in groups of five, beside rows 3–61
+function bbHRailX(k) { return 112 + (k + Math.floor(k / 5)) * BB.p; }            // 60 holes along each top rail
 BOARDS.B4 = {
-  name: { ar: 'Board 4 — محطة التجارب الحرة (تصميم المعمل)', en: 'Board 4 — free prototyping station (lab design)' },
-  short: 'Board 4', W: 1330, H: 830, pitch: 16, theme: 'bb', gnd: 'GNDP', open: true, limits: { I: 1, V: 36 },
+  name: { ar: 'Board 4 — محطة التجارب الحرة', en: 'Board 4 — free prototyping station' },
+  short: 'Board 4', W: 1344, H: 1360, pitch: 16, theme: 'bb', gnd: 'GNDP', open: true, vertical: true, limits: { I: 1, V: 36 },
   build() {
-    const s = [], p = BB.p;
-    [1, 2].forEach(m => {
-      for (let c = 1; c <= 64; c++) for (let r = 0; r < 10; r++)
-        s.push({ id: `${m}-${BB_ROWS[r]}${c}`, x: BB.x0 + (c - 1) * p, y: bbRowY(m, r), key: `m${m}c${c}${r < 5 ? 'U' : 'D'}`, kind: 'bb' });
-      ['tp', 'tn', 'bn', 'bp'].forEach(w => { for (let k = 0; k < 50; k++) s.push({ id: `${m}${w.toUpperCase()}${k + 1}`, x: bbRailX(k), y: bbRailY(m, w), key: `m${m}${w}`, kind: 'bb' }); });
-    });
-    [['V1', '#d32f2f'], ['V2', '#1d5fd1'], ['V3', '#f2c200'], ['GNDP', '#1f9d3a']].forEach(([k, c], i) => s.push({ id: 'p' + k, x: BB.postX, y: BB.postY[i], key: k, kind: 'post', post: c }));
+    const s = [];
+    for (let m = 1; m <= 4; m++) for (let n = 1; n <= 64; n++) for (let r = 0; r < 10; r++)
+      s.push({ id: `${m}-${BB_ROWS[r]}${n}`, x: bbHoleX(m, r), y: bbRowY(n), key: `m${m}c${n}${r < 5 ? 'U' : 'D'}`, kind: 'bb' });
+    BB_RAILS.forEach((pair, k) => pair.forEach((rail, j) => {
+      for (let i = 0; i < 50; i++) s.push({ id: `${rail}${i + 1}`, x: bbRailStripX(k) + 16 + j * BB.p, y: bbRailY(i), key: 'm' + rail.toLowerCase(), kind: 'bb' });
+    }));
+    [['H1P', 140], ['H1N', 156], ['H2P', 196], ['H2N', 212]].forEach(([rail, y]) => { for (let i = 0; i < 60; i++) s.push({ id: `${rail}${i + 1}`, x: bbHRailX(i), y, key: rail.toLowerCase(), kind: 'bb' }); });
+    BB.posts.forEach(([k, c], i) => s.push({ id: 'p' + k, x: BB.postX[i], y: BB.postY, key: k, kind: 'post', post: c }));
     return s;
   },
   sources: [],
   unverified: {
-    ar: ['تصميم أصلي للمعمل وليس نسخة من لوحة تجارية: وحدتان أفقيتان، كل وحدة 64 عمودًا × (a–e | f–j) مع خطّي توزيع أعلى وأسفل. المجموع 1680 نقطة توصيل + 4 أطراف ربط.', 'كل عمود من خمسة ثقوب (a–e أو f–j) عقدة واحدة، والقناة الوسطى تفصل النصفين لتركيب الدوائر المتكاملة. خطوط التوزيع متصلة على طولها كاملًا بالتصميم.', 'أطراف الربط V+ وV− وAUX والأرضي غير موصولة داخليًا بأي شيء: وصّل إليها مصدر التغذية المكتبي ثم وصّلها بخطوط التوزيع بأسلاك. مرجع المحاكاة (0 V) هو الطرف الأخضر.', 'حد التشغيل المعتمد في المعمل: 1 A لكل تلامس و36 V، وهو حد تصميمي تحذيري وليس بيانات مُصنّع.'],
-    en: ['Original lab design, not a replica of a commercial board: two horizontal modules, each 64 columns × (a–e | f–j) with two distribution rails above and below. 1680 tie-points + 4 binding posts.', 'Each 5-hole column (a–e or f–j) is one node; the centre channel separates the halves for DIP ICs. Rails run continuously along their full length by design.', 'Binding posts V+, V−, AUX and ground are not connected internally: wire the bench supply to them, then jumper to the rails. Simulation reference (0 V) is the green post.', 'Lab operating limit: 1 A per contact and 36 V — a design warning threshold, not manufacturer data.']
+    ar: ['مرسوم من صورة محطة المعمل: قاعدة سوداء، وأربعة أطراف ربط في الأعلى (أسود، أحمر، أزرق، أخضر)، وشريطا توزيع أفقيان، وأربع شرائح عمودية كل منها 64 صفًا × (a–e | f–j) بينها خمسة أشرطة توزيع عمودية. المجموع 3300 نقطة توصيل.', 'كل صف من خمسة ثقوب (a–e أو f–j) عقدة واحدة، والقناة الوسطى تفصل النصفين لتركيب الدوائر المتكاملة. خطوط التوزيع في المحاكاة متصلة على طولها؛ الخط المطبوع على بعض الألواح الحقيقية ينقطع في المنتصف، فتأكد بجهاز القياس على لوحتك قبل الاعتماد على اتصال النصفين.', 'أطراف الربط غير موصولة داخليًا بأي شيء: وصّل إليها مصدر التغذية المكتبي ثم وصّلها بخطوط التوزيع بأسلاك. مرجع المحاكاة (0 V) هو الطرف الأسود GND.', 'حد التشغيل المعتمد في المعمل: 1 A لكل تلامس و36 V — عتبة تحذير تصميمية وليست بيانات مصنّع.'],
+    en: ["Drawn from the photo of the lab's station: a black base, four binding posts along the top (black, red, blue, green), two horizontal distribution strips, and four vertical terminal strips of 64 rows × (a–e | f–j) with five vertical distribution strips between them. 3300 tie-points.", 'Each 5-hole row (a–e or f–j) is one node; the centre channel separates the halves for DIP ICs. The simulated rails run their full length; the printed line on some real boards breaks in the middle, so check your board with a meter before relying on the two halves being joined.', 'Binding posts are not connected internally: wire the bench supply to them, then jumper to the rails. Simulation reference (0 V) is the black GND post.', 'Lab operating limit: 1 A per contact and 36 V — a design warning threshold, not manufacturer data.']
   }
 };
 function breadboardArt() {
-  const B = BOARDS.B4, p = BB.p, ar = S.lang === 'ar', xL = BB.x0 + 63 * p;
-  const T = (x, y, s, o = {}) => `<text x="${x}" y="${y}" font-size="${o.fs || 9}" fill="${o.c || '#7a7f86'}" text-anchor="${o.a || 'middle'}" font-family="${o.mono ? "'IBM Plex Mono',monospace" : 'Arial'}"${o.w ? ' font-weight="700"' : ''}>${s}</text>`;
-  let g = `<defs><linearGradient id="gBbBase" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2c323a"/><stop offset="1" stop-color="#1c2026"/></linearGradient><linearGradient id="gBbMod" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fbfaf6"/><stop offset="1" stop-color="#ecebe4"/></linearGradient></defs>`;
-  g += `<rect width="${B.W}" height="${B.H}" rx="18" fill="url(#gBbBase)" filter="url(#fBoard)"/><rect x="7" y="7" width="${B.W - 14}" height="${B.H - 14}" rx="13" fill="none" stroke="#3b424c"/>`;
-  [[24, 24], [B.W - 24, 24], [24, B.H - 24], [B.W - 24, B.H - 24]].forEach(([x, y]) => g += `<circle cx="${x}" cy="${y}" r="7" fill="#9aa3ad" stroke="#555"/><path d="M${x - 4} ${y}h8M${x} ${y - 4}v8" stroke="#555" stroke-width="1.4"/>`);
-  g += T(BB.x0 - 6, 70, 'BOARD 4', { fs: 22, c: '#f1f3f5', a: 'start', w: 1 }) + T(BB.x0 + 118, 70, ar ? 'محطة التجارب الحرة' : 'Free prototyping station', { fs: 15, c: '#c9d1da', a: 'start' });
-  g += T(xL, 64, '1680 TIE-POINTS · 2 × 64 COL · 1 A / 36 V', { fs: 11, c: '#8b95a1', a: 'end', mono: 1 }) + T(xL, 84, ar ? 'كل عمود a–e أو f–j عقدة واحدة · الخطوط متصلة بطولها' : 'each a–e / f–j column is one node · rails run full length', { fs: 11, c: '#8b95a1', a: 'end' });
-  // binding-post panel
-  g += `<rect x="40" y="128" width="146" height="${BB.my[1] + 272 - 128}" rx="10" fill="#15191e" stroke="#3b424c"/>` + T(113, 156, ar ? 'أطراف التغذية' : 'POWER INPUT', { fs: 12, c: '#dfe6ee', w: 1 });
-  [['V+', '#ff6b6b'], ['V−', '#6aa8ff'], ['AUX', '#ffd166'], ['⏚ GND', '#5fd38a']].forEach(([l, c], i) => g += T(113, BB.postY[i] + 50, l, { fs: 14, c, w: 1 }));
-  g += T(113, 700, ar ? 'معزولة — لا توصيل داخلي' : 'isolated — no internal link', { fs: 10, c: '#8b95a1' }) + T(113, 718, ar ? 'المرجع 0 V = الأخضر' : '0 V reference = green', { fs: 10, c: '#8b95a1' });
-  [1, 2].forEach(m => {
-    const y = BB.my[m - 1], yA = bbRowY(m, 0), yE = bbRowY(m, 4), yF = bbRowY(m, 5), yJ = bbRowY(m, 9);
-    g += `<rect x="${BB.x0 - 36}" y="${y - 26}" width="${63 * p + 72}" height="${17 * p + 52}" rx="8" fill="url(#gBbMod)" stroke="#cfccc1"/>`;
-    g += `<rect x="${BB.x0 - 30}" y="${yE + p * 0.9}" width="${63 * p + 60}" height="${p * 1.2}" fill="#dedad0"/>`;
-    [['tp', '#d33', '+'], ['tn', '#2a5bd7', '−'], ['bn', '#2a5bd7', '−'], ['bp', '#d33', '+']].forEach(([w, c, l]) => {
-      const ry = bbRailY(m, w), off = w === 'tp' ? -11 : w === 'tn' ? 11 : w === 'bn' ? -11 : 11;
-      g += `<path d="M${bbRailX(0) - 10} ${ry + off}H${bbRailX(49) + 10}" stroke="${c}" stroke-width="1.6"/>` + T(BB.x0 - 18, ry + 3, l, { c, fs: 13, w: 1 }) + T(xL + 18, ry + 3, l, { c, fs: 13, w: 1 });
-    });
-    for (let r = 0; r < 10; r++) { const ry = bbRowY(m, r) + 3; g += T(BB.x0 - 18, ry, BB_ROWS[r]) + T(xL + 18, ry, BB_ROWS[r]); }
-    for (const c of [1, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 64]) { const x = BB.x0 + (c - 1) * p; g += T(x, yA - 11, c, { fs: 8 }) + T(x, yJ + 17, c, { fs: 8 }); }
-    g += T(BB.x0 - 30, y - 10, 'M' + m, { fs: 10, a: 'start', c: '#9a9890', w: 1, mono: 1 });
+  const B = BOARDS.B4, p = BB.p, ar = S.lang === 'ar';
+  const T = (x, y, s, o = {}) => `<text x="${x}" y="${y}" font-size="${o.fs || 9}" fill="${o.c || '#7a7f86'}" text-anchor="${o.a || 'middle'}" font-family="${o.mono ? "'IBM Plex Mono',monospace" : 'Arial'}"${o.w ? ' font-weight="700"' : ''}${o.rot ? ` transform="rotate(${o.rot} ${x} ${y})"` : ''}>${s}</text>`;
+  const strip = (x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="4" fill="url(#gBbMod)" stroke="#cfccc1"/>`;
+  let g = `<defs><linearGradient id="gBbBase" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#26292e"/><stop offset="1" stop-color="#16181b"/></linearGradient><linearGradient id="gBbMod" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#f4f3ee"/><stop offset=".5" stop-color="#fbfaf6"/><stop offset="1" stop-color="#ecebe5"/></linearGradient><radialGradient id="gPostCap" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="#fff" stop-opacity=".45"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>`;
+  g += `<rect width="${B.W}" height="${B.H}" rx="16" fill="url(#gBbBase)" filter="url(#fBoard)"/><rect x="6" y="6" width="${B.W - 12}" height="${B.H - 12}" rx="12" fill="none" stroke="#33373d"/>`;
+  g += T(40, 62, 'BOARD 4', { fs: 22, c: '#f1f3f5', a: 'start', w: 1 }) + T(40, 88, ar ? 'محطة التجارب الحرة' : 'Free prototyping station', { fs: 15, c: '#c9d1da', a: 'start' });
+  g += T(40, 108, ar ? '3300 نقطة · كل صف a–e أو f–j عقدة واحدة · الأطراف معزولة · المرجع 0 V = الأسود' : '3300 TIE-POINTS · each a–e / f–j row is one node · posts isolated · 0 V = black', { fs: 11, c: '#8b95a1', a: 'start' });
+  BB.posts.forEach(([, c, l], i) => { const x = BB.postX[i], y = BB.postY; g += `<circle cx="${x}" cy="${y + 4}" r="27" fill="#000" opacity=".45"/><circle cx="${x}" cy="${y}" r="25" fill="${c}" stroke="#000" stroke-opacity=".5"/><circle cx="${x}" cy="${y}" r="25" fill="url(#gPostCap)"/>` + T(x, y + 44, l, { fs: 12, c: '#dfe6ee', w: 1 }); });
+  // two horizontal distribution strips (+ above −)
+  [[124, 140], [180, 196]].forEach(([y0, yp]) => {
+    g += strip(56, y0, B.W - 112, 48);
+    g += `<path d="M${bbHRailX(0) - 8} ${yp - 10}H${bbHRailX(59) + 8}" stroke="#d33" stroke-width="1.6"/><path d="M${bbHRailX(0) - 8} ${yp + 26}H${bbHRailX(59) + 8}" stroke="#2a5bd7" stroke-width="1.6"/>`;
+    g += T(66, yp + 4, '+', { c: '#d33', fs: 13, w: 1 }) + T(66, yp + 20, '−', { c: '#2a5bd7', fs: 13, w: 1 }) + T(B.W - 66, yp + 4, '+', { c: '#d33', fs: 13, w: 1 }) + T(B.W - 66, yp + 20, '−', { c: '#2a5bd7', fs: 13, w: 1 });
   });
+  const yT = BB.y0 - 24, hT = 63 * p + 48;
+  for (let k = 0; k < 5; k++) {                     // vertical distribution strips: − (blue) then + (red)
+    const x = bbRailStripX(k);
+    g += strip(x + 2, yT, 44, hT) + `<path d="M${x + 7} ${bbRailY(0) - 8}V${bbRailY(49) + 8}" stroke="#2a5bd7" stroke-width="1.6"/><path d="M${x + 41} ${bbRailY(0) - 8}V${bbRailY(49) + 8}" stroke="#d33" stroke-width="1.6"/>`;
+    g += T(x + 16, yT + 14, '−', { c: '#2a5bd7', fs: 13, w: 1 }) + T(x + 32, yT + 14, '+', { c: '#d33', fs: 13, w: 1 }) + T(x + 16, yT + hT - 6, '−', { c: '#2a5bd7', fs: 13, w: 1 }) + T(x + 32, yT + hT - 6, '+', { c: '#d33', fs: 13, w: 1 });
+  }
+  for (let m = 1; m <= 4; m++) {                    // terminal strips: a–e | channel | f–j, rows 1–64
+    const x = bbStripX(m);
+    g += strip(x, yT, 224, hT) + `<rect x="${bbHoleX(m, 4) + 6}" y="${yT + 4}" width="${2 * p - 12}" height="${hT - 8}" fill="#dedad0"/>`;
+    for (let r = 0; r < 10; r++) g += T(bbHoleX(m, r), yT + 14, BB_ROWS[r].toUpperCase()) + T(bbHoleX(m, r), yT + hT - 6, BB_ROWS[r].toUpperCase());
+    for (const n of [1, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 64]) g += T(x + 10, bbRowY(n) + 3, n, { fs: 8 }) + T(x + 214, bbRowY(n) + 3, n, { fs: 8 });
+    g += T(x + 112, yT - 6, 'S' + m, { fs: 10, c: '#9aa3ad', w: 1, mono: 1 });
+  }
   return g;
 }
 // ---- bench strip: a row of bench instruments below every board ----
 const BENCH = { h: 220 };
-function benchPos(B) { const y = B.H + 40; return { fg: [0, y], ps: [450, y], ac: [940, y] }; }
-function benchExtent(B) { const P = benchPos(B); return { x1: Math.max(B.W, P.ac[0] + 250), y1: P.fg[1] + BENCH.h }; }
+function benchPos(B) {                              // below a wide board; beside a tall one (Board 4), stacked
+  if (B.vertical) { const x = B.W + 40; return { fg: [x, 0], ps: [x, BENCH.h + 30], ac: [x, 2 * BENCH.h + 60] }; }
+  const y = B.H + 40; return { fg: [0, y], ps: [450, y], ac: [940, y] };
+}
+function benchExtent(B) { const P = benchPos(B); return B.vertical ? { x1: P.fg[0] + 470, y1: Math.max(B.H, P.ac[1] + BENCH.h) } : { x1: Math.max(B.W, P.ac[0] + 250), y1: P.fg[1] + BENCH.h }; }
 function benchSockets(B) {
   const P = benchPos(B), s = [];
   const add = (id, [x, y], dx, label, color) => s.push({ id, x: x + dx, y: y + 176, key: id, kind: 'bench', label, color });
