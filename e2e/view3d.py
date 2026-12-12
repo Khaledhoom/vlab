@@ -18,7 +18,7 @@ async def main():
         pg = await b.new_page(viewport={'width': 1440, 'height': 900})
         errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
         await pg.goto(URL); await pg.wait_for_timeout(800); await pg.evaluate('closeModal()')
-        await pg.evaluate("expPrepare(expById('vdiv'), 'B1')")
+        await pg.evaluate("expLoad('vdiv', {}, false, 'B1'); closeModal()")
         await pg.click('#b3d'); await pg.wait_for_timeout(3000)
         check('3D opens with WebGL and hides the flat board', await pg.evaluate("V3.on && svg.style.visibility==='hidden' && !!V3.board"))
         dark = await pg.evaluate("(()=>{const c=V3.canvas, g=V3.r.getContext(), px=new Uint8Array(4); g.readPixels(c.width>>1, c.height>>1, 1, 1, g.RGBA, g.UNSIGNED_BYTE, px); return px[0]+px[1]+px[2]})()")

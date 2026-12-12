@@ -174,7 +174,7 @@ async def main():
         sel = await pg.input_value('#expBoard')
         await pg.click('#modalB button:has-text("تركيب على البورد المختار")'); await pg.wait_for_timeout(600)
         st = await pg.evaluate("({b:S.board,exp:S.P.exp,v:S.P.bench.ps[0].v,n:S.P.comps.length})")
-        check('an experiment is built on the board the trainee chose (Board 2: bench and meters set, circuit built by hand)', sel == 'B2' and st == {'b': 'B2', 'exp': 'ohm', 'v': 10, 'n': 0}, str(st))
+        check('an experiment is built on the board the trainee chose (Board 2: bench, meters and the circuit itself)', sel == 'B2' and st == {'b': 'B2', 'exp': 'ohm', 'v': 10, 'n': 1}, str(st))
         await pg.evaluate("switchBoard('B4');expLoad('ohm');setRun(true)"); await pg.wait_for_timeout(2500)
         r = await pg.evaluate("[meterReading('M1').v, meterReading('M3').v]"); await pg.evaluate("setRun(false)")
         check('Ohm\'s law in learning mode: the meters read the theory, 10.00 V and 10.00 mA', r == ['10.00', '10.00'], str(r))

@@ -21,7 +21,7 @@ async def d5run(pg, i):
     await pg.evaluate("closeModal()")
     return cells
 
-HAND = """(id)=>{const E=expById(id); expPrepare(E,'B1'); const g=S.sockets.filter(s=>s.kind==='grid'); let k=0; const netS={}, wires=[];
+HAND = """(id)=>{const E=expById(id); expLoad(id,{},false,'B1'); const g=S.sockets.filter(s=>s.kind==='grid'); let k=0; const netS={}, wires=[];
  const comps=E.parts.map(([cid,type,p,nets])=>({id:cid,type,pins:nets.map(net=>{const s=g[k]; k+=2; (netS[net]=netS[net]||[]).push(s.id); return s.id}),p:{...JSON.parse(JSON.stringify(PARTS[type].p)),...p}}));
  for(const [net,ss] of Object.entries(netS)){ for(let i=1;i<ss.length;i++) wires.push([ss[0],ss[i]]); const a={VCC:'bP1p',GND:E.ps?'bP1m':E.fg?'bFGc':null,FG:'bFGo'}[net]; if(a) wires.push([ss[0],a]); }
  mutate(P=>{P.comps=comps; P.wires=wires.map(([a,b],i)=>({id:'w'+i,a,b,color:'#2e7d32',type:'banana',len:'m'}))}); sendNet(); return expCheckCircuit(E).ok}"""

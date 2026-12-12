@@ -1,4 +1,4 @@
-// ===== Experiments library: each experiment builds itself on Board 4 (or prepares the board the trainee picks), states its theory and is checked against the simulator =====
+// ===== Experiments library: each experiment builds itself on the board the trainee picks (Boards 1–4), states its theory and is checked against the simulator =====
 // An experiment lists its parts as [id, type, params, nets-per-pin]. expLayout() places them on the breadboard: every
 // named net gets a 5-hole column, rails carry VCC / GND / V2 / VEE, DIP ICs straddle the centre channel, and jumpers join
 // a net that spans several columns. Expected values are functions of the parts' actual parameters, so a trainee who edits
@@ -660,7 +660,10 @@ function expLoad(id, vary = {}, test = false, board = 'B4') {   // a new project
   const E = expById(id); if (!E) return;
   if (!BOARDS[board] || BOARDS[board].logic) board = 'B4';   // the digital trainer has no analog bench: build on Board 4
   if (S.running) setRun(false);
-  if (board !== 'B4') return expPrepare(E, board);
+  if (board !== 'B4') {
+    if (expBuildOn(E, board, vary)) return;
+    toast(S.lang === 'ar' ? `الدائرة أكبر من شبكة ${BOARDS[board].short}؛ رُكّبت على Board 4.` : `The circuit is larger than ${BOARDS[board].short}'s grid; it was built on Board 4.`);
+  }
   saveNow(); if (S.board !== 'B4') switchBoard('B4');
   const base = (S.lang === 'ar' ? (test ? 'اختبار: ' : 'تجربة: ') : (test ? 'Test: ' : 'Exp: ')) + L(E.t), list = store.get('B4:list', []);
   let n = base.slice(0, 40), k = 2; while (list.includes(n)) n = `${base.slice(0, 36)} (${k++})`;
@@ -672,20 +675,59 @@ function expLoad(id, vary = {}, test = false, board = 'B4') {   // a new project
   if (!test) toast(S.lang === 'ar' ? `✓ رُكّبت «${L(E.t)}» على Board 4 في مشروع جديد — شغّل المحاكاة ثم «قارن النتائج»` : `✓ “${L(E.t)}” built on Board 4 as a new project — run, then “Compare results”`);
 }
 
-function expPrepare(E, board) {                        // Boards 1–3: the bench and meter settings, and the trainee builds the circuit.
-  saveNow(); if (S.board !== board) switchBoard(board);  // Automatic placement needs Board 4, whose socket connections are known.
+// Boards 1–3: every 4 mm socket of the grid is its own node (the boards join points only through leads), so an
+// experiment is built by plugging each part module into free sockets and joining the pins of each net with leads;
+// the bench supply, generator and AC source are led to their nets, the board's ground terminal to GND, and the
+// meters and scope clip onto a socket of their net. Returns null when the circuit does not fit the grid.
+function expGridLayout(E, board) {
+  const B = BOARDS[board], socks = B.build().filter(s => s.kind === 'grid');
+  const ys = [...new Set(socks.map(s => Math.round(s.y)))].sort((a, b) => a - b), xs = [...new Set(socks.map(s => Math.round(s.x)))].sort((a, b) => a - b);
+  const at = {}; socks.forEach(s => at[ys.indexOf(Math.round(s.y)) + ',' + xs.indexOf(Math.round(s.x))] = s.id);
+  const gnd = B.build().find(s => s.key === B.gnd && s.kind === 'term');
+  const offs = n => n === 2 ? [[0, 0], [2, 0]] : n === 3 ? [[0, 0], [1, 1], [2, 0]] : Array.from({ length: n }, (_, i) => { const t = Math.ceil(n / 2); return i < t ? [i, 0] : [i - t, 2]; });
+  const comps = [], holes = {}, wires = []; let r = 0, c = 0, wn = 0;
+  for (const [id, type, p, nets] of E.parts) {
+    const o = offs(nets.length), w = Math.max(...o.map(x => x[0])) + 1;
+    if (c + w > xs.length) { r += 3; c = 0; }
+    if (r + 2 >= ys.length) return null;
+    const pins = o.map(([dx, dy]) => at[(r + dy) + ',' + (c + dx)]);
+    if (pins.some(x => !x)) return null;
+    comps.push({ id, type, pins, p: { ...JSON.parse(JSON.stringify(PARTS[type].p)), ...p } });
+    nets.forEach((net, i) => (holes[net] = holes[net] || []).push(pins[i]));
+    c += w + 1;
+  }
+  const colour = net => ({ VCC: '#d32f2f', V2: '#f07c00', VEE: '#1d5fd1', GND: '#1b1b1b' }[net] || '#2e7d32');
+  const wire = (a, b, color) => { if (a && b && a !== b) wires.push({ id: 'w' + (++wn), color, a, b, type: 'banana' }); };
+  for (const [net, hs] of Object.entries(holes)) for (let i = 1; i < hs.length; i++) wire(hs[i - 1], hs[i], colour(net));
+  const first = net => (holes[net] || [])[0];
+  const used = new Set(E.parts.flatMap(x => x[3])), b = defaultBench(), inst = defaultInst();
+  if (gnd && first('GND')) wire(gnd.id, first('GND'), colour('GND'));
+  const term = { VCC: 'bP1p' };
+  if (E.ps) { Object.assign(b.ps[0], { on: true, v: E.ps[0], i: E.ps[1] }); wire('bP1p', first('VCC'), '#d32f2f'); wire('bP1m', first('GND'), '#1b1b1b'); }
+  if (E.ps2) {
+    Object.assign(b.ps[1], { on: true, v: E.ps2[0], i: E.ps2[1] });
+    if (used.has('VEE')) { wire('bP2p', first('GND'), '#1b1b1b'); wire('bP2m', first('VEE'), '#1d5fd1'); term.VEE = 'bP2m'; }
+    else { wire('bP2p', first('V2'), '#f07c00'); wire('bP2m', first('GND'), '#1b1b1b'); term.V2 = 'bP2p'; }
+  }
+  if (E.fg) { Object.assign(b.fg, { on: true, duty: 0.5, phase: 0, offs: 0, ...E.fg }); wire('bFGo', first('FG'), '#f2c200'); wire('bFGc', first('GND'), '#1b1b1b'); term.FG = 'bFGo'; }
+  if (E.ac) { Object.assign(b.ac, { on: true, ...E.ac }); wire('bACa', first('ACa'), '#8e24aa'); wire('bACb', first(used.has('ACb') ? 'ACb' : 'GND'), '#8e24aa'); term.ACa = 'bACa'; term.ACb = 'bACb'; }
+  const probe = net => first(net) || term[net] || (net === 'GND' && gnd ? gnd.id : null);
+  for (const [M, [dial, jack, red, black, model]] of Object.entries(E.meters || {})) Object.assign(inst[M], { dial, jack, red: probe(red), black: probe(black) }, model ? { model } : {});
+  if (E.scope) { const sc = inst.SC; sc.tdiv = E.scope.tdiv; E.scope.ch.forEach((x, i) => Object.assign(sc.ch[i], { tip: probe(x[0]), clip: probe('GND'), vdiv: x[1], probe: 1, on: true })); sc.trig.src = 0; }
+  return { comps, wires, bench: b, inst };
+}
+function expBuildOn(E, board, vary = {}) {               // an experiment as a new project on Board 1, 2 or 3; false if it cannot be placed
+  const Lt = expGridLayout(E, board); if (!Lt) return false;
+  saveNow(); if (S.board !== board) switchBoard(board);
   const ar = S.lang === 'ar', base = (ar ? 'تجربة: ' : 'Exp: ') + L(E.t), list = store.get(`${board}:list`, []);
   let n = base.slice(0, 40), k = 2; while (list.includes(n)) n = `${base.slice(0, 36)} (${k++})`;
-  const P = emptyProject(board), Lt = expLayout(E);
-  for (const M of ['M1', 'M2', 'M3']) Object.assign(Lt.inst[M], { red: null, black: null });
-  Lt.inst.SC.ch.forEach(c => Object.assign(c, { tip: null, clip: null }));
-  Object.assign(P, { bench: Lt.bench, inst: Lt.inst, exp: E.id });
+  Lt.comps.forEach(c => { if (vary[c.id]) Object.assign(c.p, vary[c.id]); });
+  const P = emptyProject(board); Object.assign(P, { comps: Lt.comps, wires: Lt.wires, bench: Lt.bench, inst: Lt.inst, seq: 1, exp: E.id });
   S.names[board] = n; S.P = sanitizeProject(P, board) || P; S.P.exp = E.id; S.undo = []; S.redo = []; S.sel = null;
   saveNow(); closeModal(); renderBoard(); renderAll(); renderInst(); sendNet();
-  toast(ar ? `✓ جُهّزت «${L(E.t)}» على ${BOARDS[board].short}: ضُبطت مصادر المنضدة وأجهزة القياس، وركّب الدائرة بنفسك حسب الخطوات. التركيب التلقائي على Board 4 فقط لأن توصيلات ثقوب Board 1–3 غير مؤكدة.`
-    : `✓ “${L(E.t)}” prepared on ${BOARDS[board].short}: bench and meters are set; build the circuit yourself from the steps. Automatic placement is on Board 4 only, as Boards 1–3 socket connections are unverified.`);
+  toast(ar ? `✓ رُكّبت «${L(E.t)}» على ${BOARDS[board].short} في مشروع جديد — شغّل المحاكاة ثم «قارن النتائج»` : `✓ “${L(E.t)}” built on ${BOARDS[board].short} as a new project — run, then “Compare results”`);
+  return true;
 }
-
 // ---------- experiment pages ----------
 const CONTENT = { videos: {}, hidden_parts: [], hidden_exps: [], custom: [], announcement: { on: false, text: '' }, courses: [], media: [], notices: [] };   // filled from the server on the project website
 function expDefaultsCtx(E, Lt) {
@@ -701,7 +743,7 @@ function expTools(E) {
   if (E.ac) t.push(E.ac.mains ? (ar ? 'مأخذ الشبكة 220 V و60 Hz (لابتدائي المحول فقط)' : 'Mains outlet 220 V, 60 Hz (transformer primary only)') : ar ? `المصدر المتردد المعزول: ${E.ac.v} V و${E.ac.f} Hz` : `Isolated AC supply: ${E.ac.v} V, ${E.ac.f} Hz`);
   Object.entries(E.meters || {}).forEach(([M, m]) => t.push((ar ? 'ملتيميتر ' : 'Multimeter ') + M + (m[4] ? ` (${m[4]})` : '')));
   if (E.scope) t.push(ar ? 'أوسيلسكوب TDS 2002B' : 'Oscilloscope TDS 2002B');
-  t.push(ar ? 'Board 4 (محطة التجارب الحرة) وأسلاك توصيل' : 'Board 4 (free prototyping station) and jumper wires');
+  t.push(ar ? 'البورد المختار (1 أو 2 أو 3 أو 4) وأسلاك توصيل' : 'The chosen board (1, 2, 3 or 4) and connecting leads');
   return t;
 }
 // The owners' recorded lessons shipped with the lab (site/videos: MP4 + Arabic captions). An owner can replace any of
@@ -730,7 +772,7 @@ function expPage(id) {
     + Object.entries(Lt.inst).filter(([k, m]) => /^M\d$/.test(k) && m.red).map(([k, m]) => `<tr><td>${k}</td><td dir="ltr">${m.dial} · ${ar ? 'أحمر' : 'red'} ${m.red} · ${ar ? 'أسود' : 'black'} ${m.black}</td></tr>`).join('')
     + Lt.inst.SC.ch.filter(x => x.tip).map((x, i) => `<tr><td>CH${i + 1}</td><td dir="ltr">tip ${x.tip} · clip ${x.clip} · ${fmtSI(x.vdiv, 'V')}/div</td></tr>`).join('');
   const th = E.expect.map(x => `<tr><td>${L(x.l)}</td><td dir="ltr">${fmtQ(x.v(P, c), x.u)}</td><td dir="ltr">±${Math.round(x.tol * 100)}%</td></tr>`).join('');
-  const loaded = S.board === 'B4' && S.P.exp === id;
+  const loaded = !BOARDS[S.board].logic && S.P.exp === id;
   modal(L(E.t), `<p><span class="chip2">${L(EXP_CAT[E.cat])}</span> <span class="chip2">${L(EXP_LVL[E.lvl])}</span></p>${expVideo('exp:' + id)}
     <p><b>${ar ? 'الهدف' : 'Goal'}:</b> ${L(E.goal)}</p>
     <div class="row"><label class="row" style="gap:6px">${ar ? 'البورد' : 'Board'} <select id="expBoard">${Object.keys(BOARDS).filter(b => !BOARDS[b].logic).map(b => `<option value="${b}" ${b === (BOARDS[S.board].logic ? 'B4' : S.board) ? 'selected' : ''}>${BOARDS[b].short}${b === 'B4' ? '' : (ar ? ' (تركيب يدوي)' : ' (manual build)')}</option>`).join('')}</select></label><button class="on" onclick="expLoad('${id}',{},false,$('#expBoard').value)">${ic('plus')}${ar ? 'تركيب على البورد المختار' : 'Build on the chosen board'}</button><button onclick="testStart('${id}')">${ic('check')}${ar ? 'اختبار عملي على Board 4 (قيم خاصة ودرجة)' : 'Practical test on Board 4 (own values, graded)'}</button>${loaded ? `<button onclick="expCompare('${id}')">${ic('check')}${ar ? 'قارن النتائج' : 'Compare results'}</button>` : ''}${CAP.sample ? `<button onclick="aiOpenWith('${ar ? 'علمني كيف أنفذ تجربة' : 'Teach me how to do the experiment'}: ${esc(L(E.t))}')">${ic('spark')}${ar ? 'اشرحها لي' : 'Explain it to me'}</button>` : `<button disabled title="${ar ? 'المتدرب الآلي يحتاج خادم المعمل' : 'The AI assistant needs the lab server'}">${ic('spark')}${ar ? 'اشرحها لي (غير متاح هنا)' : 'Explain it to me (not available here)'}</button>`}</div>
@@ -757,7 +799,7 @@ function expCompare(id) {
 function expPanel() {
   const ar = S.lang === 'ar', q = (expPanel.q || '').toLowerCase(), cat = expPanel.cat || '';
   const list = EXP_LIB.filter(e => !CONTENT.hidden_exps.includes(e.id) && (!cat || e.cat === cat) && (!q || (e.t.ar + ' ' + e.t.en).toLowerCase().includes(q)));
-  return `<p class="hint">${ar ? `${EXP_LIB.length + D5EXP.length} تجربة؛ تجارب الدوائر تُركّب نفسها على Board 4 أو تُجهّز البورد الذي تختاره لتركّبها بيدك، وتجارب المنطق الرقمي على Board 5، وكلها تُفحص بالمحاكاة.` : `${EXP_LIB.length + D5EXP.length} experiments; circuit experiments build themselves on Board 4 or prepare the board you pick for you to wire, digital ones run on Board 5, and all are checked by the simulation.`}</p>
+  return `<p class="hint">${ar ? `${EXP_LIB.length + D5EXP.length} تجربة؛ تجارب الدوائر تُركّب نفسها على البورد الذي تختاره (1 أو 2 أو 3 أو 4)، وتجارب المنطق الرقمي على Board 5، وكلها تُفحص بالمحاكاة.` : `${EXP_LIB.length + D5EXP.length} experiments; circuit experiments build themselves on the board you pick (1, 2, 3 or 4), digital ones run on Board 5, and all are checked by the simulation.`}</p>
     <input placeholder="${ar ? 'بحث في التجارب' : 'Search experiments'}" value="${esc(expPanel.q || '')}" oninput="expPanel.q=this.value;renderLib()" style="width:100%">
     <div class="row" style="margin:6px 0">${[['', ar ? 'الكل' : 'All'], ...Object.entries(EXP_CAT).map(([k, v]) => [k, L(v)])].map(([k, v]) => `<button class="mini ${cat === k ? 'on' : ''}" onclick="expPanel.cat='${k}';renderLib()">${v}</button>`).join('')}</div>`
     + list.map(e => `<button class="lst" onclick="expPage('${e.id}')"><b>${L(e.t)}</b><br><small>${L(EXP_CAT[e.cat])} · ${L(EXP_LVL[e.lvl])}</small></button>`).join('')
