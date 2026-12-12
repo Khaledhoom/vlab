@@ -30,7 +30,7 @@ Description=VLab local language model (llama.cpp, 127.0.0.1 only)
 After=network.target
 [Service]
 User=vlabllm
-ExecStart=$DIR/build/bin/llama-server -m $DIR/model.gguf --host 127.0.0.1 --port $PORT -c 4096 -t $(nproc) --api-key $KEY --alias local
+ExecStart=$DIR/build/bin/llama-server -m $DIR/model.gguf --host 127.0.0.1 --port $PORT -c 8192 -t $(nproc) --api-key $KEY --alias local
 Restart=on-failure
 NoNewPrivileges=true
 ProtectSystem=strict

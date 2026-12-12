@@ -22,7 +22,7 @@ async function initCaps() {
     try {
       CAP.api = true;
       const h = await api('/api/me'), u = h.user;
-      Object.assign(CAP, { me: u, mail: !!h.mail, email: u.email || '', admin: ['owner', 'admin', 'supervisor'].includes(u.role), owner: u.role === 'owner' || u.role === 'admin' });
+      Object.assign(CAP, { me: u, aiLocal: !!h.ai_local, mail: !!h.mail, email: u.email || '', admin: ['owner', 'admin', 'supervisor'].includes(u.role), owner: u.role === 'owner' || u.role === 'admin' });
       if (h.ai) CAP.sample = async (messages, o) => { const r = await fetch(API + '/api/ai', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-vlab': '1' }, body: JSON.stringify({ messages }), signal: o.signal });
         const j = await r.json().catch(() => ({})); if (!r.ok) throw { code: j.code || (r.status === 429 ? 'rate_limited' : 'error'), text: j.error }; if (o.onText) o.onText({ text: j.text }); return { text: j.text }; };
       pollMyTickets(); setInterval(pollMyTickets, 60000); pullProjects(); loadContent();
@@ -64,6 +64,20 @@ Oscilloscope: Tektronix TDS 2002B style, 2 channels. Compact card in the instrum
 EXPERIMENTS (library; each builds itself on Board 4 and compares theory with simulation): ${EXP_LIB.map(e => `${e.id} = ${e.t.en} [${e.cat}, level ${e.lvl}]`).join('; ')}.
 TUTORIALS CENTRE: site usage, the four boards, every component page, and the experiments. BOARD BUTTONS: "Clear Entire Board" removes parts, wires and probe leads but keeps settings; "Reset Board" also resets every setting; both confirm first, save a version and allow one-step undo.
 MAINTENANCE GUIDE (the program's own troubleshooting; use it for problems with the program, and say when something needs the admins):\n${kbText('en')}`;
+}
+// A local model on the lab's own server has a short context and reads slowly: it gets the essentials only — how the
+// program is used, the current board, the part types in use, the experiment names, and the one maintenance entry
+// that matches the question — about a sixth of the full knowledge.
+function knowledgeLocal(q) {
+  const B = BOARDS[S.board], used = [...new Set(S.P.comps.map(c => c.type))], m = kbMatch(q);
+  const full = knowledgeBase(), how = (/HOW TO USE:[^\n]*/.exec(full) || [''])[0].slice(0, 1400);
+  return `PROGRAM: ${IDENT.en.app} (VEL 2026). Boards 1–3: 4 mm trainers; Board 4: breadboard station; Board 5: digital logic trainer. Simulator: Modified Nodal Analysis (real circuit simulation).
+${how}
+CURRENT BOARD: ${B.name.en}; sources: ${B.sources.map(x => x.label).join('; ') || 'bench instruments only'}.
+PARTS ON THE BOARD: ${used.map(k => `${k} = ${PARTS[k].en} (pins ${PARTS[k].pins.join('-')})`).join('; ') || 'none'}.
+ALL PART TYPES: ${Object.keys(PARTS).join(', ')}.
+EXPERIMENTS: ${EXP_LIB.map(e => e.t.en).join('; ')}.
+INSTRUMENTS: two Fluke 117 and other multimeters, Tektronix TDS 2002B oscilloscope, GW Instek SFG-1013 function generator, bench DC supply (2 channels), isolated AC supply.${m ? `\nMAINTENANCE GUIDE (matching entry): ${m.e.en}` : ''}`;
 }
 function circuitContext() {
   const P = S.P, n = S.netInfo || buildNet(), keyOf = id => S.sockMap[id] && S.sockMap[id].key, node = sid => { const k = keyOf(sid); return k ? 'N' + n.nodeOf(k) : '?'; };
@@ -171,8 +185,8 @@ async function aiAsk(q) {
   AI.hist.push({ role: 'user', content: q }); const ans = { role: 'assistant', content: ar ? 'يفكّر…' : 'Thinking…' }; AI.hist.push(ans); aiRenderMsgs();
   const ctx = AI.share ? `\n\nCIRCUIT STATE (shared by the trainee):\n${circuitContext()}` : '\n\n(The trainee did not share the circuit state.)';
   const teach = AI.teach ? '\n\nTEACHING MODE: do not just give the result; guide the trainee step by step (parts needed, placement, polarity, source connection, instrument setup, how to read and compare theory vs simulation), and end with one question that checks understanding.' : '';
-  const msgs = [{ role: 'user', content: `${AI_RULES}\n\nPROGRAM KNOWLEDGE:\n${knowledgeBase()}` }, { role: 'assistant', content: 'Understood.' },
-    ...AI.hist.slice(0, -2).slice(-10).map(m => ({ role: m.role, content: m.content })), { role: 'user', content: q + ctx + teach }];
+  const msgs = [{ role: 'user', content: `${AI_RULES}\n\nPROGRAM KNOWLEDGE:\n${CAP.aiLocal ? knowledgeLocal(q) : knowledgeBase()}` }, { role: 'assistant', content: 'Understood.' },
+    ...AI.hist.slice(0, -2).slice(CAP.aiLocal ? -4 : -10).map(m => ({ role: m.role, content: m.content })), { role: 'user', content: q + ctx + teach }];
   AI.ctrl = new AbortController();
   try {
     const r = await CAP.sample(msgs, { cache: false, signal: AI.ctrl.signal, onText: ({ text }) => { ans.content = text; aiRenderMsgs(); } });

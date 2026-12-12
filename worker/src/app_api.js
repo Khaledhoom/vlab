@@ -17,7 +17,7 @@ async function staffMail(env, subject, text) {            // active staff with a
 // The language model behind the assistant and the ticket desk: Anthropic when ANTHROPIC_API_KEY is set, otherwise any
 // OpenAI-compatible endpoint (LLM_BASE_URL + LLM_API_KEY, e.g. a self-hosted FreeLLMAPI at http://127.0.0.1:3001/v1).
 async function llm(env, { system, messages, max_tokens, ms }) {   // → text ('' when the model answered nothing), or null on failure
-  const signal = AbortSignal.timeout(env.ANTHROPIC_API_KEY ? ms : ms * 3), json = { 'content-type': 'application/json' };   // a local model on a small server is slower
+  const local = !env.ANTHROPIC_API_KEY, signal = AbortSignal.timeout(local ? Math.max(ms * 5, 180000) : ms), json = { 'content-type': 'application/json' };   // a local model on a small server reads and writes slowly
   try {
     if (env.ANTHROPIC_API_KEY) {
       const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', signal, headers: { ...json, 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' },
@@ -25,7 +25,7 @@ async function llm(env, { system, messages, max_tokens, ms }) {   // → text ('
       return r.ok ? ((await r.json()).content || []).filter(c => c.type === 'text').map(c => c.text).join('').trim() : null;
     }
     const r = await fetch(env.LLM_BASE_URL.replace(/\/+$/, '') + '/chat/completions', { method: 'POST', signal, headers: { ...json, authorization: `Bearer ${env.LLM_API_KEY}` },
-      body: JSON.stringify({ model: env.LLM_MODEL || 'auto', max_tokens, messages: system ? [{ role: 'system', content: system }, ...messages] : messages }) });
+      body: JSON.stringify({ model: env.LLM_MODEL || 'auto', max_tokens: local ? Math.min(max_tokens, 700) : max_tokens, messages: system ? [{ role: 'system', content: system }, ...messages] : messages }) });
     return r.ok ? (((await r.json()).choices || [])[0]?.message?.content || '').trim() : null;
   } catch (e) { return null; }
 }
@@ -44,7 +44,7 @@ const pub = t => ({ no: t.no, type: t.type, section: t.section, title: t.title, 
 
 export async function appRoutes(req, env, ctx, p, b) {
   const u = ctx.user, m = req.method;
-  if (m === 'GET' && p === '/api/me') return [200, { user: u, ai: aiReady(env), mail: mailReady(env), idle_minutes: +ctx.st.idle_minutes || 60 }];
+  if (m === 'GET' && p === '/api/me') return [200, { user: u, ai: aiReady(env), ai_local: aiReady(env) && !env.ANTHROPIC_API_KEY, mail: mailReady(env), idle_minutes: +ctx.st.idle_minutes || 60 }];
 
   if (m === 'GET' && p === '/api/content') {
     const { results } = await env.DB.prepare('SELECT key, value FROM content').all();
