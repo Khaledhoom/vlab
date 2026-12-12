@@ -66,7 +66,7 @@ input[type=range]{accent-color:var(--acc);padding:0;border:0;background:none;min
 .delx{cursor:pointer}.delx:hover circle{fill:#ff4d50}
 details.more{margin:8px 0;border:1px solid var(--line);border-radius:10px;padding:6px 10px}details.more summary{cursor:pointer;font-size:13px;color:var(--mut);min-height:32px;display:flex;align-items:center}
 .owner{font-size:12.5px;color:var(--mut);border-top:1px solid var(--line);padding-top:8px}
-footer .copy{margin-inline-start:auto;color:var(--mut);font-size:11.5px;white-space:nowrap}@media (max-width:700px){footer .copy{display:none}.velMark{display:none}}
+footer .copy{margin-inline-start:auto;color:var(--mut);font-size:11.5px;white-space:nowrap}@media (max-width:700px){footer .copy{display:none}.velMark{width:36px;height:36px}}
 .stdoc{background:none;border:0;color:inherit;font:inherit;cursor:pointer;padding:2px 6px;border-radius:6px;text-align:start;min-height:0}.stdoc.e{color:#ff7b7b;background:rgba(255,92,92,.12)}.stdoc.w{color:#ffc24d;background:rgba(255,176,32,.12)}
 .doc{border:1px solid var(--line);border-inline-start:5px solid;border-radius:10px;padding:10px 12px;margin:10px 0}.doc.err{border-inline-start-color:#ff5c5c}.doc.warn{border-inline-start-color:#ffb020}.doc.tip{border-inline-start-color:#5aa9ff}
 .doc .dh{font-size:14.5px}.doc p{margin:6px 0;color:var(--mut)}.doc .df ol{margin:4px 0;padding-inline-start:20px}.doc .df li{margin:3px 0;line-height:1.6}.doc button{margin-top:6px}
@@ -79,7 +79,14 @@ footer .copy{margin-inline-start:auto;color:var(--mut);font-size:11.5px;white-sp
 #app{display:grid;grid-template-rows:auto 1fr auto;height:100vh;height:100dvh}
 header{display:flex;align-items:center;gap:14px;padding:8px 14px;background:linear-gradient(180deg,#161b22,#12161c);border-bottom:1px solid var(--line)}
 .brand{display:flex;align-items:center;gap:11px}
-.velMark{height:46px;width:46px;flex:none;border-radius:50%}.logo{height:46px;background:#fff;border-radius:8px;display:flex;align-items:center;padding:3px 5px;box-sizing:border-box;flex:none}.logo img{height:100%;width:auto;display:block}.logoSlot img{max-width:100%;max-height:100%;display:block}
+.sfg{background:linear-gradient(#ece6d4,#ddd6c1);color:#2b2b2b;border:2px solid #9c9480;border-radius:14px;padding:10px 12px;margin-bottom:12px}.sfg.flash{box-shadow:0 0 0 3px #2f6fd6}
+.sfgHead{display:flex;align-items:baseline;gap:6px;font-size:13px}.sfgHead b{letter-spacing:.5px}.sfgHead small{color:#5a5340;font-weight:700}
+.sfgDisp{background:#06140a;border-radius:6px;padding:8px 10px;margin:8px 0;display:flex;flex-direction:column;align-items:flex-end;direction:ltr;font-family:'Share Tech Mono',monospace}.sfgDisp span{color:#3dff6e;font-size:24px}.sfgDisp small{color:#ffb347;font-size:13px;min-height:16px}
+.sfgRow{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;direction:ltr}.sfgPad{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin:6px 0;direction:ltr}.sfgk:focus{outline:2px solid #2f6fd6}
+.sfgk{display:flex;align-items:center;justify-content:center;text-align:center;background:#cfc8b3;color:#222;border:1px solid #8a836f;border-radius:6px;padding:5px 2px;font-size:11.5px;font-weight:700;cursor:pointer;min-height:30px}.sfgk:hover,.sfgk:focus{background:#d9d2bd;color:#222}.sfgk.on,.sfgk.on:focus{background:#2f6fd6;color:#fff;border-color:#1d4fa8}
+.sfg label{color:#2b2b2b;font-size:12px;display:block;margin-top:4px}.sfg input[type=range]{width:100%}.sfgOut{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-top:6px;font-size:12px;font-weight:700;direction:ltr}.sfgOut small{color:#5a5340;font-weight:400;direction:rtl}
+.bnc{display:inline-block;width:14px;height:14px;border-radius:50%;background:radial-gradient(#c9c9c9 30%,#777 32%,#c9c9c9 60%,#555 62%);vertical-align:middle;margin-inline-end:4px}
+.velMark{height:50px;width:50px;flex:none;border-radius:50%}.logoSlot img{max-width:100%;max-height:100%;display:block}
 .ident #hApp{font-weight:700;font-size:16px;letter-spacing:-.1px}.ident small{display:block;color:var(--mut);font-size:11.5px;line-height:1.35}
 .seg{display:inline-flex;background:#0f1318;border:1px solid var(--line);border-radius:10px;padding:3px;gap:2px}
 .seg button{white-space:nowrap;border:0;background:transparent;min-height:30px;padding:4px 10px;border-radius:7px;font-weight:600;color:var(--mut)}
@@ -99,7 +106,7 @@ main{display:grid;grid-template-columns:292px minmax(0,1fr) 372px;min-height:0}
 #projName{color:var(--ink)!important}
 </style>
 <header>
-  <div class="brand"><img class="velMark" src="__VEL__" alt="VEL 2026"><div class="logo"><img src="__LOGO__" alt="TVTC"></div>
+  <div class="brand"><img class="velMark" src="__VEL__" alt="VEL 2026">
   <div class="ident"><div id="hApp"></div><small id="hOrg"></small><small id="hCollege"></small></div></div>
   <div class="sp"></div>
   <div class="seg" id="boardSeg"><button class="bsel" data-b="B1" onclick="switchBoard('B1')"><span class="chip" style="background:#2f63b5"></span>Board 1</button><button class="bsel" data-b="B2" onclick="switchBoard('B2')"><span class="chip" style="background:#eef0ee;box-shadow:inset 0 0 0 2px #4a6b96"></span>Board 2</button><button class="bsel" data-b="B3" onclick="switchBoard('B3')"><span class="chip" style="background:#f5f6f6;box-shadow:inset 0 0 0 2px #8a96a3"></span>Board 3</button><button class="bsel" data-b="B4" onclick="switchBoard('B4')"><span class="chip" style="background:#262b32;box-shadow:inset 0 0 0 2px #f4f3ee"></span>Board 4</button><button class="bsel" data-b="B5" onclick="switchBoard('B5')"><span class="chip" style="background:#f3f0e6;box-shadow:inset 0 0 0 2px #26476e"></span>Board 5</button></div>
@@ -285,7 +292,7 @@ footer .dot{width:7px;height:7px;border-radius:50%;background:#555;display:inlin
 .mbox h3{font-size:17px}.mbox label{display:block;margin:8px 0;color:var(--mut);font-size:13px}.mbox input,.mbox select,.mbox textarea{width:100%;margin-top:4px;color:var(--ink)}
 .lst{display:flex;width:100%;justify-content:flex-start;margin:4px 0}
 .st{border-collapse:collapse;width:100%;font-size:13px}.st td,.st th{border-bottom:1px solid var(--line);padding:7px 8px;vertical-align:top;text-align:start}
-.logoSlot{width:190px;height:101px;background:#fff;border-radius:12px;display:flex;align-items:center;justify-content:center;padding:6px;box-sizing:border-box;flex:none}
+.logoSlot.vel{width:110px;height:110px;background:none;padding:0}.logoSlot.vel img{width:100%;height:100%}.logoSlot{width:190px;height:101px;background:#fff;border-radius:12px;display:flex;align-items:center;justify-content:center;padding:6px;box-sizing:border-box;flex:none}
 .btnlink{display:inline-flex;gap:8px;align-items:center;background:var(--acc2);color:#fff;padding:9px 14px;border-radius:9px;text-decoration:none;font-weight:600}
 .diag{padding-inline-start:18px}.diag li{margin:6px 0}
 #toast{position:fixed;bottom:44px;left:50%;transform:translate(-50%,8px);background:#1d232c;border:1px solid var(--line2);padding:9px 16px;border-radius:999px;opacity:0;transition:.25s;pointer-events:none;z-index:60;box-shadow:0 12px 30px rgba(0,0,0,.5)}#toast.show{opacity:1;transform:translate(-50%,0)}
@@ -297,7 +304,7 @@ body.focus .drawer,body.focus footer{display:none}body.focus main{grid-template-
 @media (max-width:1180px){main{grid-template-columns:260px minmax(0,1fr) 340px}}
 @media (max-width:900px){
  #aiFab{bottom:12px;left:10px;padding:9px 13px}#aiPanel{left:3vw!important;right:3vw;top:auto!important;bottom:70px!important;width:94vw;height:70vh}
- header{flex-wrap:wrap;gap:8px;padding:8px 10px}.brand{flex:1 1 100%}.ident #hApp{font-size:14.5px}.logo{height:40px}.hide-s{display:none!important}
+ header{flex-wrap:wrap;gap:8px;padding:8px 10px}.brand{flex:1 1 100%}.ident #hApp{font-size:14.5px}.hide-s{display:none!important}
  header .sp{display:none}.seg{flex:1;min-width:0;overflow-x:auto;scrollbar-width:none}.seg button{flex:0 0 auto;justify-content:center;padding:4px 8px;font-size:12px}#runBtn{display:none}
  main{grid-template-columns:1fr}.drawer{position:fixed;top:0;bottom:0;width:min(94vw,390px);z-index:30;transition:transform .25s;left:0;transform:translateX(-105%)}
  #right{left:auto;right:0;transform:translateX(105%)}.drawer.open{transform:none!important;box-shadow:0 0 40px rgba(0,0,0,.7)}

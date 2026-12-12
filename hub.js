@@ -326,7 +326,7 @@ function glossPanel(tab = 'gloss') {
 // ---------- about the project and its owners ----------
 function aboutProject() {
   const ar = hAr(), I = IDENT;
-  modal(hTx('عن المشروع', 'About the project'), `<div class="row" style="gap:14px;align-items:center"><img src="__VEL__" alt="VEL 2026" style="width:110px;height:110px"><div class="logoSlot"><img src="__LOGO__" alt="TVTC"></div></div><h3>${I[S.lang].app}</h3>
+  modal(hTx('عن المشروع', 'About the project'), `<img src="__VEL__" alt="VEL 2026" style="width:120px;height:120px;display:block;margin:0 auto 8px"><h3>${I[S.lang].app}</h3>
     <p>${ar ? 'مختبر هندسي افتراضي للكهرباء والإلكترونيات والدوائر الرقمية: خمسة بوردات بعرضين مسطح وثلاثي الأبعاد مرتبطين بالدائرة نفسها، ومحرك محاكاة حقيقي (MNA) مقارن بـ ngspice، وأجهزة قياس ومصادر تغذية ومولد إشارات مرتبطة بالمحاكاة، وتجارب مقررات تُفحص آليًا، واختبارات وتقارير ومركز وسائط ولوحة إدارة للمالكين.' : 'A virtual laboratory for electrical, electronic and digital circuits: five boards in flat and 3D views tied to the same circuit, a real MNA simulator checked against ngspice, instruments, supplies and a function generator driven by the simulation, course experiments checked automatically, exams, reports, a media centre and an owners’ dashboard.'}</p>
     <p>${ar ? 'المحاكاة والحاسبات والمراجع تعمل دون إنترنت؛ الفيديو الخارجي يحتاج اتصالًا، والمتدرب الآلي يحتاج الخادم (أو نموذجًا محليًا عليه).' : 'The simulation, calculators and reference work offline; external video needs a connection, and the assistant needs the server (or a local model on it).'}</p>
     <p><b>${ar ? 'الإصدار' : 'Version'}:</b> <span dir="ltr">${esc(I.build)}</span></p>

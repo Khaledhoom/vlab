@@ -68,7 +68,7 @@ function expLayout(E, start = 8) {                    // start: first breadboard
     if (used.has('VEE')) { wire('bP2p', 'pGNDP', '#1b1b1b'); wire('bP2m', 'pV3', '#1d5fd1'); wire('pV3', take('VEE'), '#1d5fd1'); }
     else { wire('bP2p', 'pV2', '#f07c00'); wire('bP2m', 'pGNDP', '#1b1b1b'); wire('pV2', take('V2'), '#f07c00'); }
   }
-  if (E.fg) { Object.assign(b.fg, { on: true, duty: 0.5, phase: 0, offs: 0, ...E.fg }); wire('bFGo', take('FG'), '#f2c200'); wire('bFGc', take('GND'), '#1b1b1b'); }
+  if (E.fg) { Object.assign(b.fg, { on: true, duty: 0.5, offs: 0, att: false, ...E.fg }); wire('bFGo', take('FG'), '#f2c200'); wire('bFGc', take('GND'), '#1b1b1b'); }
   if (E.ac) { Object.assign(b.ac, { on: true, ...E.ac }); wire('bACa', take('ACa'), '#8e24aa'); wire('bACb', take(used.has('ACb') ? 'ACb' : 'GND'), '#8e24aa'); }
   const mid = colOf(comps.flatMap(c => c.pins).find(h => /^1-[a-j]\d+$/.test(h)) || `1-a${start}`);   // probes on rails go next to the circuit
   for (const [M, [dial, jack, red, black, model]] of Object.entries(E.meters || {})) Object.assign(inst[M], { dial, jack, red: take(red, mid, true), black: take(black, mid, true) }, model ? { model } : {});
@@ -709,7 +709,7 @@ function expGridLayout(E, board) {
     if (used.has('VEE')) { wire('bP2p', first('GND'), '#1b1b1b'); wire('bP2m', first('VEE'), '#1d5fd1'); term.VEE = 'bP2m'; }
     else { wire('bP2p', first('V2'), '#f07c00'); wire('bP2m', first('GND'), '#1b1b1b'); term.V2 = 'bP2p'; }
   }
-  if (E.fg) { Object.assign(b.fg, { on: true, duty: 0.5, phase: 0, offs: 0, ...E.fg }); wire('bFGo', first('FG'), '#f2c200'); wire('bFGc', first('GND'), '#1b1b1b'); term.FG = 'bFGo'; }
+  if (E.fg) { Object.assign(b.fg, { on: true, duty: 0.5, offs: 0, att: false, ...E.fg }); wire('bFGo', first('FG'), '#f2c200'); wire('bFGc', first('GND'), '#1b1b1b'); term.FG = 'bFGo'; }
   if (E.ac) { Object.assign(b.ac, { on: true, ...E.ac }); wire('bACa', first('ACa'), '#8e24aa'); wire('bACb', first(used.has('ACb') ? 'ACb' : 'GND'), '#8e24aa'); term.ACa = 'bACa'; term.ACb = 'bACb'; }
   const probe = net => first(net) || term[net] || (net === 'GND' && gnd ? gnd.id : null);
   for (const [M, [dial, jack, red, black, model]] of Object.entries(E.meters || {})) Object.assign(inst[M], { dial, jack, red: probe(red), black: probe(black) }, model ? { model } : {});

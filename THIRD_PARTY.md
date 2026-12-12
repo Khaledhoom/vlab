@@ -1,11 +1,11 @@
 # Third-party components and material — المكونات الخارجية
 
-The pages delivered to users (`dist/index.html`, `login.html`, `owner.html`, `terms.html`) contain **no third-party code, fonts, images or videos**, except the
-TVTC logo. Everything else in it (simulation engine, boards, instruments, parts, guide texts) was written for this project.
+The pages delivered to users (`dist/index.html`, `login.html`, `owner.html`, `terms.html`) contain **no third-party code, fonts, images or videos**; the VEL logo and the login backdrop are
+the owners' own artwork. Everything else in it (simulation engine, boards, instruments, parts, guide texts) was written for this project.
 
 | Component | Where | Source / version | Licence | Use |
 |---|---|---|---|---|
-| TVTC logo | `assets/tvtc_logo.png`, shown in the page | Supplied by the owners; margins cropped only, colours and proportions unchanged | Mark of the Technical and Vocational Training Corporation | Identification only; does not imply that TVTC hosts, owns or endorses the project. Permission is the owners' responsibility |
+| VEL logo, login backdrop | `assets/vel_logo.webp`, `assets/login_left.webp`, `assets/login_right.webp` | The owners' artwork; cropped only | Owned by the project owners | Project identity |
 | Diode/BJT/FET model parameters (e.g. 1N4148, 2N3904) | `parts.js` | Widely published SPICE model parameters; marked as such in the part pages | Numeric parameters (not copyrightable code) | Simulation values |
 | ngspice | Test machines only (not shipped) | ngspice-42, https://ngspice.sourceforge.io | BSD-3-Clause (core) | Independent cross-check of the engine in tests |
 | Playwright + Chromium | Test machines only (not shipped) | https://playwright.dev | Apache-2.0 (Chromium: BSD-3-Clause) | Browser tests |

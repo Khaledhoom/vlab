@@ -29,10 +29,12 @@ async def main():
             opened = await pg.locator('input.exact').count() == 1
             if opened: await pg.fill('input.exact', value); await pg.keyboard.press('Enter'); await pg.wait_for_timeout(250)
             return opened
-        fg = await pg.locator('label', has_text='f = ').filter(has=pg.locator('input[type=range]')).count() - 1
-        check('tapping a value opens an exact-value box', await type_into('f = ', '2k', fg))
-        check('the generator frequency is exactly 2 kHz (log slider)', await pg.evaluate('S.P.bench.fg.f') == 2000, str(await pg.evaluate('S.P.bench.fg.f')))
-        await type_into('Duty = ', '25'); check('duty typed in % → 0.25', await pg.evaluate('S.P.bench.fg.duty') == 0.25)
+        await pg.evaluate("toggleDrawer('#left'); toggleDrawer('#right'); sfgSet('on', true); sfgSet('kind', 'square')"); await pg.wait_for_timeout(500)
+        for k in ['2', 'kHz']: await pg.locator('#sfgCard .sfgk', has_text=k).first.tap(); await pg.wait_for_timeout(150)
+        check('the SFG-1013 keypad works by touch: 2 kHz', await pg.evaluate('S.P.bench.fg.f') == 2000, str(await pg.evaluate('S.P.bench.fg.f')))
+        check('tapping a value opens an exact-value box', await type_into('DUTY = ', '25'))
+        check('duty typed in % → 0.25', await pg.evaluate('S.P.bench.fg.duty') == 0.25, str(await pg.evaluate('S.P.bench.fg.duty')))
+        await pg.evaluate("toggleDrawer('#right'); toggleDrawer('#left')"); await pg.wait_for_timeout(500)
         await type_into('V set = ', '12.5'); check('supply voltage exactly 12.5 V', await pg.evaluate('S.P.bench.ps[0].v') == 12.5)
         await type_into('I limit = ', '250m'); check('current limit with an SI prefix: 250m → 0.25 A', await pg.evaluate('S.P.bench.ps[0].i') == 0.25)
         await type_into('V set = ', '٩'); check('Arabic digits are read: ٩ → 9 V', await pg.evaluate('S.P.bench.ps[0].v') == 9)

@@ -130,8 +130,10 @@ function sanitizeProject(raw, b) {
   const bn = P.bench;
   // bench settings are limited to the instruments' own control ranges
   bn.ps.forEach(c => { c.v = inRange(c.v, 0, 30, 5); c.i = inRange(c.i, 0.001, 3, 0.5); c.ovp = inRange(c.ovp, 1, 32, 31); c.trip = c.trip === 'OVP' || c.trip === 'OCP' ? c.trip : ''; });
-  Object.assign(bn.fg, { f: inRange(bn.fg.f, 0.1, 1e6, 1000), vpp: inRange(bn.fg.vpp, 0, 20, 2), offs: inRange(bn.fg.offs, -10, 10, 0), duty: inRange(bn.fg.duty, 0.01, 0.99, 0.5), phase: inRange(bn.fg.phase, 0, 360, 0) });
-  if (!['sine', 'square', 'tri', 'saw', 'pulse'].includes(bn.fg.kind)) bn.fg.kind = 'sine';
+  const fg = bn.fg;                                   // the SFG-1013's own ranges; older projects' pulse/saw become square/triangle
+  if (fg.kind === 'pulse') { fg.kind = 'square'; fg.offs = (+fg.offs || 0) + (+fg.vpp || 0) / 2; } else if (fg.kind === 'saw') fg.kind = 'tri';
+  if (!['sine', 'square', 'tri'].includes(fg.kind)) fg.kind = 'sine';
+  Object.assign(fg, { f: inRange(fg.f, 0.1, fg.kind === 'tri' ? 1e6 : 3e6, 1000), vpp: inRange(fg.vpp, 0, 20, 2), offs: inRange(fg.offs, -10, 10, 0), duty: inRange(fg.duty, 0.25, 0.75, 0.5), att: fg.att === true }); delete fg.phase;
   bn.ac.mains = bn.ac.mains === true;                 // 220 V 60 Hz outlet (transformer primary only)
   Object.assign(bn.ac, bn.ac.mains ? { v: 220, f: 60 } : { v: inRange(bn.ac.v, 0, 30, 12), f: [50, 60].includes(bn.ac.f) ? bn.ac.f : 60 });
   if (!(typeof P.exp === 'string' && /^\w{1,30}$/.test(P.exp))) delete P.exp;          // the library experiment this project was built from
@@ -750,7 +752,7 @@ function updateMeters() {
 }
 function renderInst() {
   const el = $('#instBody'); if (!el) return;
-  el.innerHTML = realSwitch() + ['M1', 'M2', 'M3'].map(meterCard).join('') + scopeCard() + (S.P.inst.X || []).map(instrCard).join('') + `<button class="addx" onclick="addInstrumentDlg()">${ic('plus')}${S.lang === 'ar' ? 'إضافة جهاز قياس آخر' : 'Add another instrument'}</button>`;
+  el.innerHTML = realSwitch() + sfgCard() + ['M1', 'M2', 'M3'].map(meterCard).join('') + scopeCard() + (S.P.inst.X || []).map(instrCard).join('') + `<button class="addx" onclick="addInstrumentDlg()">${ic('plus')}${S.lang === 'ar' ? 'إضافة جهاز قياس آخر' : 'Add another instrument'}</button>`;
   updateMeters(); scSync(); drawScope(true); updateInstruments();
 }
 
@@ -849,7 +851,7 @@ function about() {
     ['⏳', 'Automatic e-mail notification to the college address — needs an SMTP server (tickets appear in the supervisor panel meanwhile)'],
     ['✔', `Library of ${EXP_LIB.length} experiments, including course experiments 1–11, that build themselves on Board 4; each matches theory in the automated tests`], ['✔', `Engineering tutorials centre: site usage, boards, ${Object.keys(PARTS).length} parts, experiments; videos added by the owners (original or licensed)`],
     ['✔', 'AI Engineering Assistant: direct commands as buttons, confirmation before deleting; reads circuit-doctor findings and the loaded experiment'], ['✔', 'Graded practical tests: own part values per attempt, calculation and reading graded, results visible to supervisors'], ['✔', 'Lab report as a direct PDF file, besides HTML and printing'], ['◐', 'Accounts, owners\' dashboard and content management: complete and tested; going live waits for the owners\' domain and hosting']];
-  modal(t('about'), `<div class="logoSlot"><img src="__LOGO__" alt="TVTC"></div><h3>${I[S.lang].app}</h3><p>${I[S.lang].org}<br>${I[S.lang].brand}</p>
+  modal(t('about'), `<div class="logoSlot vel"><img src="__VEL__" alt="VEL 2026"></div><h3>${I[S.lang].app}</h3><p>${I[S.lang].org}<br>${I[S.lang].brand}</p>
     <p><b>${ar ? 'إعداد المهندسين' : 'Prepared by the engineers'}:</b> ${I.trainees.join(' — ')}</p><p><b>${ar ? 'البريد المعتمد' : 'Contact'}:</b> ${I.email}</p>
     <p class="owner"><b dir="ltr">${I.copyright}</b><br>${ar ? 'المالكان' : 'Owners'}: ${I.owners.join(' — ')} · ${ar ? 'الإصدار' : 'build'} <span dir="ltr">${esc(I.build)}</span><br><small>${ar ? 'مشروع مستقل؛ استخدام شعار المؤسسة لا يعني أنها تستضيف الموقع أو تملكه أو تعتمده رسميًا.' : 'Independent project; use of the TVTC logo does not imply that TVTC hosts, owns or officially endorses it.'}</small></p>
     <h4>${ar ? 'حالة التنفيذ' : 'Implementation status'}</h4><table class="st">${rows.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('')}</table>
@@ -862,7 +864,7 @@ function report() {
   const meters = ['M1', 'M2', 'M3'].map(M => { const r = realReading(M, meterReading(M)); return `<tr><td>${M} ${METERS[S.P.inst[M].model].title}</td><td>${S.P.inst[M].dial}</td><td dir="ltr">${r.v} ${r.u || ''}</td></tr>`; }).join('');
   const sv = svg.cloneNode(true); sv.setAttribute('viewBox', `0 0 ${BOARDS[S.board].W} ${BOARDS[S.board].H}`); sv.removeAttribute('id');
   const cv = $('#scopeCv');
-  $('#report').innerHTML = `<div class="rhead"><div class="logoSlot"><img src="__LOGO__" alt="TVTC"></div><div><b>${I[S.lang].org}</b><br>${I[S.lang].brand}<br>${I[S.lang].app}</div></div>
+  $('#report').innerHTML = `<div class="rhead"><div class="logoSlot vel"><img src="__VEL__" alt="VEL 2026"></div><div><b>${I[S.lang].org}</b><br>${I[S.lang].brand}<br>${I[S.lang].app}</div></div>
     <h2 contenteditable="true">${ar ? 'اسم التجربة: ' : 'Experiment: '}…</h2><p>${ar ? 'المتدربون' : 'Trainees'}: ${I.trainees.join(' — ')}<br>${ar ? 'التاريخ' : 'Date'}: <span dir="ltr">${d.toLocaleString(ar ? 'ar-SA-u-ca-gregory-nu-latn' : 'en-GB')}</span> · ${BOARDS[S.board].short} · ${esc(S.names[S.board])}</p>
     <h3>${ar ? 'صورة الدائرة' : 'Circuit'}</h3><div class="rsvg">${sv.outerHTML}</div>
     <h3>${ar ? 'العناصر' : 'Components'}</h3><table class="st"><tr><th>ID</th><th>${ar ? 'العنصر' : 'Part'}</th><th>${ar ? 'القيمة' : 'Value'}</th><th>${ar ? 'النقاط' : 'Sockets'}</th></tr>${comps}</table>

@@ -14,7 +14,7 @@ function timing() {
   const Wd = 10 * cfg.tdiv;                       // one screen; the batch holds two screens plus the horizontal offset
   let D = Math.max(2 * Wd + 2 * Math.abs(cfg.hpos || 0), net.fmin ? 3 / net.fmin : 0.02);
   let dt = Wd / 1000; if (net.fmax) dt = Math.min(dt, 1 / (net.fmax * 100));
-  if (net.logic) dt = Math.min(Math.max(dt, 2e-4), 1 / (net.logic * 40));   // logic trainer: coarse steps, but 40 per clock period
+  if (net.logic) dt = Math.min(Math.max(dt, 2e-4), 1 / (net.logic * 40), net.fmax ? 1 / (net.fmax * 40) : Infinity);   // logic trainer: coarse steps, but 40 per clock period and per period of the generator
   if (D / dt > 40000) { if (net.logic) D = 40000 * dt; else dt = D / 40000; }   // logic keeps its step and shows a shorter window
   return { D, dt, n: Math.max(10, Math.round(D / dt)) };
 }
