@@ -13,7 +13,7 @@ import { authRoutes, verifyLink } from './auth.js';
 import { appRoutes } from './app_api.js';
 import { ownerRoutes } from './owner.js';
 
-const CSP = "default-src 'self'; script-src 'self' 'unsafe-inline' blob:; worker-src blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; " +
+const CSP = "default-src 'self'; script-src 'self' 'unsafe-inline' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; " +
   "connect-src 'self'; media-src 'self' https: data:; font-src 'self' data:; frame-src https://www.youtube-nocookie.com https://player.vimeo.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 const SEC = { 'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer', 'x-robots-tag': 'noindex, nofollow',
   'content-security-policy': CSP, 'strict-transport-security': 'max-age=31536000; includeSubDomains', 'permissions-policy': 'camera=(), microphone=(), geolocation=()',
@@ -30,7 +30,7 @@ async function strictCSP(html) {                    // pages with no inline hand
     const d = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(m[1])));
     tags.push(`'sha256-${btoa(String.fromCharCode(...d))}'`);
   }
-  return CSP.replace("script-src 'self' 'unsafe-inline' blob:; worker-src blob:;", `script-src ${["'self'", ...tags].join(' ')};`);
+  return CSP.replace("script-src 'self' 'unsafe-inline' blob:; worker-src 'self' blob:;", `script-src ${["'self'", ...tags].join(' ')};`);
 }
 async function asset(env, req, file, cache = 'no-store') {
   const r = await env.ASSETS.fetch(new Request(new URL(file, req.url), { headers: req.headers })), h = new Headers(r.headers);
@@ -94,6 +94,8 @@ export default {
       if (req.method !== 'GET' && req.method !== 'HEAD') return notFound();
       if (p === '/login' || p === '/login.html') return ctx.user && !ctx.user.must_change && !url.searchParams.has('reset') ? redirect(url.searchParams.get('m') === 'verified' ? '/?m=verified' : '/') : asset(env, req, '/login.html');
       if (p === '/terms' || p === '/terms.html') return asset(env, req, '/terms.html');
+      if (p === '/manifest.webmanifest' || p === '/icon-192.png' || p === '/icon-512.png') return asset(env, req, p, 'public, max-age=86400');   // installing the lab as an app
+      if (p === '/sw.js') return asset(env, req, p);
       if (p === '/verify') return redirect(await verifyLink(env, req, ctx, url.searchParams.get('token')));
       if (p === '/' || p === '/index.html') {
         if (!ctx.user) return redirect('/login');

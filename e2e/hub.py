@@ -69,6 +69,12 @@ async def main():
           document.dispatchEvent(new KeyboardEvent('keydown',{key:'c',ctrlKey:true})); document.dispatchEvent(new KeyboardEvent('keydown',{key:'v',ctrlKey:true}));
           const n=S.P.comps.filter(c=>c.type==='R'); return [n.length, n.map(c=>c.p.R).join(','), new Set(n.flatMap(c=>c.pins)).size]})()""")
         check('Ctrl+C / Ctrl+V pastes a copy of the part with its value on free holes', cp == [2, '4700,4700', 4], str(cp))
+        fl = await pg.evaluate("""(async()=>{expLoad('vdiv',{},false,'B1'); closeModal(); store.set('flow',true); setRun(true); await new Promise(r=>setTimeout(r,2600));
+          const w=S.P.wires.find(w=>w.a==='bP1p'), path=[...document.querySelectorAll('#gFlow path')], first=path.length;
+          const d=wirePath(w,false), shown=path.some(p=>p.getAttribute('d')===d);   // drawn from the + terminal into the circuit
+          toggleFlow(); const off=document.querySelectorAll('#gFlow path').length; toggleFlow(); setRun(false); const stopped=document.querySelectorAll('#gFlow path').length;
+          return [first, shown, off, stopped]})()""")
+        check('Current flow: dots on every carrying lead and part, leaving the supply\'s + terminal; the button hides them; none after Stop', fl[0] >= 5 and fl[1] and fl[2] == 0 and fl[3] == 0, str(fl))
         check('no page errors', not errs, '; '.join(errs[:3]))
         await b.close()
     print('ALL PASSED' if not fails else f'{len(fails)} FAILED'); sys.exit(1 if fails else 0)

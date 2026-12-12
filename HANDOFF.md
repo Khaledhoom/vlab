@@ -226,4 +226,6 @@ engine.js (محرك MNA + نيوتن + تكامل شبه منحرف + noncon) ·
 - tools/oracle/owner_reset.sh (+ .mjs): اسم مستخدم/كلمة مرور جديدة لمالك من طرفية السيرفر؛ ينهي جلساته ويسجّل في audit. اختباره worker/test/owner_reset.test.js.
 - مولد الإشارة: bench.fg = GW Instek SFG-1013 (sine/square/tri، att −40dB، duty 0.25–0.75، f ≤ 3 MHz، tri ≤ 1 MHz، Rout 50 Ω، مخرج TTL bFGt). اللوحة: sfgCard/sfgSet/sfgKey في bench.js، وتظهر أول عمود الأجهزة. الاختبار e2e/sfg.py.
 - الشعار: VEL فقط (__VEL__)؛ لا شعار للمؤسسة في أي صفحة (طلب المستخدم 12 ديسمبر). اسم المؤسسة نصًا باقٍ في الرأس و«عن البرنامج» وصفحة الدخول.
+- مسار التيار: flowUpdate/toggleFlow/wirePath في draw.js، والطبقة #gFlow، وتُحدَّث كل 300 ms من onBatch. الاتجاه: Imean > 0 يعني من الطرف a إلى b.
+- تطبيق قابل للتثبيت: site/manifest.webmanifest وsite/sw.js وsite/icon-192.png وsite/icon-512.png (تنسخها build.py إلى dist/)، ومسارات عامة في index.js، وworker-src 'self'.
 

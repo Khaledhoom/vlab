@@ -173,17 +173,40 @@ function valueLabel(c) {
   }
   return '';
 }
+function wirePath(w, rev) {                        // the lead's curve from end a to end b (or back)
+  const a = S.sockMap[w.a], b = S.sockMap[w.b], Lk = WIRE_LEN[w.len || 'm'];
+  const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1, sag = Math.min(90, Lk.sag * len) + (w.bend || 0);
+  const cx = (a.x + b.x) / 2 - dy / len * sag, cy = (a.y + b.y) / 2 + dx / len * sag;
+  return rev ? `M${b.x} ${b.y} Q${cx} ${cy} ${a.x} ${a.y}` : `M${a.x} ${a.y} Q${cx} ${cy} ${b.x} ${b.y}`;
+}
 function wireSVG(w, selected) {
   const a = S.sockMap[w.a], b = S.sockMap[w.b]; if (!a || !b) return '';
-  const T = WIRE_TYPES[w.type || 'banana'], Lk = WIRE_LEN[w.len || 'm'];
-  const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1, sag = Math.min(90, Lk.sag * len) + (w.bend || 0);
-  const cx = (a.x + b.x) / 2 - dy / len * sag, cy = (a.y + b.y) / 2 + dx / len * sag, d = `M${a.x} ${a.y} Q${cx} ${cy} ${b.x} ${b.y}`;
+  const T = WIRE_TYPES[w.type || 'banana'], d = wirePath(w);
   // each end fits its hole: a pin in a breadboard hole, a plug no wider than the jack it sits in
   const plug = p => { const r = Math.min(T.w * 2, holeR(p) * 11 / 9.5); return w.type === 'jumper' || p.kind === 'bb' ? `<rect x="${p.x - 3.5}" y="${p.y - 3.5}" width="7" height="7" rx="1" fill="#222" stroke="${w.color}" stroke-width="1.2"/>` : `<g><circle cx="${p.x}" cy="${p.y + 2}" r="${r + 1}" fill="#000" opacity=".35"/><circle cx="${p.x}" cy="${p.y}" r="${r}" fill="${w.color}" stroke="rgba(0,0,0,.65)" stroke-width="1.5"/><circle cx="${p.x}" cy="${p.y}" r="${r}" fill="url(#gPlug)"/><circle cx="${p.x}" cy="${p.y}" r="${r * 0.36}" fill="rgba(0,0,0,.45)"/></g>`; };
   const tw = a.kind === 'bb' || b.kind === 'bb' ? Math.min(T.w, 3) : T.w;   // a breadboard takes thin hook-up wire
   return `<g class="wire" data-id="${w.id}"><path d="${d}" transform="translate(1 2)" stroke="#000" stroke-width="${tw + 2}" fill="none" opacity=".22" stroke-linecap="round"/><path d="${d}" stroke="${selected ? '#4b8dff' : 'rgba(0,0,0,.55)'}" stroke-width="${selected ? tw + 4.5 : tw + 2}" fill="none" stroke-linecap="round"/><path d="${d}" stroke="${w.color}" stroke-width="${tw}" fill="none" stroke-linecap="round"/><path d="${d}" transform="translate(-1 -1.5)" stroke="#fff" stroke-width="1.4" fill="none" opacity=".28" stroke-linecap="round"/>`
     + plug(a) + plug(b) + `<path d="${d}" stroke="transparent" stroke-width="18" fill="none"/></g>`;
 }
+// Current flow while the simulation runs: dots move along each lead and two-lead part in the direction of conventional
+// current (+ to −), faster for larger currents; with AC (no steady direction) they swing back and forth. From the
+// simulated currents of the latest window; nothing is drawn below 10 µA.
+function flowUpdate() {
+  const g = document.getElementById('gFlow'); if (!g) return;
+  const d = S.last; if (!S.running || !d || !store.get('flow', true)) { g.innerHTML = ''; return; }
+  const one = (path, st) => {
+    if (!st) return '';
+    const I = Math.abs(st.Imean), ac = st.Irms > 1e-5 && I < 0.3 * st.Irms, mag = ac ? st.Irms : I; if (mag < 1e-5) return '';
+    const dur = Math.max(0.25, Math.min(2.4, 1.2 - 0.35 * Math.log10(mag / 1e-3)));
+    return `<path class="flow${ac ? ' ac' : ''}" style="--d:${dur.toFixed(2)}s" d="${path(!ac && st.Imean < 0)}"/>`;
+  };
+  let h = '';
+  for (const w of S.P.wires) if (S.sockMap[w.a] && S.sockMap[w.b]) h += one(r => wirePath(w, r), d.el[w.id]);
+  for (const c of S.P.comps) { const p = compGeom(c); if (p.length === 2) h += one(r => { const [a, b] = r ? [p[1], p[0]] : p; return `M${a.x} ${a.y} L${b.x} ${b.y}`; }, d.el[c.id]); }
+  g.innerHTML = h;
+}
+function toggleFlow() { store.set('flow', !store.get('flow', true)); renderFlowBtn(); flowUpdate(); }
+function renderFlowBtn() { const b = document.getElementById('bFlow'); if (!b) return; const on = store.get('flow', true); b.classList.toggle('on', on); b.textContent = (S.lang === 'ar' ? 'مسار التيار' : 'Current flow') + (on ? ' ✓' : ''); b.title = S.lang === 'ar' ? 'نقاط تتحرك باتجاه التيار الاصطلاحي (من + إلى −)، أسرع كلما زاد التيار؛ وتتأرجح مع التيار المتردد' : 'Dots move with conventional current (+ to −), faster for larger currents; they swing with AC'; }
 function probesSVG() {
   const I = S.P.inst, out = [];
   const mk = (sid, col, tag) => { const s = S.sockMap[sid]; if (!s) return; out.push(`<g class="probe"><path d="M${s.x} ${s.y} l-6 -22 h12 z" fill="${col}" stroke="#000"/><rect x="${s.x - 19}" y="${s.y - 40}" width="38" height="16" rx="4" fill="${col}" stroke="#000"/><text x="${s.x}" y="${s.y - 28}" font-size="9.5" text-anchor="middle" fill="${col === '#111' || col === '#212121' ? '#fff' : '#000'}" font-family="Arial" font-weight="700">${tag}</text></g>`); };

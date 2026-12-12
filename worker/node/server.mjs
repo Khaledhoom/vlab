@@ -14,7 +14,7 @@ const DATA = process.env.VLAB_DATA || '/var/lib/vlab';
 const DIST = path.resolve(process.env.VLAB_DIST || new URL('../../dist', import.meta.url).pathname);
 const KEEP_BACKUPS = 14;
 const TYPES = { '.html': 'text/html; charset=utf-8', '.mp4': 'video/mp4', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json',
-  '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.txt': 'text/plain; charset=utf-8' };
+  '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.txt': 'text/plain; charset=utf-8' };
 
 fs.mkdirSync(path.join(DATA, 'backups'), { recursive: true });
 const DB = openD1(path.join(DATA, 'vlab.db'));

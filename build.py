@@ -28,6 +28,7 @@ for page in ['login', 'owner', 'terms']:
     h = open(f'site/{page}.html').read().replace('/*COMMON*/', common).replace('__VEL__', vel).replace('__BGL__', bgl).replace('__BGR__', bgr).replace('__BUILD__', sha).replace('__DATE__', day)
     assert '__' not in re.sub(r'data:image[^"]+', '', h).replace('__proto__', ''), f'unfilled placeholder in {page}.html'
     open(f'dist/{page}.html', 'w').write(h)
+for f in ['manifest.webmanifest', 'sw.js', 'icon-192.png', 'icon-512.png']: shutil.copy(f'site/{f}', f'dist/{f}')   # the lab as an installable app
 shutil.rmtree('dist/vendor', ignore_errors=True); shutil.copytree('vendor', 'dist/vendor', ignore=shutil.ignore_patterns('*.LICENSE'))   # three.js for the 3D view, loaded on demand
 shutil.rmtree('dist/videos', ignore_errors=True)   # nothing stale left from an earlier build
 shutil.copytree('site/videos', 'dist/videos', ignore=shutil.ignore_patterns('*.vtt'))   # the lessons, served next to the lab

@@ -207,7 +207,7 @@ function postNet() { if (!W) return; const n = buildNet(); S.netInfo = n; render
 function sendNet(now) { clearTimeout(netTimer); if (now) postNet(); else netTimer = setTimeout(postNet, 40); }
 function setRun(on) {
   if (on !== S.running) sfx(on ? 'on' : 'off');
-  S.running = on; if (!on) { S.last = null; benchDisplays(); }   // no live figures left on the bench after stopping
+  S.running = on; if (!on) { S.last = null; benchDisplays(); flowUpdate(); }   // no live figures left on the bench after stopping
   scCfg(); sendNet();
   setTimeout(() => W.postMessage({ type: 'run', run: on }), 60);
   renderHeader(); renderStatus(); renderInst();
@@ -217,6 +217,7 @@ function onBatch(d) {
   if (d.err) { S.simErr = d.err; renderStatus(); return; }
   S.simErr = null; S.last = d;
   updateMeters(); drawScope(); updateBoardDisplays(); benchDisplays(); benchProtect(); updateInstruments(); checkLimits(); renderStatus();
+  if (Date.now() - (onBatch._f || 0) > 300) { onBatch._f = Date.now(); flowUpdate(); }
   if (S.sel && S.sel.t === 'c') renderInspectorLive();
   if (S.P.comps.some(c => PARTS[c.type].sym === 'LED' || c.type === 'LAMP' || c.type === 'MOTOR') && Date.now() - (onBatch._r || 0) > 250) { onBatch._r = Date.now(); if (!drag) renderDyn(); }
 }
@@ -466,7 +467,7 @@ function toast(msg) { const e = $('#toast'); e.textContent = msg; e.classList.ad
 function renderHeader() {
   const I = IDENT[S.lang];
   $('#hOrg').textContent = I.org; $('#hCollege').textContent = I.brand; $('#hApp').textContent = I.app;
-  document.querySelectorAll('.hubT').forEach(e => e.textContent = e.dataset[S.lang]); $('#hubLbl').textContent = S.lang === 'ar' ? 'المركز' : 'Hub'; renderHubBtn();
+  document.querySelectorAll('.hubT').forEach(e => e.textContent = e.dataset[S.lang]); $('#hubLbl').textContent = S.lang === 'ar' ? 'المركز' : 'Hub'; renderHubBtn(); renderFlowBtn();
   $('#runBtn').innerHTML = `<i></i>${S.running ? t('stop') : t('run')}`; $('#runBtn').classList.toggle('on', S.running);
   $('#runMob').innerHTML = ic(S.running ? 'stop' : 'play') + `<span>${S.running ? t('stop') : t('run')}</span>`; $('#runMob').classList.toggle('on', S.running);
   $('#ddProj').textContent = BOARDS[S.board].short + ' · ' + S.names[S.board]; applyIcons();

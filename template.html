@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
+<link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#0f141a"><link rel="apple-touch-icon" href="/icon-192.png">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>المعمل الهندسي الافتراضي المتكامل</title>
@@ -86,6 +87,8 @@ header{display:flex;align-items:center;gap:14px;padding:8px 14px;background:line
 .sfgk{display:flex;align-items:center;justify-content:center;text-align:center;background:#cfc8b3;color:#222;border:1px solid #8a836f;border-radius:6px;padding:5px 2px;font-size:11.5px;font-weight:700;cursor:pointer;min-height:30px}.sfgk:hover,.sfgk:focus{background:#d9d2bd;color:#222}.sfgk.on,.sfgk.on:focus{background:#2f6fd6;color:#fff;border-color:#1d4fa8}
 .sfg label{color:#2b2b2b;font-size:12px;display:block;margin-top:4px}.sfg input[type=range]{width:100%}.sfgOut{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-top:6px;font-size:12px;font-weight:700;direction:ltr}.sfgOut small{color:#5a5340;font-weight:400;direction:rtl}
 .bnc{display:inline-block;width:14px;height:14px;border-radius:50%;background:radial-gradient(#c9c9c9 30%,#777 32%,#c9c9c9 60%,#555 62%);vertical-align:middle;margin-inline-end:4px}
+.flow{fill:none;stroke:#ffd54a;stroke-width:3;stroke-dasharray:0.1 14;stroke-linecap:round;animation:flow var(--d) linear infinite;filter:drop-shadow(0 0 2px #ffb300)}.flow.ac{animation:flowac var(--d) ease-in-out infinite alternate}@keyframes flow{to{stroke-dashoffset:-28.2}}@keyframes flowac{to{stroke-dashoffset:-14.1}}
+#bFlow.on{background:#5a4a00;color:#ffd54a;border-color:#ffb300}
 .velMark{height:50px;width:50px;flex:none;border-radius:50%}.logoSlot img{max-width:100%;max-height:100%;display:block}
 .ident #hApp{font-weight:700;font-size:16px;letter-spacing:-.1px}.ident small{display:block;color:var(--mut);font-size:11.5px;line-height:1.35}
 .seg{display:inline-flex;background:#0f1318;border:1px solid var(--line);border-radius:10px;padding:3px;gap:2px}
@@ -219,11 +222,11 @@ footer .dot{width:7px;height:7px;border-radius:50%;background:#555;display:inlin
       <filter id="fBoard" x="-5%" y="-5%" width="110%" height="115%"><feDropShadow dx="0" dy="14" stdDeviation="14" flood-opacity=".6"/></filter>
       <symbol id="sk" viewBox="-12 -12 24 24" overflow="visible"><circle r="11" fill="#000" opacity=".25" cy="1.2"/><circle r="10.5" fill="url(#gRing)"/><circle r="7" fill="#151515"/><circle r="4.6" fill="url(#gHole)"/><circle r="2" fill="#6d5a2e" opacity=".8"/></symbol>
       <symbol id="skW" viewBox="-12 -12 24 24" overflow="visible"><circle r="11" fill="#000" opacity=".18" cy="1.2"/><circle r="10.5" fill="#1d1d1d"/><circle r="8.3" fill="#2a2a2a" stroke="#555" stroke-width=".8"/><circle r="4.6" fill="url(#gHole)"/><circle r="2" fill="#8a7440" opacity=".85"/></symbol>
-    </defs><g id="gStatic"></g><g id="gDyn"></g><g id="gHL" pointer-events="none"></g></svg>
+    </defs><g id="gStatic"></g><g id="gDyn"></g><g id="gFlow" pointer-events="none"></g><g id="gHL" pointer-events="none"></g></svg>
     <div id="modeBar"></div><div id="emptyHint" data-t="emptyHint"></div>
     <button id="testFab" onclick="testSheet()" style="display:none"><span data-ic="check"></span><span data-t="testSheet"></span></button>
     <button id="aiFab" onclick="aiPanelToggle()"><span data-ic="spark"></span><span data-t="askAI"></span></button>
-    <div class="bact"><button class="clean" onclick="clearBoard()"><span data-ic="trash"></span><span data-t="clear"></span></button><button class="rst" onclick="resetBoard()"><span data-ic="undo"></span><span data-t="reset"></span></button><button id="b3d" onclick="toggle3D()" aria-label="3D">3D</button></div><div class="zoom"><button onclick="zoom(1/1.25)" data-ic="plus" aria-label="zoom in"></button><button onclick="zoom(1.25)" data-ic="minus" aria-label="zoom out"></button><button onclick="fitView()" data-ic="fit" aria-label="fit"></button></div>
+    <div class="bact"><button class="clean" onclick="clearBoard()"><span data-ic="trash"></span><span data-t="clear"></span></button><button class="rst" onclick="resetBoard()"><span data-ic="undo"></span><span data-t="reset"></span></button><button id="b3d" onclick="toggle3D()" aria-label="3D">3D</button><button id="bFlow" onclick="toggleFlow()"></button></div><div class="zoom"><button onclick="zoom(1/1.25)" data-ic="plus" aria-label="zoom in"></button><button onclick="zoom(1.25)" data-ic="minus" aria-label="zoom out"></button><button onclick="fitView()" data-ic="fit" aria-label="fit"></button></div>
   </section>
   <aside class="drawer" id="right">
     <div class="phead"><b data-t="props"></b><button class="mob ghost" onclick="toggleDrawer('#right')" data-ic="x"></button></div>

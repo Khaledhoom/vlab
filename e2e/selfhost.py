@@ -41,7 +41,7 @@ proxy.stdout.readline()
 async def main():
     global app
     async with async_playwright() as p:
-        b = await p.chromium.launch(); c = await b.new_context(ignore_https_errors=True); pg = await c.new_page()
+        b = await p.chromium.launch(args=['--ignore-certificate-errors']); c = await b.new_context(ignore_https_errors=True); pg = await c.new_page()   # the flag also lets a service worker register over the test's own certificate
         errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
         await pg.goto(BASE); check('the lab is closed before signing in (sent to /login)', pg.url.endswith('/login'), pg.url)
         check('a lesson video is closed before signing in', raw('videos/ohmlaw.mp4') == 404)
@@ -49,6 +49,14 @@ async def main():
         if await pg.locator('#terms').count(): await pg.check('#terms'); await pg.click('#f button.pri'); await pg.wait_for_timeout(1200)
         await pg.goto(BASE); await pg.wait_for_timeout(1500)
         check('the owner signs in with the seeded password and reaches the lab', not pg.url.endswith('/login') and await pg.locator('#board').count() == 1, pg.url)
+        man = await pg.request.get(BASE + 'manifest.webmanifest'); mj = await man.json() if man.ok else {}
+        ic = await pg.request.get(BASE + 'icon-512.png')
+        check('Installable app: manifest (name, standalone, 512 px icon) served', man.ok and 'manifest' in man.headers.get('content-type', '') and mj.get('display') == 'standalone' and mj.get('short_name') == 'VEL 2026' and ic.ok and ic.headers.get('content-type') == 'image/png', f'{man.status} {mj}')
+        sw = await pg.evaluate("Promise.race([navigator.serviceWorker.ready.then(r=>!!r.active), new Promise(r=>setTimeout(()=>r('timeout'),8000))]).catch(e=>String(e))")
+        check('Installable app: the service worker is registered and active', sw is True, str(sw))
+        await pg.reload(); await pg.wait_for_timeout(1000); await c.set_offline(True); await pg.reload(); await pg.wait_for_timeout(800)
+        off = await pg.inner_text('body'); await c.set_offline(False); await pg.goto(BASE); await pg.wait_for_timeout(1500)
+        check('Installed app offline: a clear «no connection» page instead of a browser error', 'لا يوجد اتصال' in off, off[:80])
         cookie = next((x for x in await c.cookies() if x['name'].startswith('__Host-')), None)
         check('the session cookie is __Host-, Secure, HttpOnly', bool(cookie) and cookie['secure'] and cookie['httpOnly'], str(cookie))
         r = await pg.request.get(BASE + 'videos/ohmlaw.mp4', headers={'range': 'bytes=0-99'})

@@ -26,6 +26,7 @@ async function initCaps() {
       if (h.ai) CAP.sample = async (messages, o) => { const r = await fetch(API + '/api/ai', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-vlab': '1' }, body: JSON.stringify({ messages }), signal: o.signal });
         const j = await r.json().catch(() => ({})); if (!r.ok) throw { code: j.code || (r.status === 429 ? 'rate_limited' : 'error'), text: j.error }; if (o.onText) o.onText({ text: j.text }); return { text: j.text }; };
       pollMyTickets(); setInterval(pollMyTickets, 60000); pullProjects(); loadContent();
+      if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});   // installable as an app on phones and computers
       if (new URLSearchParams(location.search).get('m') === 'verified') { history.replaceState(null, '', '/'); toast(S.lang === 'ar' ? '✓ تم تأكيد بريدك؛ يمكنك الدخول به واستعادة كلمة المرور بنفسك.' : '✓ Your e-mail is confirmed; you can sign in with it and recover your password yourself.'); }
     } catch (e) { if (e.code !== 401) toast(S.lang === 'ar' ? 'تعذّر الاتصال بالخادم؛ عملك يُحفظ في هذا المتصفح حتى يعود الاتصال.' : 'Server unreachable; your work is kept in this browser until it is back.'); }
   }
