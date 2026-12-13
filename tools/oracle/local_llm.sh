@@ -8,6 +8,7 @@ set -euo pipefail
 [ "$(id -u)" = 0 ] || { echo "Run with sudo."; exit 1; }
 MODEL_URL='https://huggingface.co/Qwen/Qwen2.5-3B-Instruct-GGUF/resolve/main/qwen2.5-3b-instruct-q4_k_m.gguf'
 DIR=/opt/vlab-llm; PORT=8081; ENVF=/etc/vlab/vlab.env
+systemctl stop vlab-llm 2>/dev/null || true                 # a model already running holds its own memory: count it as free
 mem=$(awk '/MemAvailable/ {print int($2/1024)}' /proc/meminfo)
 [ "$mem" -ge 3500 ] || { echo "Only ${mem} MB of memory is free; the local model needs about 4 GB. Stopping."; exit 1; }
 
