@@ -23,15 +23,18 @@ if [ ! -s "$DIR/model.gguf" ]; then curl -fL --retry 3 -o "$DIR/model.gguf.part"
 
 echo "4/5 service"
 id vlabllm >/dev/null 2>&1 || useradd --system --no-create-home --shell /usr/sbin/nologin vlabllm
-KEY_FILE=/etc/vlab/llm.key; [ -s "$KEY_FILE" ] || { head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n' > "$KEY_FILE"; chmod 600 "$KEY_FILE"; }
+KEY_FILE=/etc/vlab/llm.key                                 # a new key on every run; the service reads it from a file, so it never shows in ps or systemctl status
+head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n' > "$KEY_FILE"; chmod 600 "$KEY_FILE"
+install -m 600 -o vlabllm -g vlabllm "$KEY_FILE" "$DIR/api.key"
 KEY=$(cat "$KEY_FILE")
+[ "$(nproc)" -ge 2 ] || echo "Warning: this server has 1 CPU core; answers will take minutes. 4 cores (Oracle's free Ampere limit) make it about 4 times faster."
 cat > /etc/systemd/system/vlab-llm.service <<EOF
 [Unit]
 Description=VLab local language model (llama.cpp, 127.0.0.1 only)
 After=network.target
 [Service]
 User=vlabllm
-ExecStart=$DIR/build/bin/llama-server -m $DIR/model.gguf --host 127.0.0.1 --port $PORT -c 8192 -t $(nproc) --api-key $KEY --alias local
+ExecStart=$DIR/build/bin/llama-server -m $DIR/model.gguf --host 127.0.0.1 --port $PORT -c 8192 -t $(nproc) --api-key-file $DIR/api.key --alias local
 Restart=on-failure
 NoNewPrivileges=true
 ProtectSystem=strict

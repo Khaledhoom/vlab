@@ -19,7 +19,7 @@
 | Capacity | Load measured on the application code locally (60 users); not yet measured on Cloudflare's network | Measure after deployment |
 | 3D view | Rotate, zoom, pan, touch and placing via the same sockets work; dragging parts and moving meter probes are done in the 2D view | Partial, documented |
 | Media centre | The watch position is remembered for direct video files only; YouTube/Vimeo do not expose it without their player libraries | By design |
-| Local assistant | Installed on the Oracle server on 11 Dec 2026 (service vlab-llm) and its self-check passed; a 3B model answers less well and slower than a large cloud model | By design |
+| Local assistant | Runs on the Oracle server (service vlab-llm), but that machine has 1 CPU core: 2.4 tokens/s, so answers exceed the 225 s limit and are cancelled | Needs 4 cores (free Ampere limit) |
 | Exams | Theory and numeric questions are graded on the server; a "lab" question takes the trainee's own experiment check, which runs in their browser | By design, documented |
 | Board 4 rails | The printed rail line on the real board breaks in the middle; the photo does not show whether the halves are joined. The simulation joins them; the board page tells trainees to check with a meter | Documented |
 | Media centre | Real YouTube playback cannot be tried in the build environment (no access to YouTube); embedding, error messages and controls are tested with the official message channel's logic and with real direct video/audio | Try on the server |
