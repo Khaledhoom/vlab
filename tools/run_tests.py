@@ -24,6 +24,7 @@ SUITES = [  # name, command, needs, what it proves
     ('Browser: experiments on Boards 1–3', ['python3', 'e2e/boards13.py', PAGE], 'playwright', 'every library experiment built automatically on each 4 mm trainer (Boards 1, 2, 3) from the experiment page, run, and matched to theory'),
     ('Browser: experiments on the boards', ['python3', 'e2e/labexp.py', PAGE], 'playwright', 'Board 5 logic experiments checked through the simulated switches and lamps; check-my-circuit on all auto-built experiments, faults, and a hand build on Board 1'),
     ('Browser: 3D view', ['python3', 'e2e/view3d.py', PAGE], 'playwright', 'the 3D bench shows the same project: a wire tapped in 3D is the project wire and drawn in 2D, a part added in 2D appears in 3D, a Board 5 switch tapped in 3D works and its lamp follows the simulation'),
+    ('Browser: fault challenges', ['python3', 'e2e/faultlab.py', PAGE], 'playwright', 'a hidden fault on every board changes the readings but not the board, project or storage; every kind of fault found with a meter; only real measurements count; nothing else in the lab gives it away'),
     ('Browser: learning hub', ['python3', 'e2e/hub.py', PAGE], 'playwright', 'calculators against hand-worked values, glossary and laws, notification bell, media links parsed safely and played sandboxed in floating/split view, mute, about page, new parts'),
     ('Browser: SFG-1013 generator', ['python3', 'e2e/sfg.py', PAGE], 'playwright', 'the GW Instek SFG-1013 on all five boards from its own panel: sine/square/TTL readings through a Fluke 117, offset, duty, −40 dB, keypad limits, 50 Ω output resistance'),
     ('Browser: wiring', ['python3', 'e2e/wiring.py', PAGE], 'playwright', 'on all five boards each wire end fits its hole; connecting lights the hole and its joined strip green, a taken breadboard hole or a jumper on a terminal red'),
@@ -35,42 +36,63 @@ SUITES = [  # name, command, needs, what it proves
 def count(out):
     p = len(re.findall(r'^(?:PASS|ok \d+)', out, re.M)); f = len(re.findall(r'^(?:FAIL|not ok \d+)', out, re.M))
     m = re.search(r'(\d+) passed, (\d+) failed', out)
-    if m: p, f = int(m.group(1)), int(m.group(2))
+    if m: return int(m.group(1)), int(m.group(2))
+    mp, mf = re.search(r'^ℹ pass (\d+)', out, re.M), re.search(r'^ℹ fail (\d+)', out, re.M)
+    if mp and mf: return int(mp.group(1)), int(mf.group(1))
     return p, f
 def free_port():
     s = socket.socket(); s.bind(('127.0.0.1', 0)); p = s.getsockname()[1]; s.close(); return p
-def run_api_suite():
+SUITE_TIMEOUT = 300
+LONG_SUITES = {'Browser: experiments & tutorials': 2400, 'Browser: experiments on Boards 1–3': 1500, 'Browser: private site': 600}   # about three times what a 2-core machine needs
+def _text(v):
+    if v is None: return ''
+    return v.decode('utf-8', 'replace') if isinstance(v, (bytes, bytearray)) else str(v)
+def run_api_suite(timeout=600):
     env = dict(os.environ, VLAB_API='self'); subprocess.run(['python3', 'build.py'], env=env, check=True, capture_output=True)
     port = free_port(); srv = subprocess.Popen(['node', 'e2e/local_api.mjs', str(port)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     try:
-        time.sleep(1.5); r = subprocess.run(['python3', 'e2e/smoke.py', f'http://127.0.0.1:{port}/', 'api'], capture_output=True, text=True, timeout=600)
-        return r.returncode, r.stdout + r.stderr
+        time.sleep(1.5)
+        try:
+            r = subprocess.run(['python3', 'e2e/smoke.py', f'http://127.0.0.1:{port}/', 'api'], capture_output=True, text=True, timeout=timeout)
+            return r.returncode, r.stdout + r.stderr
+        except subprocess.TimeoutExpired as e:
+            return 124, _text(e.stdout) + _text(e.stderr) + f'\nFAIL suite timed out after {timeout} s\n'
     finally:
-        srv.terminate(); subprocess.run(['python3', 'build.py'], check=True, capture_output=True)
+        srv.terminate()
+        try: srv.wait(timeout=5)
+        except subprocess.TimeoutExpired: srv.kill()
+        subprocess.run(['python3', 'build.py'], check=True, capture_output=True)
+def write_report(rows, logs, failed):
+    commit = subprocess.run(['git', 'rev-parse', '--short', 'HEAD'], capture_output=True, text=True).stdout.strip() or 'unknown'
+    now = datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%d %H:%M UTC')
+    total_p = sum(int(r[2].split('/')[0]) for r in rows if '/' in r[2]); total = sum(int(r[2].split('/')[1]) for r in rows if '/' in r[2])
+    md = [f'# Test report — Virtual Engineering Lab', '', f'- Date: {now}', f'- Commit: `{commit}`',
+          f'- Result: **{"ALL PASSED" if not failed else f"{failed} SUITE(S) FAILED"}** — {total_p}/{total} checks passed',
+          f'- Environment: Node {subprocess.run(["node", "--version"], capture_output=True, text=True).stdout.strip()}, Python {sys.version.split()[0]}, ngspice {"present" if shutil.which("ngspice") else "absent"}', '',
+          '| Suite | Result | Checks | Time | What it proves |', '|---|---|---|---|---|'] + [f'| {a} | {b} | {c} | {d} | {e} |' for a, b, c, d, e in rows]
+    if os.path.exists('xval_report.md'): md += ['', '## Engine vs ngspice (independent reference)', '', open('xval_report.md').read().strip()]
+    if logs: md += ['', '## Failures', ''] + [f'### {n}\n```\n' + '\n'.join(l) + '\n```' for n, l in logs]
+    text = '\n'.join(md) + '\n'
+    print(text)
+    if report_path:
+        os.makedirs(os.path.dirname(report_path) or '.', exist_ok=True); open(report_path, 'w').write(text)
 subprocess.run(['python3', 'build.py'], check=True, capture_output=True)
 rows, logs, failed = [], [], 0
-for name, cmd, needs, what in SUITES:
-    if (needs == 'ngspice' and not shutil.which('ngspice')) or (needs == 'playwright' and not has_playwright()):
-        rows.append((name, 'SKIPPED', '—', f'{needs} not installed', what)); continue
-    t0 = time.time()
-    if cmd == 'API': code, out = run_api_suite()
-    else:
-        r = subprocess.run(cmd, capture_output=True, text=True, timeout=1800); code, out = r.returncode, r.stdout + r.stderr
-    p, f = count(out); ok = code == 0 and f == 0 and p > 0; failed += not ok
-    rows.append((name, 'PASS' if ok else 'FAIL', f'{p}/{p + f}', f'{time.time() - t0:.1f} s', what))
-    bad = [l for l in out.splitlines() if l.startswith(('FAIL', 'not ok')) or 'Error' in l][:20]
-    if not ok: logs.append((name, bad or out.splitlines()[-20:]))
-commit = subprocess.run(['git', 'rev-parse', '--short', 'HEAD'], capture_output=True, text=True).stdout.strip() or 'unknown'
-now = datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%d %H:%M UTC')
-total_p = sum(int(r[2].split('/')[0]) for r in rows if '/' in r[2]); total = sum(int(r[2].split('/')[1]) for r in rows if '/' in r[2])
-md = [f'# Test report — Virtual Engineering Lab', '', f'- Date: {now}', f'- Commit: `{commit}`',
-      f'- Result: **{"ALL PASSED" if not failed else f"{failed} SUITE(S) FAILED"}** — {total_p}/{total} checks passed',
-      f'- Environment: Node {subprocess.run(["node", "--version"], capture_output=True, text=True).stdout.strip()}, Python {sys.version.split()[0]}, ngspice {"present" if shutil.which("ngspice") else "absent"}', '',
-      '| Suite | Result | Checks | Time | What it proves |', '|---|---|---|---|---|'] + [f'| {a} | {b} | {c} | {d} | {e} |' for a, b, c, d, e in rows]
-if os.path.exists('xval_report.md'): md += ['', '## Engine vs ngspice (independent reference)', '', open('xval_report.md').read().strip()]
-if logs: md += ['', '## Failures', ''] + [f'### {n}\n```\n' + '\n'.join(l) + '\n```' for n, l in logs]
-text = '\n'.join(md) + '\n'
-print(text)
-if report_path:
-    os.makedirs(os.path.dirname(report_path) or '.', exist_ok=True); open(report_path, 'w').write(text)
+try:
+    for name, cmd, needs, what in SUITES:
+        if (needs == 'ngspice' and not shutil.which('ngspice')) or (needs == 'playwright' and not has_playwright()):
+            rows.append((name, 'SKIPPED', '—', f'{needs} not installed', what)); continue
+        t0 = time.time(); timeout = LONG_SUITES.get(name, SUITE_TIMEOUT)
+        if cmd == 'API': code, out = run_api_suite(timeout)
+        else:
+            try:
+                r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout); code, out = r.returncode, r.stdout + r.stderr
+            except subprocess.TimeoutExpired as e:
+                code, out = 124, _text(e.stdout) + _text(e.stderr) + f'\nFAIL suite timed out after {timeout} s\n'
+        p, f = count(out); ok = code == 0 and f == 0 and p > 0; failed += not ok
+        rows.append((name, 'PASS' if ok else 'FAIL', f'{p}/{p + f}', f'{time.time() - t0:.1f} s', what))
+        bad = [l for l in out.splitlines() if l.startswith(('FAIL', 'not ok')) or 'Error' in l or 'timed out' in l][:20]
+        if not ok: logs.append((name, bad or out.splitlines()[-20:]))
+finally:
+    write_report(rows, logs, failed)
 sys.exit(1 if failed else 0)

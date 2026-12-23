@@ -37,7 +37,7 @@ const ASSETS = {
   }
 };
 
-const KEYS = ['SITE_URL', 'MAIL_FROM', 'RESEND_API_KEY', 'ANTHROPIC_API_KEY', 'AI_MODEL', 'LLM_BASE_URL', 'LLM_API_KEY', 'LLM_MODEL', 'ADMIN_SEED'];
+const KEYS = ['SITE_URL', 'MAIL_FROM', 'RESEND_API_KEY', 'ANTHROPIC_API_KEY', 'AI_MODEL', 'LLM_BASE_URL', 'LLM_API_KEY', 'LLM_MODEL', 'LLM_MAX_TOKENS', 'LLM_TIMEOUT_MS', 'ADMIN_SEED'];
 const env = { DB, ASSETS, ...Object.fromEntries(KEYS.filter(k => process.env[k]).map(k => [k, process.env[k]])) };
 env.AI_MODEL ||= 'claude-sonnet-5-5';
 if (process.env.ADMIN_SEED_B64) env.ADMIN_SEED = Buffer.from(process.env.ADMIN_SEED_B64, 'base64').toString('utf8');   // base64 in the env file: no quoting to get wrong
@@ -52,7 +52,7 @@ const clientIP = req => {
   return xff.at(-1) || peer;
 };
 
-http.createServer(async (req, res) => {
+const srv = http.createServer(async (req, res) => {
   try {
     const headers = new Headers();
     for (const [k, v] of Object.entries(req.headers)) if (k !== 'cf-connecting-ip' && v != null) headers.set(k, Array.isArray(v) ? v.join(', ') : v);
@@ -61,19 +61,24 @@ http.createServer(async (req, res) => {
     const host = req.headers['x-forwarded-host'] || req.headers.host || 'localhost';
     const hasBody = !['GET', 'HEAD'].includes(req.method);
     const chunks = []; if (hasBody) for await (const c of req) chunks.push(c);
-    const r = await worker.fetch(new Request(`${proto}://${host}${req.url}`, { method: req.method, headers, body: hasBody ? Buffer.concat(chunks) : undefined, redirect: 'manual' }), env, ctx);
+    const ac = new AbortController();
+    res.on('close', () => { if (!res.writableEnded) ac.abort(); });
+    const r = await worker.fetch(new Request(`${proto}://${host}${req.url}`, { method: req.method, headers, body: hasBody ? Buffer.concat(chunks) : undefined, redirect: 'manual', signal: ac.signal }), env, ctx);
     const out = {};
     r.headers.forEach((v, k) => { if (k !== 'set-cookie') out[k] = v; });
     const cookies = r.headers.getSetCookie(); if (cookies.length) out['set-cookie'] = cookies;
     res.writeHead(r.status, out);
     if (!r.body || req.method === 'HEAD') return res.end();
+    if (String(out['content-type'] || '').includes('text/event-stream')) res.flushHeaders();
     Readable.fromWeb(r.body).on('error', () => res.destroy()).pipe(res);
   } catch (e) {
     console.error('request failed:', e);
     if (!res.headersSent) res.writeHead(500, { 'content-type': 'text/plain; charset=utf-8' });
     res.end('Server error');
   }
-}).listen(PORT, '127.0.0.1', () => console.log(`vlab listening on 127.0.0.1:${PORT}, data in ${DATA}`));
+});
+srv.requestTimeout = Math.max(360000, (+process.env.LLM_TIMEOUT_MS || 300000) + 30000);
+srv.listen(PORT, '127.0.0.1', () => console.log(`vlab listening on 127.0.0.1:${PORT}, data in ${DATA}`));
 
 // Daily at 03:17 UTC, as wrangler.toml's cron: the Worker's clean-up, then a consistent copy of the database.
 async function daily() {

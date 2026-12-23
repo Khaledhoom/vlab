@@ -18,6 +18,7 @@ tmp = tempfile.mkdtemp(prefix='vlab-selfhost-')
 subprocess.run(['openssl', 'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1', '-subj', '/CN=localhost',
                 '-keyout', f'{tmp}/key.pem', '-out', f'{tmp}/cert.pem'], check=True, capture_output=True)
 env = {**os.environ, 'VLAB_PORT': str(APP), 'VLAB_DATA': f'{tmp}/data', 'VLAB_DIST': f'{ROOT_DIR}/dist',
+       'LLM_BASE_URL': 'http://127.0.0.1:8792/v1', 'LLM_API_KEY': 'test-key', 'LLM_TIMEOUT_MS': '3000',
        'ADMIN_SEED_B64': base64.b64encode(json.dumps([{'username': 'rakan', 'password': PW}]).encode()).decode()}   # as tools/oracle/install.sh writes it
 
 def start_app():
@@ -37,6 +38,7 @@ def raw(path, headers={}):
 app = start_app()
 proxy = subprocess.Popen(['node', f'{ROOT_DIR}/e2e/tls_proxy.mjs', str(PROXY), str(APP), f'{tmp}/cert.pem', f'{tmp}/key.pem'], stdout=subprocess.PIPE, text=True)
 proxy.stdout.readline()
+model = subprocess.Popen(['node', f'{ROOT_DIR}/e2e/slow_model.mjs', '8792', '2', '4', '20'], stdout=subprocess.PIPE, text=True); model.stdout.readline()
 
 async def main():
     global app
@@ -68,6 +70,11 @@ async def main():
           await new Promise(r=>v.readyState>=1?r():v.addEventListener('loadedmetadata',r)); v.pause(); v.currentTime=5; mediaSeek(10); mediaRate(1.25); await new Promise(r=>setTimeout(r,400));
           const res=[v.duration>40, Math.round(v.currentTime), v.playbackRate, !!$('#mPlayer')]; setRun(true); await new Promise(r=>setTimeout(r,1500)); res.push(!!(S.last&&S.last.el)); mediaClose(); setRun(false); return res})()""")
         check('Media centre plays a direct https video link inside the lab (length, +10 s, 1.25×) while the simulation keeps running', mc == [True, 15, 1.25, True, True], str(mc))
+        ai = await pg.evaluate("""(async()=>{const w=ms=>new Promise(r=>setTimeout(r,ms)), last=()=>AI.hist.at(-1).content; const job=aiAsk('اشرح مقسم الجهد'); await w(1000); const reading=last(); await w(2500); const part=last(); await job; const full=last();
+          const j2=aiAsk('سؤال آخر'); await w(3000); aiStop(); await j2; return [reading, part, full, last(), AI.busy]})()""")
+        n = lambda t: t.count('كلمة')
+        check('assistant on a slow local model: says it is reading, writes word by word, finishes after 7 s with a 3 s limit on silence', 'يقرأ' in ai[0] and 0 < n(ai[1]) < 20 and n(ai[2]) == 20, str(ai))
+        check('assistant: Stop ends the answer, keeps what arrived, and frees the model', 0 < n(ai[3]) < 20 and ai[4] is False, str(ai[3:]))
         check('no page errors in the lab', not errs, '; '.join(errs))
         for path in ['..%2f..%2fetc%2fpasswd', 'videos/..%2f..%2fworker%2fnode%2fserver.mjs', '%2e%2e/%2e%2e/etc/passwd']:
             check(f'path trick refused: /{path}', (await pg.request.get(BASE + path)).status == 404)
@@ -111,5 +118,5 @@ async def main():
 
 try: asyncio.run(main())
 finally:
-    app.terminate(); proxy.terminate()
+    app.terminate(); proxy.terminate(); model.terminate()
 print('all passed' if not fails else f'{len(fails)} failed'); sys.exit(1 if fails else 0)

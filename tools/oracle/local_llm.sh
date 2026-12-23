@@ -7,7 +7,7 @@
 set -euo pipefail
 [ "$(id -u)" = 0 ] || { echo "Run with sudo."; exit 1; }
 MODEL_URL='https://huggingface.co/Qwen/Qwen2.5-3B-Instruct-GGUF/resolve/main/qwen2.5-3b-instruct-q4_k_m.gguf'
-DIR=/opt/vlab-llm; PORT=8081; ENVF=/etc/vlab/vlab.env
+DIR=/opt/vlab-llm; PORT=8081; ENVF=/etc/vlab/vlab.env; CTX_SIZE="${LLM_CTX_SIZE:-8192}"; PARALLEL="${LLM_PARALLEL:-1}"
 systemctl stop vlab-llm 2>/dev/null || true                 # a model already running holds its own memory: count it as free
 mem=$(awk '/MemAvailable/ {print int($2/1024)}' /proc/meminfo)
 [ "$mem" -ge 3500 ] || { echo "Only ${mem} MB of memory is free; the local model needs about 4 GB. Stopping."; exit 1; }
@@ -34,7 +34,7 @@ Description=VLab local language model (llama.cpp, 127.0.0.1 only)
 After=network.target
 [Service]
 User=vlabllm
-ExecStart=$DIR/build/bin/llama-server -m $DIR/model.gguf --host 127.0.0.1 --port $PORT -c 8192 -t $(nproc) --api-key-file $DIR/api.key --alias local
+ExecStart=$DIR/build/bin/llama-server -m $DIR/model.gguf --host 127.0.0.1 --port $PORT -c $CTX_SIZE --parallel $PARALLEL -t $(nproc) --api-key-file $DIR/api.key --alias local
 Restart=on-failure
 NoNewPrivileges=true
 ProtectSystem=strict

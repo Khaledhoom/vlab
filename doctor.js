@@ -113,7 +113,7 @@ function doctor() {
 }
 const SEV = { err: { ar: 'خطأ', en: 'Error', c: '#ff5c5c', i: '⛔' }, warn: { ar: 'تنبيه', en: 'Warning', c: '#ffb020', i: '⚠' }, tip: { ar: 'نصيحة', en: 'Tip', c: '#5aa9ff', i: '💡' } };
 function doctorRun(silent) {              // refresh the issue list, status line, board marks; toast newly appeared errors
-  const iss = doctor(), ar = S.lang === 'ar';
+  const iss = faultActive() ? [] : doctor(), ar = S.lang === 'ar';   // silent during a fault challenge
   S.issues = iss; const errs = iss.filter(x => x.sev === 'err'), warns = iss.filter(x => x.sev === 'warn');
   const el = $('#stWarn');
   if (el) el.innerHTML = errs.length || warns.length ? `<button class="stdoc ${errs.length ? 'e' : 'w'}" onclick="doctorPanel()">${errs.length ? `⛔ ${errs.length} ${ar ? 'خطأ' : 'error(s)'}` : ''} ${warns.length ? `⚠ ${warns.length} ${ar ? 'تنبيه' : 'warning(s)'}` : ''} — ${esc((errs[0] || warns[0]).title)} · ${ar ? 'اضغط للحلول' : 'tap for fixes'}</button>` : '';
@@ -129,6 +129,7 @@ function doctorHTML(iss) {
     <div class="df"><b>${ar ? 'الحلول المقترحة' : 'Suggested fixes'}:</b><ol>${x.fix.map(f => `<li>${esc(f)}</li>`).join('')}</ol></div>${x.at ? `<button onclick="docShow('${x.at.t}','${x.at.id}')">${ar ? 'أرني على البورد' : 'Show me on the board'}</button>` : ''}</div>`).join('');
 }
 function doctorPanel() {
+  if (faultBlocked()) return;
   const ar = S.lang === 'ar'; DOC.open = true; const iss = doctor(); S.issues = iss;
   modal(ar ? 'مرشد الأخطاء — فحص الدائرة' : 'Circuit doctor — check', `<div id="docList">${doctorHTML(iss)}</div><p class="hint">${ar ? 'يتحدث هذا الفحص تلقائيًا أثناء المحاكاة. للشرح النظري اسأل المتدرب الآلي.' : 'This check updates live while simulating. Ask the AI Engineering Assistant for theory.'}</p>`);
 }

@@ -16,12 +16,12 @@ function buildNet() {
   if (clips.length === 2) uni(clips[0], clips[1]);                 // both probe grounds share the scope chassis
   const idx = {}; let N = 1; idx[f(B.gnd)] = 0;
   const nodeOf = k => { if (k == null) return null; const r = f(k); if (idx[r] == null) idx[r] = N++; return idx[r]; }, nn = () => N++;
-  const els = [], add = e => { if (e.n.every(x => x != null)) els.push(e); }, obs = [];
-  for (const w of P.wires) { const T = WIRE_TYPES[w.type || 'banana'], Lk = WIRE_LEN[w.len || 'm']; add({ id: w.id, type: 'R', n: [nodeOf(keyOf(w.a)), nodeOf(keyOf(w.b))], p: { R: T.R * Lk.k } }); }
+  const F = faultActive(), els = [], add = e => { if (e.n.every(x => x != null)) els.push(e); }, obs = [];
+  for (const w of P.wires) { const T = WIRE_TYPES[w.type || 'banana'], Lk = WIRE_LEN[w.len || 'm']; add({ id: w.id, type: 'R', n: [nodeOf(keyOf(w.a)), nodeOf(keyOf(w.b))], p: { R: F && F.target === w.id ? FAULT_R : T.R * Lk.k } }); }
   for (const c of P.comps) {
     const D = PARTS[c.type]; if (!D || UNION_PARTS[c.type]) continue;
     const n = c.pins.map(p => nodeOf(keyOf(p)));
-    for (const e of D.net(c, n, nn)) add(e);
+    for (const e of faultPartNet(F, c, D, n, nn)) add(e);
   }
   sourceElems(P, B, nodeOf, add);
   const fclk = B.logic ? d5Elems(P, keyOf, nodeOf, add, obs) : 0;
@@ -193,7 +193,7 @@ function wireSVG(w, selected) {
 // simulated currents of the latest window; nothing is drawn below 10 µA.
 function flowUpdate() {
   const g = document.getElementById('gFlow'); if (!g) return;
-  const d = S.last; if (!S.running || !d || !store.get('flow', true)) { g.innerHTML = ''; return; }
+  const d = S.last; if (!S.running || !d || !store.get('flow', true) || faultActive()) { g.innerHTML = ''; return; }
   const one = (path, st) => {
     if (!st) return '';
     const I = Math.abs(st.Imean), ac = st.Irms > 1e-5 && I < 0.3 * st.Irms, mag = ac ? st.Irms : I; if (mag < 1e-5) return '';

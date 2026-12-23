@@ -24,6 +24,7 @@ function plotXY(cv, series, o = {}) {
   if (o.xl) { g.fillStyle = '#8b98a8'; g.fillText(o.xl, Wd / 2 - 30, H - 1); }
 }
 function analysisCenter() {
+  if (faultBlocked()) return;
   const ar = S.lang === 'ar', tabs = { op: ar ? 'نقطة التشغيل DC' : 'DC operating point', dc: ar ? 'مسح DC' : 'DC sweep', ac: ar ? 'تحليل AC / بودي' : 'AC sweep / Bode', tran: ar ? 'تحليل زمني' : 'Transient', curve: ar ? 'متتبع المنحنيات' : 'Curve tracer' };
   const srcs = anSources(), pt = sid => sid ? `<b dir="ltr">${sid}</b>` : (ar ? 'لم تُحدد' : 'not set');
   let body = `<div class="seg wide">${Object.entries(tabs).map(([k, v]) => `<button class="${AN.tab === k ? 'on' : ''}" onclick="AN.tab='${k}';AN.res=null;analysisCenter()">${v}</button>`).join('')}</div>`;

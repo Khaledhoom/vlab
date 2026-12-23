@@ -65,7 +65,7 @@ function expCheckCircuit(E) {                             // → { missing, extr
   return { missing, extra, values, problems, ok: !missing.length && !extra.length && !problems.length && best.score === total };
 }
 function expVerify(id) {
-  const E = expById(id), ar = S.lang === 'ar', box = $('#expChk'); if (!E || !box) return;
+  const E = expById(id), ar = S.lang === 'ar', box = $('#expChk'); if (!E || !box || faultBlocked()) return;
   const r = expCheckCircuit(E);
   if (!r) { box.innerHTML = `<p class="note">${ar ? 'افتح البورد وشغّل المحاكاة مرة واحدة ليُقرأ التوصيل.' : 'Open the board and run the simulation once so the wiring can be read.'}</p>`; return; }
   const part = ([t, n]) => `${L(PARTS[t])} ×${n}`, li = xs => `<ul>${xs.map(x => `<li>${x}</li>`).join('')}</ul>`;

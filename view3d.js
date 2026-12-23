@@ -5,6 +5,13 @@
 // the Board 5 controls), so a wire made in either view is the same wire. three.js is loaded only when 3D is opened.
 const V3 = { on: false };
 const v3Low = () => store.get('v3low', false);
+function v3IsSoftwareGL(gl) {
+  try {
+    const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+    const ren = String((dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : '') || gl.getParameter(gl.RENDERER) || '');
+    return /swiftshader|llvmpipe|software|mesa offscreen/i.test(ren);
+  } catch (e) { return false; }
+}
 function v3Load() {
   return window.THREE ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'vendor/three.min.js'; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
 }
@@ -12,12 +19,13 @@ async function toggle3D() {
   const ar = S.lang === 'ar';
   if (V3.on) return v3Close();
   try { await v3Load(); } catch (e) { toast(ar ? 'تعذّر تحميل العرض ثلاثي الأبعاد' : 'Could not load the 3D view'); return; }
-  const cv = document.createElement('canvas');
-  if (!(cv.getContext('webgl2') || cv.getContext('webgl'))) { toast(ar ? 'هذا الجهاز أو المتصفح لا يدعم العرض ثلاثي الأبعاد (WebGL)؛ يبقى العرض المسطح.' : 'This device or browser has no WebGL; the flat view stays.'); return; }
+  const cv = document.createElement('canvas'), gl = cv.getContext('webgl2') || cv.getContext('webgl');
+  if (!gl) { toast(ar ? 'هذا الجهاز أو المتصفح لا يدعم العرض ثلاثي الأبعاد (WebGL)؛ يبقى العرض المسطح.' : 'This device or browser has no WebGL; the flat view stays.'); return; }
+  V3.softGL = v3IsSoftwareGL(gl);
   v3Open();
 }
 function v3Open() {
-  const T = THREE, host = $('#center'), low = v3Low();
+  const T = THREE, host = $('#center'), low = v3Low() || !!V3.softGL;
   const wrap = document.createElement('div'); wrap.id = 'v3d';
   wrap.innerHTML = `<canvas></canvas><div class="v3bar"><button onclick="toggle3D()">2D</button><button onclick="v3Home()" data-ic="fit"></button>
     <label class="v3low"><input type="checkbox" ${low ? 'checked' : ''} onchange="store.set('v3low',this.checked);v3Close();toggle3D()"> ${S.lang === 'ar' ? 'أداء منخفض' : 'Low power'}</label></div>
@@ -35,11 +43,16 @@ function v3Open() {
   Object.assign(V3, { on: true, T, r, scene, cam, wrap, canvas, boardKey: '', projKey: '', board: null, parts: new T.Group(), live: new T.Group(), live2D: [], orbit: { th: 0, ph: 0.95, d: 12, tx: 0, tz: 0 } });
   scene.add(V3.parts, V3.live);
   v3Events(); v3Resize(); V3.ro = new ResizeObserver(v3Resize); V3.ro.observe(host);
-  const tick = () => { if (!V3.on) return; v3Sync(); v3Live(); v3Cam(); r.render(scene, cam); V3.raf = requestAnimationFrame(tick); };
+  const tick = () => {
+    if (!V3.on) return;
+    v3Sync(); v3Live(); v3Cam(); r.render(scene, cam);
+    if (V3.softGL) V3.rafTimer = setTimeout(() => { if (V3.on) V3.raf = requestAnimationFrame(tick); }, 80);
+    else V3.raf = requestAnimationFrame(tick);
+  };
   tick();
 }
 function v3Close() {
-  if (!V3.on) return; V3.on = false; cancelAnimationFrame(V3.raf); V3.ro.disconnect(); V3.r.dispose(); V3.wrap.remove();
+  if (!V3.on) return; V3.on = false; clearTimeout(V3.rafTimer); cancelAnimationFrame(V3.raf); V3.ro.disconnect(); V3.r.dispose(); V3.wrap.remove();
   svg.style.visibility = ''; $('#b3d') && $('#b3d').classList.remove('on');
 }
 function v3Resize() { const w = V3.wrap.clientWidth, h = V3.wrap.clientHeight; if (!w || !h) return; V3.r.setSize(w, h, false); V3.cam.aspect = w / h; V3.cam.updateProjectionMatrix(); if (V3.bw && !V3.touched) v3Home(); }   // until the trainee moves the camera, keep the whole board in view
@@ -65,9 +78,10 @@ function v3Board() {
   if (V3.board) { V3.scene.remove(V3.board); V3.board.traverse(o => { o.geometry && o.geometry.dispose(); }); }
   const g = gStatic.cloneNode(true); g.querySelectorAll('[id]').forEach(e => { if (e.tagName !== 'g') e.remove(); });   // live items are drawn separately
   const src = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="${x0} ${y0} ${w} ${h}" width="${w}" height="${h}">${svg.querySelector('defs').outerHTML}${g.outerHTML}</svg>`;
-  const px = v3Low() ? 2048 : 4096, cv = document.createElement('canvas'); cv.width = px; cv.height = Math.round(px * h / w);
-  const tex = new T.CanvasTexture(cv); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = V3.r.capabilities.getMaxAnisotropy();
+  const px = V3.softGL ? 1024 : (v3Low() ? 2048 : 4096), cv = document.createElement('canvas'); cv.width = px; cv.height = Math.round(px * h / w);
+  const tex = new T.CanvasTexture(cv); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = V3.softGL ? 1 : V3.r.capabilities.getMaxAnisotropy();
   const img = new Image(); img.onload = () => { const c = cv.getContext('2d'); c.fillStyle = '#2b3038'; c.fillRect(0, 0, cv.width, cv.height); c.drawImage(img, 0, 0, cv.width, cv.height); tex.needsUpdate = true; URL.revokeObjectURL(img.src); };
+  img.onerror = () => URL.revokeObjectURL(img.src);
   img.src = URL.createObjectURL(new Blob([src], { type: 'image/svg+xml' }));
   const side = new T.MeshStandardMaterial({ color: B.theme === 'blue' ? 0x2a55a8 : 0xc9ced6, roughness: 0.6 });
   const top = new T.MeshStandardMaterial({ map: tex, roughness: 0.55, metalness: 0.05 });

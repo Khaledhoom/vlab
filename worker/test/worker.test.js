@@ -387,6 +387,118 @@ test('AI assistant: needs a session and a key; request checked; key never return
     assert.equal(call[0], 'http://127.0.0.1:3001/v1/chat/completions'); assert.equal(call[1], 'Bearer free-key'); assert.equal(call[2].model, 'auto'); assert.ok(call[2].max_tokens <= 700, 'a local model writes short answers in time');
   } finally { globalThis.fetch = real; }
 });
+test('AI assistant: SSE streaming, local token/timeout config, and distinct error diagnostics', async () => {
+  const real = globalThis.fetch;
+  try {
+    // 1. Default local max_tokens (384) and LLM_MAX_TOKENS override
+    const seen = [];
+    globalThis.fetch = async (url, init) => {
+      seen.push(JSON.parse(init.body));
+      return new Response(JSON.stringify({ choices: [{ message: { content: 'ok' } }] }), { headers: { 'content-type': 'application/json' } });
+    };
+    const eDef = env({ LLM_BASE_URL: 'http://127.0.0.1:8081/v1', LLM_API_KEY: 'k1' });
+    const tDef = await trainee(eDef, await ownerClient(eDef));
+    assert.equal((await tDef.post('/api/ai', { messages: [{ role: 'user', content: 'hi' }] })).s, 200);
+    assert.equal(seen.at(-1).max_tokens, 384);
+
+    const eCustom = env({ LLM_BASE_URL: 'http://127.0.0.1:8081/v1', LLM_API_KEY: 'k1', LLM_MAX_TOKENS: '512' });
+    const tCustom = await trainee(eCustom, await ownerClient(eCustom));
+    assert.equal((await tCustom.post('/api/ai', { messages: [{ role: 'user', content: 'hi' }] })).s, 200);
+    assert.equal(seen.at(-1).max_tokens, 512);
+
+    // 2. OpenAI-compatible SSE streaming
+    globalThis.fetch = async (_url, init) => {
+      const body = JSON.parse(init.body);
+      assert.equal(body.stream, true);
+      const sse = [
+        'data: {"choices":[{"delta":{"content":"قانون "}}]}\n\n',
+        'data: {"choices":[{"delta":{"content":"أوم"}}]}\n\n',
+        'data: [DONE]\n\n',
+      ].join('');
+      return new Response(sse, { status: 200, headers: { 'content-type': 'text/event-stream' } });
+    };
+    const sRes = await tDef.post('/api/ai', { messages: [{ role: 'user', content: 'Ohm?' }], stream: true });
+    assert.equal(sRes.s, 200);
+    assert.ok(sRes.h.get('content-type').includes('text/event-stream'));
+    assert.equal(sRes.h.get('x-content-type-options'), 'nosniff');
+    const deltas = sRes.text.split('\n').filter(l => l.startsWith('data:')).map(l => JSON.parse(l.slice(5))).filter(x => x.delta).map(x => x.delta);
+    assert.equal(deltas.join(''), 'قانون أوم');
+
+    // 3. Anthropic SSE streaming
+    globalThis.fetch = async (_url, init) => {
+      const body = JSON.parse(init.body);
+      assert.equal(body.stream, true);
+      assert.equal(body.max_tokens, 1500);
+      const sse = [
+        'event: content_block_delta\ndata: {"type":"content_block_delta","delta":{"type":"text_delta","text":"V = "}}\n\n',
+        'event: content_block_delta\ndata: {"type":"content_block_delta","delta":{"type":"text_delta","text":"I * R"}}\n\n',
+        'event: message_stop\ndata: {"type":"message_stop"}\n\n',
+      ].join('');
+      return new Response(sse, { status: 200, headers: { 'content-type': 'text/event-stream' } });
+    };
+    const eAnth = env({ ANTHROPIC_API_KEY: 'ant-secret' });
+    const tAnth = await trainee(eAnth, await ownerClient(eAnth));
+    const aRes = await tAnth.post('/api/ai', { messages: [{ role: 'user', content: 'Ohm?' }], stream: true });
+    assert.equal(aRes.s, 200);
+    assert.ok(!aRes.text.includes('ant-secret'));
+    const aDeltas = aRes.text.split('\n').filter(l => l.startsWith('data:')).map(l => JSON.parse(l.slice(5))).filter(x => x.delta).map(x => x.delta);
+    assert.equal(aDeltas.join(''), 'V = I * R');
+
+    // 4. Distinct error diagnostics: timeout (504), unreachable (502), upstream HTTP (502)
+    globalThis.fetch = async () => { throw new DOMException('timed out', 'TimeoutError'); };
+    const rTo = await tDef.post('/api/ai', { messages: [{ role: 'user', content: 'slow' }] });
+    assert.equal(rTo.s, 504); assert.equal(rTo.j.code, 'timeout'); assert.ok(rTo.j.error.includes('مهلة'));
+
+    globalThis.fetch = async () => { throw Object.assign(new TypeError('fetch failed'), { cause: { code: 'ECONNREFUSED' } }); };
+    const rUn = await tDef.post('/api/ai', { messages: [{ role: 'user', content: 'down' }] });
+    assert.equal(rUn.s, 502); assert.equal(rUn.j.code, 'unreachable'); assert.ok(rUn.j.error.includes('vlab-llm'));
+
+    globalThis.fetch = async () => new Response('boom', { status: 500 });
+    const rHttp = await tDef.post('/api/ai', { messages: [{ role: 'user', content: 'err' }], stream: true });
+    assert.equal(rHttp.s, 502); assert.equal(rHttp.j.code, 'upstream_error'); assert.ok(rHttp.j.error.includes('HTTP 500'));
+    assert.ok(!rHttp.text.includes('k1'));
+  } finally { globalThis.fetch = real; }
+});
+test('AI assistant: a slow answer that keeps arriving is not cut; a silent one ends with a clear timeout', async () => {
+  const real = globalThis.fetch, wait = ms => new Promise(r => setTimeout(r, ms)), piece = t => new TextEncoder().encode(`data: {"choices":[{"delta":{"content":"${t}"}}]}\n\n`);
+  const upstream = gaps => async (_url, init) => new Response(new ReadableStream({ async start(c) {
+    init.signal.addEventListener('abort', () => { try { c.error(init.signal.reason); } catch {} });
+    try { for (const g of gaps) { await wait(g); c.enqueue(piece('x')); } c.enqueue(new TextEncoder().encode('data: [DONE]\n\n')); c.close(); } catch {}
+  } }), { headers: { 'content-type': 'text/event-stream' } });
+  const e = env({ LLM_BASE_URL: 'http://127.0.0.1:8081/v1', LLM_API_KEY: 'k1', LLM_TIMEOUT_MS: '1000' }), t = await trainee(e, await ownerClient(e));
+  const events = r => r.text.split('\n').filter(l => l.startsWith('data:')).map(l => JSON.parse(l.slice(5)));
+  try {
+    globalThis.fetch = upstream([500, 500, 500, 500]);               // 2 s in all, twice the limit, never silent for 1 s
+    const ok = events(await t.post('/api/ai', { messages: [{ role: 'user', content: 'slow' }], stream: true }));
+    assert.equal(ok.filter(x => x.delta).length, 4); assert.ok(ok.some(x => x.done)); assert.ok(!ok.some(x => x.error));
+    globalThis.fetch = upstream([100, 3000]);
+    const cut = events(await t.post('/api/ai', { messages: [{ role: 'user', content: 'stuck' }], stream: true }));
+    assert.equal(cut.filter(x => x.delta).length, 1); assert.equal(cut.at(-1).code, 'timeout');
+  } finally { globalThis.fetch = real; }
+});
+test('fault challenges: recorded at the start, graded with the server clock, one open per person, listed for staff', async () => {
+  const e = env(), o = await ownerClient(e), t = await trainee(e, o), t2 = await trainee(e, o, 'student2'), sup = await trainee(e, o, 'super1', 'supervisor');
+  const start = { board: 'B4', project: 'P1', seed: 7, kind: 'open_wire', target: 'w3', label: 'سلك مقطوع: a ↔ b', options: [['w3', 'a ↔ b'], ['R1', 'R1']] };
+  assert.equal((await client(e).post('/api/faults/start', start)).s, 401);
+  for (const bad of [{ board: 'B9' }, { kind: 'x' }, { target: 'w9' }, { target: '<b>' }, { seed: 0 }, { options: [] }, { options: [['w3', 5]] }, { project: '' }]) assert.equal((await t.post('/api/faults/start', { ...start, ...bad })).s, 400, JSON.stringify(bad));
+  await t.post('/api/faults/start', { ...start, project: 'old' });
+  const a = (await t.post('/api/faults/start', start)).j.open; assert.equal(a.target, 'w3');
+  assert.equal((await e.DB.prepare('SELECT COUNT(*) n FROM faults').first()).n, 1, 'a new challenge replaces the open one');
+  assert.equal((await t.req('/api/faults/open')).j.open.id, a.id); assert.equal((await t2.req('/api/faults/open')).j.open, null);
+  assert.equal((await t2.post('/api/faults/submit', { id: a.id, kind: 'open_wire', target: 'w3', n: 3, on: true })).s, 404, 'not someone else’s challenge');
+  assert.equal((await t.post('/api/faults/submit', { id: a.id, kind: 'open_wire', target: 'w3', n: -1 })).s, 400);
+  await e.DB.prepare('UPDATE faults SET started_at=started_at-200000 WHERE id=?').bind(a.id).run();         // 200 s ago, whatever the browser says
+  const r = await t.post('/api/faults/submit', { id: a.id, kind: 'open_wire', target: 'w3', n: 3, on: true, seconds: 1, score: 100 });
+  assert.equal(r.j.result.score, 70 + 15 + 11); assert.equal(r.j.result.seconds, 200);
+  assert.equal((await t.post('/api/faults/submit', { id: a.id, kind: 'open_wire', target: 'w3', n: 3, on: true })).s, 409);
+  assert.equal((await t.req('/api/faults/open')).j.open, null); assert.equal((await t.req('/api/faults/mine')).j.items[0].score, 96);
+  const b = (await t.post('/api/faults/start', start)).j.open;
+  assert.equal((await t.post('/api/faults/submit', { id: b.id, kind: 'open_part', target: 'R1', n: 9, on: false })).j.result.score, 5, 'a wrong answer earns no more than 5 for measuring');
+  await t.post('/api/faults/start', start); await t.post('/api/faults/cancel', {}); assert.equal((await t.req('/api/faults/open')).j.open, null);
+  assert.equal((await t.req('/api/staff/faults')).s, 403);
+  const list = (await sup.req('/api/staff/faults')).j.items; assert.equal(list.length, 2); assert.equal(list[1].username, 'student1'); assert.equal(list[1].result.n, 3);
+  assert.equal((await o.req('/api/owner/backup')).j.faults.length, 2); assert.match((await o.req('/api/owner/export?what=faults')).j.csv, /open_wire/);
+});
 test('content: owners store videos, hidden items, tutorials and an announcement; everyone reads; bad input refused', async () => {
   const e = env(), o = await ownerClient(e), t = await trainee(e, o);
   const vid = { 'exp:ohm': { url: 'https://media.lab.test/ohm.mp4', source: 'Original recording by the owners' } };

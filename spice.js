@@ -52,6 +52,7 @@ function spiceDeck() {
   return { text: [...head, ...L, ...tail].join('\n') + '\n', skipped, nodes: net.N };
 }
 function exportSpice() {
+  if (faultBlocked()) return;
   if (!S.P.comps.length && !S.P.wires.length) { toast(S.lang === 'ar' ? 'البورد فارغ — لا توجد دائرة للتصدير' : 'Board is empty — nothing to export'); return; }
   const d = spiceDeck(), ar = S.lang === 'ar';
   saveFile(`${S.board}_${String(S.names[S.board]).replace(/[^\w؀-ۿ -]/g, '')}.cir`, d.text,

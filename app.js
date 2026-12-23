@@ -9,7 +9,7 @@ const IDENT = {
 };
 const TX = {
   ar: { lib: 'المكتبة', parts: 'العناصر', wires: 'الأسلاك', power: 'التغذية', exps: 'التجارب', inst: 'أجهزة القياس', run: 'تشغيل', stop: 'إيقاف',
-    newP: 'مشروع جديد', openP: 'فتح', guide: 'دليل الاستخدام', analysis: 'مركز التحليل', exportP: 'تصدير', spice: 'تصدير Netlist SPICE', importP: 'استيراد', clear: 'تفريغ البورد بالكامل', reset: 'إعادة ضبط البورد', hist: 'الإصدارات', report: 'تقرير', check: 'فحص الدائرة', about: 'عن المشروع', support: 'الدعم والشكاوى', acct: 'حسابي', tut: 'الشروحات',
+    newP: 'مشروع جديد', openP: 'فتح', guide: 'دليل الاستخدام', analysis: 'مركز التحليل', exportP: 'تصدير', spice: 'تصدير Netlist SPICE', importP: 'استيراد', clear: 'تفريغ البورد بالكامل', reset: 'إعادة ضبط البورد', hist: 'الإصدارات', report: 'تقرير', check: 'فحص الدائرة', faults: 'تحدي الأعطال', faultSheet: 'سلّم التشخيص', about: 'عن المشروع', support: 'الدعم والشكاوى', acct: 'حسابي', tut: 'الشروحات',
     focus: 'وضع التركيز', mains: 'مفتاح الشبكة MAINS', on: 'تشغيل', off: 'إطفاء', search: 'بحث عن عنصر…',
     pickPin: 'اضغط على الثقب لطرف', wireA: 'اختر نقطة بداية السلك', wireB: 'اختر نقطة نهاية السلك', probeAt: 'اختر الثقب لمجس', simOff: 'المحاكاة متوقفة', simOn: 'المحاكاة تعمل',
     t: 'زمن المحاكاة', warn: 'تنبيهات', none: 'لا توجد', rotate: 'تدوير', del: 'حذف', props: 'خصائص العنصر', nothing: 'لم يُحدد عنصر. اسحب عنصرًا من المكتبة أو اضغط عليه ثم اضغط على ثقوب البورد.',
@@ -18,7 +18,7 @@ const TX = {
     tip: 'الطرف', clip: 'مشبك الأرضي', autoset: 'ضبط تلقائي', save: 'حفظ صورة', csv: 'CSV', closed: 'مغلق', open: 'مفتوح', toggle: 'تبديل',
     projName: 'اسم المشروع:', askAI: 'اسأل المتدرب الآلي', testSheet: 'ورقة الاختبار', aiTitle: 'المتدرب الآلي', aiShare: 'مشاركة حالة الدائرة', aiTeach: 'وضع تعليمي خطوة بخطوة', aiPh: 'اكتب سؤالك الهندسي…', file: 'ملف', saveNow: 'حفظ الآن', more: 'المزيد', lang: 'English', saved: 'محفوظ تلقائيًا', close: 'إغلاق', print: 'طباعة' },
   en: { lib: 'Library', parts: 'Components', wires: 'Wires', power: 'Power', exps: 'Experiments', inst: 'Instruments', run: 'Run', stop: 'Stop',
-    newP: 'New project', openP: 'Open', guide: 'User guide', analysis: 'Analysis centre', exportP: 'Export', spice: 'Export SPICE netlist', importP: 'Import', clear: 'Clear Entire Board', reset: 'Reset Board', hist: 'Versions', report: 'Report', check: 'Check circuit', about: 'About', support: 'Support', acct: 'My account', tut: 'Tutorials',
+    newP: 'New project', openP: 'Open', guide: 'User guide', analysis: 'Analysis centre', exportP: 'Export', spice: 'Export SPICE netlist', importP: 'Import', clear: 'Clear Entire Board', reset: 'Reset Board', hist: 'Versions', report: 'Report', check: 'Check circuit', faults: 'Fault challenge', faultSheet: 'Submit diagnosis', about: 'About', support: 'Support', acct: 'My account', tut: 'Tutorials',
     focus: 'Focus mode', mains: 'MAINS switch', on: 'On', off: 'Off', search: 'Search component…',
     pickPin: 'Tap the socket for pin', wireA: 'Pick the wire start point', wireB: 'Pick the wire end point', probeAt: 'Pick the socket for probe', simOff: 'Simulation stopped', simOn: 'Simulation running',
     t: 'Sim time', warn: 'Warnings', none: 'none', rotate: 'Rotate', del: 'Delete', props: 'Properties', nothing: 'Nothing selected. Drag a part from the library, or tap it and then tap board sockets.',
@@ -49,7 +49,7 @@ function fullScr() { try { (document.fullscreenElement ? document.exitFullscreen
 function importDlg() { modal(t('importP'), `<label>${S.lang === 'ar' ? 'ملف .json' : '.json file'}<input type="file" accept=".json" onchange="importProject(this.files[0]);closeModal()"></label><label>${S.lang === 'ar' ? 'أو الصق نص المشروع' : 'or paste project text'}<textarea id="impT" rows="6" style="direction:ltr"></textarea></label><button class="on" onclick="importText($('#impT').value);closeModal()">${ic('down')}${t('importP')}</button>`); }
 function moreMenu() {
   const b = (f, i, k) => `<button class="lst" onclick="closeModal();${f}">${ic(i)}${t(k)}</button>`;
-  modal(t('more'), b('guide()', 'help', 'guide') + b('tutorials()', 'spark', 'tut') + b('analysisCenter()', 'chart', 'analysis') + b('newProject()', 'plus', 'newP') + b('openProject()', 'folder', 'openP') + b('showHistory()', 'clock', 'hist') + b('exportProject()', 'up', 'exportP') + b('exportSpice()', 'up', 'spice') + b('importDlg()', 'down', 'importP') + b('report()', 'doc', 'report') + b('doctorPanel()', 'check', 'check') + b('support()', 'mail', 'support') + (CAP.api ? b('account()', 'user', 'acct') : '') + b('about()', 'info', 'about') + b('toggleLang()', 'menu', 'lang') + b('clearBoard()', 'trash', 'clear') + b('resetBoard()', 'undo', 'reset'));
+  modal(t('more'), b('guide()', 'help', 'guide') + b('tutorials()', 'spark', 'tut') + b('faultPanel()', 'check', 'faults') + b('analysisCenter()', 'chart', 'analysis') + b('newProject()', 'plus', 'newP') + b('openProject()', 'folder', 'openP') + b('showHistory()', 'clock', 'hist') + b('exportProject()', 'up', 'exportP') + b('exportSpice()', 'up', 'spice') + b('importDlg()', 'down', 'importP') + b('report()', 'doc', 'report') + b('doctorPanel()', 'check', 'check') + b('support()', 'mail', 'support') + (CAP.api ? b('account()', 'user', 'acct') : '') + b('about()', 'info', 'about') + b('toggleLang()', 'menu', 'lang') + b('clearBoard()', 'trash', 'clear') + b('resetBoard()', 'undo', 'reset'));
 }
 const WIRE_COLORS = [['#d32f2f', 'أحمر', 'Red'], ['#1e5bd6', 'أزرق', 'Blue'], ['#1b1b1b', 'أسود', 'Black'], ['#f2c200', 'أصفر', 'Yellow'], ['#1f9d3a', 'أخضر', 'Green'], ['#f4f4f4', 'أبيض', 'White'], ['#f07c00', 'برتقالي', 'Orange'], ['#7b3fbf', 'بنفسجي', 'Purple']];
 const S = { lang: 'ar', board: 'B1', P: null, names: {}, mode: { k: 'select' }, sel: null, undo: [], redo: [], running: false, last: null, view: null, sockets: [], sockMap: {}, dirty: false };
@@ -216,7 +216,7 @@ function onBatch(d) {
   if (!S.running) return;                              // a batch still in flight after Stop must not bring back live figures
   if (d.err) { S.simErr = d.err; renderStatus(); return; }
   S.simErr = null; S.last = d;
-  updateMeters(); drawScope(); updateBoardDisplays(); benchDisplays(); benchProtect(); updateInstruments(); checkLimits(); renderStatus();
+  updateMeters(); faultMeasure(); drawScope(); updateBoardDisplays(); benchDisplays(); benchProtect(); updateInstruments(); checkLimits(); renderStatus();
   if (Date.now() - (onBatch._f || 0) > 300) { onBatch._f = Date.now(); flowUpdate(); }
   if (S.sel && S.sel.t === 'c') renderInspectorLive();
   if (S.P.comps.some(c => PARTS[c.type].sym === 'LED' || c.type === 'LAMP' || c.type === 'MOTOR') && Date.now() - (onBatch._r || 0) > 250) { onBatch._r = Date.now(); if (!drag) renderDyn(); }
@@ -576,7 +576,7 @@ function renderInspector() {
   if (!S.sel) { el.innerHTML = `<p class="hint">${t('nothing')}</p>`; return; }
   if (S.sel.t === 'w') {
     const w = S.P.wires.find(w => w.id === S.sel.id); if (!w) { el.innerHTML = ''; return; }
-    const T = WIRE_TYPES[w.type || 'banana'], Lk = WIRE_LEN[w.len || 'm'], st = S.last && S.last.el[w.id];
+    const T = WIRE_TYPES[w.type || 'banana'], Lk = WIRE_LEN[w.len || 'm'], st = !faultActive() && S.last && S.last.el[w.id];
     el.innerHTML = `<h4>${L(T)}</h4><div class="row">${WIRE_COLORS.map(([c]) => `<button class="swb" style="background:${c}" onclick="mutate(P=>P.wires.find(w=>w.id==='${w.id}').color='${c}',{noNet:1})"></button>`).join('')}</div>
       <label>${ar ? 'الطول' : 'Length'} <select onchange="mutate(P=>P.wires.find(w=>w.id==='${w.id}').len=this.value)">${Object.entries(WIRE_LEN).map(([k, x]) => `<option value="${k}" ${(w.len || 'm') === k ? 'selected' : ''}>${L(x)}</option>`).join('')}</select></label>
       <label>${ar ? 'انحناء المسار' : 'Path bend'} <input type="range" min="-120" max="120" value="${w.bend || 0}" oninput="S.P.wires.find(w=>w.id==='${w.id}').bend=+this.value;renderDyn();scheduleSave()"></label>
@@ -606,7 +606,7 @@ function liveParam(id, k, v, inp) { const c = S.P.comps.find(c => c.id === id); 
 function renderInspectorLive() {
   const el = $('#inspLive'); if (!el || !S.sel) return;
   const st = S.last && S.last.el && S.last.el[S.sel.id], c = S.P.comps.find(c => c.id === S.sel.id), ar = S.lang === 'ar';
-  if (!st || !c) { el.innerHTML = ''; return; }
+  if (!st || !c || faultActive()) { el.innerHTML = ''; return; }   // in a fault challenge the instruments are the only source
   const D = PARTS[c.type];
   let h = `<div class="live live-box">V = ${fmtSI(st.Vmean, 'V')} (rms ${fmtSI(st.Vrms, 'V')})<br>I = ${fmtSI(st.Imean, 'A')} (rms ${fmtSI(st.Irms, 'A')})<br>P = ${fmtSI(st.P, 'W')}`;
   if (st.Ib != null) h += `<br>I<sub>B</sub> = ${fmtSI(st.Ib, 'A')} · V<sub>CE</sub> = ${fmtSI(st.Vce, 'V')} · β ≈ ${Math.abs(st.Ib) > 1e-12 ? (st.Imean / st.Ib).toFixed(0) : '—'}`;
@@ -672,7 +672,7 @@ function renderStatus() {
   const d = S.last;
   $('#stSim').innerHTML = `<span class="dot"></span>${S.running ? t('simOn') : t('simOff')}`;
   $('#stSim').className = S.running ? 'ok' : '';
-  $('#testFab').style.display = testOpen() ? '' : 'none';
+  $('#testFab').style.display = testOpen() ? '' : 'none'; $('#faultFab').style.display = faultActive() ? '' : 'none';
   $('#stTime').textContent = d ? `${t('t')}: ${fmtSI(d.t, 's', 4)} · Δt ${fmtSI(d.dt, 's')}` : '';
   if (Date.now() - (renderStatus._d || 0) > 700) { renderStatus._d = Date.now(); doctorRun(!S.running); }   // circuit doctor: live issues with fixes
 }

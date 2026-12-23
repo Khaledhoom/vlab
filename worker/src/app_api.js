@@ -1,6 +1,7 @@
 // Signed-in features of the lab: who am I, tickets, projects kept on the server, program-error reports, AI assistant.
 import { now, rand, clean, fail, limited, audit, sendMail, mailReady, aiReady, isManager } from './core.js';
 import { visibleContent, examRoutes } from './learn.js';
+import { faultRoutes, staffFaults } from './faults.js';
 import { KB_DIRECT, kbMatch, kbText } from './kb.js';
 
 const BOARDS = ['B1', 'B2', 'B3', 'B4', 'B5'];
@@ -16,18 +17,177 @@ async function staffMail(env, subject, text) {            // active staff with a
 // set. Suggestions and complaints, problems only the admins can fix, and anything not covered go to the people.
 // The language model behind the assistant and the ticket desk: Anthropic when ANTHROPIC_API_KEY is set, otherwise any
 // OpenAI-compatible endpoint (LLM_BASE_URL + LLM_API_KEY, e.g. a self-hosted FreeLLMAPI at http://127.0.0.1:3001/v1).
-async function llm(env, { system, messages, max_tokens, ms }) {   // → text ('' when the model answered nothing), or null on failure
-  const local = !env.ANTHROPIC_API_KEY, signal = AbortSignal.timeout(local ? Math.max(ms * 5, 180000) : ms), json = { 'content-type': 'application/json' };   // a local model on a small server reads and writes slowly
+function llmConfig(env, { max_tokens, ms }) {
+  const local = !env.ANTHROPIC_API_KEY;
+  const envTimeout = Number(env.LLM_TIMEOUT_MS);
+  const timeoutMs = local ? (Number.isFinite(envTimeout) && envTimeout >= 1000 ? Math.min(envTimeout, 600000) : 300000) : ms;
+  const envTokens = Number(env.LLM_MAX_TOKENS);
+  const defaultLocalTokens = Math.min(max_tokens, 384);
+  const effectiveMaxTokens = local ? (Number.isFinite(envTokens) && envTokens >= 32 ? Math.min(Math.round(envTokens), 4096) : defaultLocalTokens) : max_tokens;
+  return { local, timeoutMs, effectiveMaxTokens };
+}
+function llmErrorInfo(local, kind, status) {
+  if (kind === 'timeout') return [504, local
+    ? 'انتهت مهلة الرد من المتدرب الآلي — النموذج المحلي بطيء حالياً، جرّب سؤالاً أقصر — Assistant timed out (local model is slow; try a shorter question)'
+    : 'انتهت مهلة الرد من المتدرب الآلي — Assistant timed out', 'timeout'];
+  if (kind === 'unreachable') return [502, local
+    ? 'تعذّر الاتصال بخادم النموذج المحلي — تأكد من تشغيل خدمة vlab-llm — Local AI service unreachable'
+    : 'تعذّر الاتصال بخدمة المتدرب الآلي — AI service unreachable', 'unreachable'];
+  return [502, `تعذّر الحصول على رد من المتدرب الآلي — Assistant upstream error (HTTP ${status || '?'})`, 'upstream_error'];
+}
+function llmFetchReq(env, { system, messages, effectiveMaxTokens, stream, signal }) {
+  const json = { 'content-type': 'application/json' };
+  if (env.ANTHROPIC_API_KEY) {
+    return fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST', signal,
+      headers: { ...json, 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' },
+      body: JSON.stringify({ model: env.AI_MODEL || 'claude-sonnet-5-5', max_tokens: effectiveMaxTokens, ...(system ? { system } : {}), messages, ...(stream ? { stream: true } : {}) }),
+    });
+  }
+  return fetch(env.LLM_BASE_URL.replace(/\/+$/, '') + '/chat/completions', {
+    method: 'POST', signal,
+    headers: { ...json, authorization: `Bearer ${env.LLM_API_KEY}` },
+    body: JSON.stringify({ model: env.LLM_MODEL || 'auto', max_tokens: effectiveMaxTokens, ...(stream ? { stream: true } : {}), messages: system ? [{ role: 'system', content: system }, ...messages] : messages }),
+  });
+}
+function isTimeoutErr(e) {
+  return !!(e && (e.name === 'TimeoutError' || e.name === 'AbortError' || /timeout|timed out|aborted/i.test(String(e.message || e))));
+}
+async function llmResult(env, { system, messages, max_tokens, ms, clientSignal }) {
+  const { local, timeoutMs, effectiveMaxTokens } = llmConfig(env, { max_tokens, ms });
+  const ac = new AbortController();
+  let timedOut = false;
+  const timer = setTimeout(() => { timedOut = true; ac.abort(new DOMException('LLM timeout', 'TimeoutError')); }, timeoutMs);
+  const onClientAbort = () => ac.abort(clientSignal.reason);
+  if (clientSignal) {
+    if (clientSignal.aborted) { clearTimeout(timer); return { ok: false, kind: 'aborted' }; }
+    clientSignal.addEventListener('abort', onClientAbort, { once: true });
+  }
   try {
-    if (env.ANTHROPIC_API_KEY) {
-      const r = await fetch('https://api.anthropic.com/v1/messages', { method: 'POST', signal, headers: { ...json, 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' },
-        body: JSON.stringify({ model: env.AI_MODEL || 'claude-sonnet-5-5', max_tokens, ...(system ? { system } : {}), messages }) });
-      return r.ok ? ((await r.json()).content || []).filter(c => c.type === 'text').map(c => c.text).join('').trim() : null;
+    const r = await llmFetchReq(env, { system, messages, effectiveMaxTokens, stream: false, signal: ac.signal });
+    if (!r.ok) {
+      console.error('[vlab/ai] upstream HTTP error', { local, status: r.status });
+      return { ok: false, kind: 'http', status: r.status, local };
     }
-    const r = await fetch(env.LLM_BASE_URL.replace(/\/+$/, '') + '/chat/completions', { method: 'POST', signal, headers: { ...json, authorization: `Bearer ${env.LLM_API_KEY}` },
-      body: JSON.stringify({ model: env.LLM_MODEL || 'auto', max_tokens: local ? Math.min(max_tokens, 700) : max_tokens, messages: system ? [{ role: 'system', content: system }, ...messages] : messages }) });
-    return r.ok ? (((await r.json()).choices || [])[0]?.message?.content || '').trim() : null;
-  } catch (e) { return null; }
+    const j = await r.json();
+    const text = env.ANTHROPIC_API_KEY
+      ? (j.content || []).filter(c => c.type === 'text').map(c => c.text).join('').trim()
+      : (((j.choices || [])[0]?.message?.content) || '').trim();
+    return { ok: true, text, local };
+  } catch (e) {
+    if (clientSignal && clientSignal.aborted && !timedOut) return { ok: false, kind: 'aborted', local };
+    const kind = (timedOut || isTimeoutErr(e)) ? 'timeout' : 'unreachable';
+    console.error('[vlab/ai] upstream request failed', { local, kind, timeoutMs, reason: e?.cause?.code || e?.code || e?.name || 'error' });
+    return { ok: false, kind, local };
+  } finally {
+    clearTimeout(timer);
+    if (clientSignal) clientSignal.removeEventListener('abort', onClientAbort);
+  }
+}
+async function llm(env, opts) {   // → text ('' when the model answered nothing), or null on failure
+  const r = await llmResult(env, opts);
+  return r.ok ? r.text : null;
+}
+async function llmStreamResponse(env, { messages, max_tokens, ms, clientSignal }) {
+  const { local, timeoutMs, effectiveMaxTokens } = llmConfig(env, { max_tokens, ms });
+  const ac = new AbortController();
+  let timedOut = false;
+  let timer;
+  const wait = () => { clearTimeout(timer); timer = setTimeout(() => { timedOut = true; ac.abort(new DOMException('LLM timeout', 'TimeoutError')); }, timeoutMs); };
+  wait();                                                 // the limit is on silence: an answer still being written is never cut, however slow the server
+  const onClientAbort = () => ac.abort(clientSignal.reason);
+  if (clientSignal) {
+    if (clientSignal.aborted) { clearTimeout(timer); fail(499, 'تم إيقاف الطلب — Request aborted', 'aborted'); }
+    clientSignal.addEventListener('abort', onClientAbort, { once: true });
+  }
+  const cleanup = () => {
+    clearTimeout(timer);
+    if (clientSignal) clientSignal.removeEventListener('abort', onClientAbort);
+  };
+  let r;
+  try {
+    r = await llmFetchReq(env, { messages, effectiveMaxTokens, stream: true, signal: ac.signal });
+  } catch (e) {
+    cleanup();
+    if (clientSignal && clientSignal.aborted && !timedOut) fail(499, 'تم إيقاف الطلب — Request aborted', 'aborted');
+    const kind = (timedOut || isTimeoutErr(e)) ? 'timeout' : 'unreachable';
+    console.error('[vlab/ai] upstream stream connect failed', { local, kind, timeoutMs, reason: e?.cause?.code || e?.code || e?.name || 'error' });
+    fail(...llmErrorInfo(local, kind));
+  }
+  if (!r.ok) {
+    cleanup();
+    console.error('[vlab/ai] upstream stream HTTP error', { local, status: r.status });
+    fail(...llmErrorInfo(local, 'http', r.status));
+  }
+  const ct = (r.headers.get('content-type') || '').toLowerCase();
+  const enc = new TextEncoder();
+  const sseHeaders = { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-cache, no-transform', 'x-accel-buffering': 'no' };
+  if (!ct.includes('text/event-stream') || !r.body) {
+    try {
+      const j = await r.json();
+      const text = env.ANTHROPIC_API_KEY
+        ? (j.content || []).filter(c => c.type === 'text').map(c => c.text).join('').trim()
+        : (((j.choices || [])[0]?.message?.content) || '').trim();
+      cleanup();
+      const payload = (text ? `data: ${JSON.stringify({ delta: text })}\n\n` : '') + 'data: {"done":true}\n\n';
+      return new Response(payload, { status: 200, headers: sseHeaders });
+    } catch (e) {
+      cleanup();
+      console.error('[vlab/ai] upstream non-stream parse failed', { local, reason: e?.name || 'error' });
+      fail(...llmErrorInfo(local, 'http', r.status));
+    }
+  }
+  const reader = r.body.getReader();
+  const dec = new TextDecoder();
+  const stream = new ReadableStream({
+    async start(controller) {
+      let buf = '';
+      const emit = obj => controller.enqueue(enc.encode(`data: ${JSON.stringify(obj)}\n\n`));
+      try {
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          wait();
+          buf += dec.decode(value, { stream: true });
+          let nl;
+          while ((nl = buf.indexOf('\n')) !== -1) {
+            const line = buf.slice(0, nl).trim();
+            buf = buf.slice(nl + 1);
+            if (!line.startsWith('data:')) continue;
+            const raw = line.slice(5).trim();
+            if (!raw) continue;
+            if (raw === '[DONE]') { emit({ done: true }); cleanup(); controller.close(); return; }
+            let ev; try { ev = JSON.parse(raw); } catch { continue; }
+            if (env.ANTHROPIC_API_KEY) {
+              if (ev.type === 'content_block_delta' && ev.delta?.type === 'text_delta' && ev.delta.text) emit({ delta: ev.delta.text });
+              else if (ev.type === 'message_stop') { emit({ done: true }); cleanup(); controller.close(); return; }
+            } else {
+              const delta = ev.choices?.[0]?.delta?.content;
+              if (delta) emit({ delta });
+            }
+          }
+        }
+        emit({ done: true });
+        controller.close();
+      } catch (e) {
+        if (!(clientSignal && clientSignal.aborted && !timedOut)) {
+          const kind = (timedOut || isTimeoutErr(e)) ? 'timeout' : 'unreachable';
+          console.error('[vlab/ai] upstream stream error', { local, kind, timeoutMs, reason: e?.cause?.code || e?.code || e?.name || 'error' });
+          const [, errText, errCode] = llmErrorInfo(local, kind);
+          try { emit({ error: errText, code: errCode }); } catch {}
+        }
+        try { controller.close(); } catch {}
+      } finally {
+        cleanup();
+      }
+    },
+    cancel() {
+      cleanup();
+      try { ac.abort(); } catch {}
+      try { reader.cancel(); } catch {}
+    },
+  });
+  return new Response(stream, { status: 200, headers: sseHeaders });
 }
 async function autoReply(env, t) {                         // → { text, src, admin } or null
   if (KB_DIRECT.includes(t.type)) return null;
@@ -124,6 +284,7 @@ export async function appRoutes(req, env, ctx, p, b) {
       const { results } = await env.DB.prepare('SELECT t.id, t.username, u.name, t.exp, t.score, t.items, t.started_at, t.t FROM tests t LEFT JOIN users u ON u.id = t.user_id ORDER BY t.t DESC LIMIT 2000').all();
       return [200, { items: results.map(x => ({ ...x, items: JSON.parse(x.items) })) }];
     }
+    if (m === 'GET' && p === '/api/staff/faults') return staffFaults(env);
     if (m === 'GET' && p === '/api/staff/log') {
       const { results } = await env.DB.prepare('SELECT t, actor, target, detail FROM audit WHERE action=\'ticket_update\' ORDER BY id DESC LIMIT 300').all();
       return [200, { entries: results }];
@@ -164,9 +325,12 @@ export async function appRoutes(req, env, ctx, p, b) {
     const msgs = Array.isArray(b.messages) ? b.messages : [];
     const ok = msgs.length >= 1 && msgs.length <= 30 && msgs.every(x => x && (x.role === 'user' || x.role === 'assistant') && typeof x.content === 'string' && x.content.length <= 40000) && msgs[msgs.length - 1].role === 'user';
     if (!ok) fail(400, 'محادثة غير صالحة — Invalid conversation', 'invalid');
-    const text = await llm(env, { messages: msgs, max_tokens: 1500, ms: 45000 });
-    if (text === null) fail(502, 'تعذّر الوصول إلى المتدرب الآلي — Assistant error', 'error');
-    return [200, { text }];
+    const wantStream = b.stream === true || String(req.headers.get('accept') || '').includes('text/event-stream');
+    if (wantStream) return await llmStreamResponse(env, { messages: msgs, max_tokens: 1500, ms: 45000, clientSignal: req.signal });
+    const res = await llmResult(env, { messages: msgs, max_tokens: 1500, ms: 45000, clientSignal: req.signal });
+    if (!res.ok) fail(...llmErrorInfo(res.local, res.kind, res.status));
+    return [200, { text: res.text }];
   }
+  if (p.startsWith('/api/faults/')) return faultRoutes(env, ctx, m, p, b);
   return examRoutes(env, ctx, m, p, b);
 }

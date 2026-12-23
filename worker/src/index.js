@@ -81,6 +81,11 @@ async function api(req, env, ctx, url) {
   if (ctx.user.must_change && p !== '/api/me') return json(403, { error: 'غيّر كلمة المرور المؤقتة أولًا — Change the temporary password first', code: 'must_change' });
   if (ctx.st.maintenance === '1' && !isManager(ctx.user)) return json(503, { error: ctx.st.maintenance_msg, code: 'maintenance' });
   const r = p.startsWith('/api/owner/') ? await ownerRoutes(req, env, ctx, p, b, url) : await appRoutes(req, env, ctx, p, b);
+  if (r instanceof Response) {
+    const h = new Headers(r.headers);
+    for (const [k, v] of Object.entries(SEC)) if (!h.has(k)) h.set(k, v);
+    return new Response(r.body, { status: r.status, headers: h });
+  }
   return r ? json(...r) : json(404, { error: 'not found' });
 }
 

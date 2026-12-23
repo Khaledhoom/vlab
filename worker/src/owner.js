@@ -184,7 +184,8 @@ export async function ownerRoutes(req, env, ctx, p, b, url) {
       logins: 'SELECT t, ident, ok, reason, ip FROM login_log ORDER BY id DESC LIMIT 20000',
       audit: 'SELECT id, t, actor, action, target, result, detail, ip, session, hash FROM audit ORDER BY id',
       tickets: 'SELECT no, t, username, email, name, type, section, title, status FROM tickets ORDER BY t',
-      tests: 'SELECT id, t, started_at, username, exp, score, items FROM tests ORDER BY t' }[what];
+      tests: 'SELECT id, t, started_at, username, exp, score, items FROM tests ORDER BY t',
+      faults: 'SELECT id, started_at, submitted_at, username, board, project, seed, label, kind, target, guess_kind, guess_target, score FROM faults WHERE submitted_at IS NOT NULL ORDER BY id' }[what];
     if (!q) fail(400, 'نوع تصدير غير معروف');
     await audit(env, ctx, 'export', what, 'ok');
     return [200, { csv: csv(await all(q)), name: `vlab_${what}_${new Date().toISOString().slice(0, 10)}.csv` }];
@@ -202,7 +203,7 @@ export async function ownerRoutes(req, env, ctx, p, b, url) {
   if (m === 'GET' && p === '/api/owner/backup') {               // password hashes, 2-step secrets, sessions and tokens are never exported
     const data = { created: new Date().toISOString(), settings: await settings(env),
       users: await all('SELECT id, username, name, email, role, status, must_change, created_at, created_by, last_login FROM users'),
-      tickets: await all('SELECT * FROM tickets'), content: await all('SELECT * FROM content'), projects: await all('SELECT user_id, board, name, data, updated_at FROM projects'), tests: await all('SELECT * FROM tests'),
+      tickets: await all('SELECT * FROM tickets'), content: await all('SELECT * FROM content'), projects: await all('SELECT user_id, board, name, data, updated_at FROM projects'), tests: await all('SELECT * FROM tests'), faults: await all('SELECT * FROM faults'),
       exams: await all('SELECT * FROM exams'), exam_attempts: await all('SELECT * FROM exam_attempts'), signups: await all('SELECT id, username, name, email, status, created_at, decided_by, decided_at FROM signups'),
       audit: await all('SELECT * FROM audit ORDER BY id') };
     await audit(env, ctx, 'backup_download', 'all', 'ok');

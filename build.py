@@ -12,8 +12,8 @@ if api and api != 'self':
 
 t = open('template.html').read()
 eng = re.sub(r"^if \(typeof module !== 'undefined'\) module\.exports = .*$", '', open('engine.js').read(), flags=re.M)   # node-only export
-app = '\n'.join(open(f).read() for f in ['boards.js', 'board5.js', 'bench.js', 'parts.js', 'info.js', 'meters.js', 'draw.js', 'instr.js', 'analysis.js', 'schem.js', 'spice.js', 'scope.js', 'guide.js', 'experiments.js', 'd5exp.js', 'expcheck.js', 'tests.js', 'tutorials.js', 'doctor.js', 'pdf.js', 'app.js', 'view3d.js', 'hub.js', 'realism.js', 'services.js'])
-app += '\n' + re.sub(r'^export ', '', open('worker/src/kb.js').read(), flags=re.M)        # the maintenance guide, shared with the server
+app = '\n'.join(open(f).read() for f in ['boards.js', 'board5.js', 'bench.js', 'parts.js', 'info.js', 'meters.js', 'draw.js', 'instr.js', 'analysis.js', 'schem.js', 'spice.js', 'scope.js', 'guide.js', 'experiments.js', 'd5exp.js', 'expcheck.js', 'tests.js', 'faults.js', 'tutorials.js', 'doctor.js', 'pdf.js', 'app.js', 'view3d.js', 'hub.js', 'realism.js', 'services.js'])
+for f in ['kb.js', 'faultgrade.js']: app += '\n' + re.sub(r'^export ', '', open('worker/src/' + f).read(), flags=re.M)   # the maintenance guide and the marking of fault diagnoses, shared with the server
 vtt = {os.path.basename(f)[:-4]: open(f, encoding='utf-8').read() for f in sorted(glob.glob('site/videos/*.vtt'))}
 app += '\nconst LAB_VTT = ' + json.dumps(vtt, ensure_ascii=False) + ';'   # lesson captions inside the page: they load even from a local file
 t = t.replace('/*ENGINE*/', eng).replace('/*WORKER*/', open('worker.js').read()).replace('/*APP*/', app).replace('__VEL__', vel)

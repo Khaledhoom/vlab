@@ -106,7 +106,8 @@ systemctl restart vlab
 say "6/7 HTTPS والجدار الناري — HTTPS and firewall"
 cat > /etc/caddy/Caddyfile <<CADDY
 $HOST {
-	encode zstd gzip
+	@pages not path /api/ai
+	encode @pages zstd gzip          # the assistant's answer streams word by word: never held back for compression
 	reverse_proxy 127.0.0.1:8787
 }
 CADDY

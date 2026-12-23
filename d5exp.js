@@ -129,7 +129,7 @@ function d5ExpBuild(id, wired) {                          // a new project on Bo
 const d5Wait = ms => new Promise(r => setTimeout(r, ms));
 async function d5Fresh() { for (let n = 0; n < 2; n++) { const t0 = S.last; for (let i = 0; i < 60 && S.last === t0; i++) await d5Wait(25); } await d5Wait(60); }   // two new results: the second was computed after the change
 async function d5ExpCheck(id) {                           // drive the switches and key, read the lamps from the simulation
-  const E = d5Exp(id), ar = S.lang === 'ar', box = $('#d5msg'); if (!box) return;
+  const E = d5Exp(id), ar = S.lang === 'ar', box = $('#d5msg'); if (!box || faultBlocked()) return;
   if (S.board !== 'B5' || !S.P.mains) { box.innerHTML = `<p class="note">${ar ? 'افتح Board 5 وشغّل مفتاح MAINS أولًا (أو اضغط «ركّب التوصيلات»).' : 'Open Board 5 and switch MAINS on first (or press “Wire it”).'}</p>`; return; }
   if (!S.running) setRun(true);
   const rows = d5Rows(E), cells = [...document.querySelectorAll('#d5tab .d5r')], lit = o => !!(S.last && S.last.obs['D5L' + o[0].slice(3)] && S.last.obs['D5L' + o[0].slice(3)].mean > 2.5);

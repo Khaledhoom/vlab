@@ -458,6 +458,14 @@ const EXP_LIB = [
     qs: [{ q: T2('ما المقاومة اللازمة لتيار 10mA من 9V وVF = 1.9V؟', 'Resistor for 10 mA from 9 V with VF = 1.9 V?'), a: T2('R = (9 − 1.9)/0.01 = 710Ω، فنختار 680Ω أو 750Ω.', 'R = (9 − 1.9)/0.01 = 710 Ω; pick 680 Ω or 750 Ω.') }],
     sch: () => ring({ t: 'BAT', l: '9 V' }, [{ t: 'R', l: 'R1 470Ω' }], { t: 'D', l: 'LED1' }) },
 
+  { id: 'fusedLed', cat: 'app', lvl: 1, t: T2('حماية دائرة بفيوز', 'Protecting a circuit with a fuse'), goal: T2('قياس جهد الفيوز السليم، ومعرفة كيف يُكشف الفيوز المحروق.', 'Measure the drop on a good fuse and learn how a blown one is found.'),
+    ps: [9, 0.5], parts: [['F1', 'FUSE', { In: 0.1 }, ['VCC', 'IN']], ['R1', 'R', { R: 470 }, ['IN', 'A']], ['LED1', 'LED', {}, ['A', 'GND']]], meters: { M1: ['VDC', 'V', 'A', 'GND'] },
+    steps: T2(['الفيوز أول الخط: من +9V إلى نقطة IN.', 'مقاومة 470Ω من IN إلى A، ثم LED من A إلى الأرضي.', 'قِس جهد الـLED، ثم انقل المجسين إلى طرفي الفيوز: القراءة قريبة من الصفر لأنه سليم.'], ['The fuse comes first: from +9 V to point IN.', '470 Ω from IN to A, then the LED from A to ground.', 'Measure the LED voltage, then move the probes across the fuse: close to zero, because it is good.']),
+    measure: T2('M1 على الـLED، ثم على الفيوز.', 'M1 across the LED, then across the fuse.'), laws: ['V_F = I · R_F ≈ 0', 'I = (V − VF) / R', 'I_n > I'],
+    expect: [{ l: T2('تيار الدائرة', 'Circuit current'), u: 'A', el: 'LED1', f: 'Imean', v: (p, c) => diodeOP(c.V, p.R1.R + 0.05, p.LED1).i, tol: 0.02 }, { l: T2('جهد الـLED', 'LED voltage'), u: 'V', el: 'LED1', f: 'Vmean', v: (p, c) => diodeOP(c.V, p.R1.R + 0.05, p.LED1).v, tol: 0.02 }],
+    mistakes: T2(['وضع الفيوز بعد الحمل: لا يحمي ما قبله من القصر.', 'اختيار فيوز تياره أقل من تيار الدائرة فينصهر في العمل العادي.'], ['Fuse placed after the load: a short before it is not protected.', 'A rating below the circuit current: it melts in normal use.']),
+    qs: [{ q: T2('كم يقرأ الفولتميتر على فيوز محروق والمصدر 9V؟', 'What does a voltmeter read across a blown fuse on 9 V?'), a: T2('قريبًا من جهد المصدر، لأن التيار صفر فلا يهبط جهد على بقية العناصر.', 'Close to the supply voltage: with no current, nothing drops on the other parts.') }] },
+
   { id: 'clipper', cat: 'semi', lvl: 2, t: T2('دائرة القص بالدايود', 'Diode clipper'), goal: T2('قص النصف الموجب من موجة جيبية عند جهد الدايود الأمامي.', 'Clip the positive half of a sine at the diode forward voltage.'),
     ac: { v: 12, f: 60 }, parts: [['R1', 'R', { R: 1000 }, ['ACa', 'OUT']], ['D1', 'D4007', {}, ['OUT', 'GND']]], scope: { tdiv: 5e-3, ch: [['ACa', 5], ['OUT', 5]] },
     steps: T2(['المصدر المتردد المعزول على 12V 60Hz، وطرفه الثاني على الأرضي.', 'مقاومة 1kΩ من المصدر إلى OUT.', 'دايود 1N4007 من OUT إلى الأرضي (الأنود على OUT).', 'CH1 على الدخل وCH2 على OUT؛ لاحظ قص القمة الموجبة.'], ['Isolated AC supply at 12 V 60 Hz, second terminal to ground.', '1 kΩ from the supply to OUT.', '1N4007 from OUT to ground (anode on OUT).', 'CH1 on the input, CH2 on OUT; the positive peak is clipped.']),
@@ -790,7 +798,7 @@ function expPage(id) {
     ${CAP.owner ? contentEditor('exp:' + id) : ''}`);
 }
 function expCompare(id) {
-  const ar = S.lang === 'ar', box = $('#expCmp'); if (!box || testBlocked()) return;
+  const ar = S.lang === 'ar', box = $('#expCmp'); if (!box || testBlocked() || faultBlocked()) return;
   if (!S.running || !S.last) { box.innerHTML = `<p class="note">${ar ? 'شغّل المحاكاة أولًا (زر التشغيل)، ثم اضغط «قارن النتائج».' : 'Run the simulation first, then press “Compare results”.'}</p>`; return; }
   const r = expResults(id);
   box.innerHTML = `<h4>${ar ? 'النظرية مقابل المحاكاة' : 'Theory vs simulation'}</h4><table class="st"><tr><th>${ar ? 'الكمية' : 'Quantity'}</th><th>${ar ? 'محسوب' : 'Theory'}</th><th>${ar ? 'من المحاكاة' : 'Simulated'}</th><th></th></tr>${r.map(x => `<tr><td>${L(x.l)}</td><td dir="ltr">${fmtQ(x.th, x.u)}</td><td dir="ltr">${fmtQ(x.sim, x.u)}</td><td>${x.missing ? (ar ? 'العنصر حُذف' : 'part removed') : x.ok ? '✔' : '✖'}</td></tr>`).join('')}</table>

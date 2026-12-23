@@ -19,7 +19,8 @@
 | Capacity | Load measured on the application code locally (60 users); not yet measured on Cloudflare's network | Measure after deployment |
 | 3D view | Rotate, zoom, pan, touch and placing via the same sockets work; dragging parts and moving meter probes are done in the 2D view | Partial, documented |
 | Media centre | The watch position is remembered for direct video files only; YouTube/Vimeo do not expose it without their player libraries | By design |
-| Local assistant | Runs on the Oracle server (service vlab-llm), but that machine has 1 CPU core: 2.4 tokens/s, so answers exceed the 225 s limit and are cancelled | Needs 4 cores (free Ampere limit) |
+| Local assistant | The Oracle server has 1 CPU core (2.4 tokens/s): the first words can take a minute or more. Answers now stream and are cut only after 5 minutes of silence. Tested with a stand-in at that speed, not yet with the real model on the server | More cores make it faster |
+| Fault challenge | The simulation runs in the browser, so someone using developer tools could learn the hidden fault; the record, clock and marks are on the server | By design; run formal assessment under supervision |
 | Exams | Theory and numeric questions are graded on the server; a "lab" question takes the trainee's own experiment check, which runs in their browser | By design, documented |
 | Board 4 rails | The printed rail line on the real board breaks in the middle; the photo does not show whether the halves are joined. The simulation joins them; the board page tells trainees to check with a meter | Documented |
 | Media centre | Real YouTube playback cannot be tried in the build environment (no access to YouTube); embedding, error messages and controls are tested with the official message channel's logic and with real direct video/audio | Try on the server |
